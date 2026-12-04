@@ -556,6 +556,14 @@ function frame(now: number): void {
     const adsScale = lerp(1, settings.adsSensitivity, weapons.adsAmount);
     player.applyLook(snap.mouseDX, snap.mouseDY, TUNING.sensBase * settings.sensitivity, adsScale, settings.invertY);
 
+    // Emote (B): a first-person weapon flourish plus a callout line.
+    if (snap.emotePressed) {
+      const lines = ['GG!', 'NICE SHOT!', 'EZ', 'ON TOP!', 'TOO FAST!'];
+      hud.toast(lines[Math.floor(Math.random() * lines.length)], true);
+      viewmodel.melee();
+      audio.meleeSwing();
+    }
+
     const modeMods = {
       moveMult: weapons.weapon.moveMult,
       doubleJump: weapons.weapon.doubleJump,

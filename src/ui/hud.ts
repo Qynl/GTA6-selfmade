@@ -72,7 +72,7 @@ export class Hud {
             </div>
             <div class="bar gold"><i id="masteryElimBar"></i></div>
           </div>
-          <div class="rank-gem" id="rankGem">${diamondGem()}<span class="rank-name">Diamond</span></div>
+          <div class="rank-gem" id="rankGem">${diamondGem()}<span class="rank-name">Bronze</span></div>
         </div>
         <div class="mastery-row time-row">
           <div class="row-glyph">${weaponIcon('assault', 18)}</div>

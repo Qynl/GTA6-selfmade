@@ -58,6 +58,8 @@ interface Grenade {
   fuse: number;
   bounces: number;
   alive: boolean;
+  /** The weapon that threw it, so a post-swap kill credits the grenade. */
+  weapon: WeaponStats;
 }
 
 export class WeaponSystem {
@@ -272,6 +274,11 @@ export class WeaponSystem {
     this.equipT = Math.max(0, this.equipT - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.hitmarkerT = Math.max(0, this.hitmarkerT - dt);
+
+    // Quick melee / quick utility (F / G): a temporary weapon switch with an
+    // automatic return, available even while the gun is on cooldown.
+    if (input.quickMeleePressed && this.quickReturnT <= 0) this.quickMelee();
+    if (input.quickUtilityPressed && this.quickReturnT <= 0) this.quickUtility();
 
     if (this.quickReturnT > 0) {
       this.quickReturnT -= dt;
@@ -546,9 +553,12 @@ export class WeaponSystem {
       const len = Math.hypot(toPlayerX, toPlayerZ) || 1;
       backstab = (fwdX * toPlayerX + fwdZ * toPlayerZ) / len < -0.35;
     }
-    const crit = backstab || bestHead;
+    // The knife only reaches 150 from behind: its generic chest "head" hit is
+    // not a multiplier, otherwise a frontal jab would one-shot.
+    const headCrit = bestHead && w.id !== 'knife';
+    const crit = backstab || headCrit;
     const base = w.damage;
-    const dmg = base * (backstab ? 3.75 : bestHead ? w.critMult : 1);
+    const dmg = base * (backstab ? 3.75 : headCrit ? w.critMult : 1);
     this.damageDealt += dmg;
     const hitPoint = _v3.set(best.pos.x, best.pos.y + (bestHead ? 1.55 : 1.0), best.pos.z);
     this.deps.effects.blood(hitPoint, dir);
@@ -588,6 +598,7 @@ export class WeaponSystem {
       fuse: TUNING.grenadeFuse,
       bounces: 0,
       alive: true,
+      weapon: w,
     });
     this.deps.audio.meleeSwing();
     this.onFire?.();
@@ -655,7 +666,7 @@ export class WeaponSystem {
       this.damageDealt += dmg;
       this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.3, bot.pos.z), Math.round(dmg), false);
       this.onDamage?.(Math.round(dmg), false);
-      if (killed) this.onKill?.(bot, false, this.weapon);
+      if (killed) this.onKill?.(bot, false, g.weapon);
     }
 
     // Self-knockback only (Rivals: your own explosives deal no self-damage).

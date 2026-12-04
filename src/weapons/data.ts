@@ -268,7 +268,9 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     falloffStart: 4,
     falloffEnd: 4,
     pellets: 1,
-    critMult: 3.75, // 150 backstab
+    // Backstabs are a dedicated 3.75x execute in performMelee; a frontal head
+    // jab must not also one-shot.
+    critMult: 1,
     fireDelay: 0.6,
     burst: 1,
     burstDelay: 0,

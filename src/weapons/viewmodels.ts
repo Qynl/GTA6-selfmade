@@ -711,7 +711,7 @@ function buildEnergy(): WeaponModel {
   const pistol = (side: 1 | -1): void => {
     const g = new THREE.Group();
     g.position.x = side * 0.075;
-    g.scale.setScalar(0.82);
+    g.scale.setScalar(0.76);
     g.rotation.z = -side * 0.05;
     // Purple slide with a glowing energy rail on top.
     mk(boxGeo(0.05, 0.062, 0.24), P.purple, [0, 0.055, -0.06], [0, 0, 0], g);
@@ -721,6 +721,8 @@ function buildEnergy(): WeaponModel {
     // Glowing side rails + rear charge plate make the silhouette read as a
     // pistol from the player's over-the-top view.
     mk(boxGeo(0.006, 0.02, 0.2), P.cyan, [side * 0.027, 0.062, -0.06], [0, 0, 0], g);
+    mk(boxGeo(0.007, 0.004, 0.16), P.cyan, [side * 0.016, 0.103, -0.08], [0, 0, 0], g);
+    mk(boxGeo(0.012, 0.02, 0.05), P.purpleDark, [0, 0.115, 0.0], [0, 0, 0], g);
     mk(boxGeo(0.045, 0.05, 0.014), P.purpleDark, [0, 0.052, 0.052], [0, 0, 0], g);
     mk(boxGeo(0.022, 0.012, 0.006), P.cyan, [0, 0.062, 0.06], [0, 0, 0], g);
     mk(torusGeo(0.018, 0.004, 4, 8, Math.PI * 1.2), P.violetGlow, [0, 0.06, -0.195], [Math.PI / 2, 0, 0], g);
