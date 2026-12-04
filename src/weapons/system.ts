@@ -415,7 +415,6 @@ export class WeaponSystem {
       this.burstLeft = w.burst - 1;
       this.burstTimer = w.burstDelay;
     }
-    this.shotsFired += 1;
     this.deps.viewmodel.fire(1);
     this.deps.audio.shot(w.id);
 
@@ -430,6 +429,9 @@ export class WeaponSystem {
     if (fellBack) muzzle.copy(eye);
 
     const pellets = w.id === 'shotgun' ? w.pellets : 1;
+    // Accuracy is per projectile, so a 10-pellet shotgun blast that lands
+    // three pellets reads 30%, not 300%.
+    this.shotsFired += pellets;
     let anyHit = false;
     let anyCrit = false;
     let killedAny = false;
@@ -536,7 +538,6 @@ export class WeaponSystem {
     const base = w.damage;
     const dmg = base * (bestHead ? w.critMult : 1);
     this.damageDealt += dmg;
-    this.shotsFired += 1;
     this.shotsHit += 1;
     const hitPoint = _v3.set(best.pos.x, best.pos.y + (bestHead ? 1.55 : 1.0), best.pos.z);
     this.deps.effects.blood(hitPoint, dir);

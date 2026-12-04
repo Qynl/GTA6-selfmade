@@ -194,6 +194,37 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     scoped: false,
     description: 'Six accurate, heavy-hitting shots.',
   }),
+  energy: W({
+    id: 'energy',
+    name: 'Energy Pistols',
+    slot: 'secondary',
+    keys: 40,
+    tier: 'Standard',
+    damage: 12,
+    damageFar: 4,
+    falloffStart: 16,
+    falloffEnd: 52,
+    pellets: 1,
+    critMult: 1.3,
+    fireDelay: 0.11,
+    burst: 1,
+    burstDelay: 0,
+    magSize: 20,
+    reserve: 120,
+    reloadTime: 1.35,
+    spread: 0.011,
+    adsSpread: 0.003,
+    adsFov: 74,
+    moveMult: 1,
+    auto: true,
+    ranged: true,
+    recoil: 0.5,
+    recoilYaw: 0.28,
+    recovery: 10.5,
+    doubleJump: false,
+    scoped: false,
+    description: 'Twin particle pistols. Fast, accurate chip damage.',
+  }),
   fists: W({
     id: 'fists',
     name: 'Fists',
@@ -296,7 +327,7 @@ export const SLOT_ORDER: WeaponSlot[] = ['primary', 'secondary', 'melee', 'utili
 export const SLOT_KEYS = ['1', '2', '3', '4'];
 
 export const PRIMARY_IDS: WeaponId[] = ['assault', 'sniper', 'shotgun', 'burst'];
-export const SECONDARY_IDS: WeaponId[] = ['handgun', 'revolver'];
+export const SECONDARY_IDS: WeaponId[] = ['handgun', 'revolver', 'energy'];
 export const MELEE_IDS: WeaponId[] = ['fists', 'knife'];
 export const UTILITY_IDS: WeaponId[] = ['grenade'];
 

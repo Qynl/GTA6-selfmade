@@ -64,6 +64,8 @@ export class Player {
   private slideDir = new THREE.Vector3(0, 0, -1);
   private landDip = 0;
   private landDipVel = 0;
+  /** Downward speed captured on the landing frame, before the snap zeros it. */
+  private fallVy = 0;
   private bobPhase = 0;
   private eyeCurrent = 0;
   private lastJumpPress = 0;
@@ -221,7 +223,10 @@ export class Player {
         this.sinceJump = 0;
         this.events.onJump?.();
       } else if (this.coyote > 0) {
-        this.vel.y = TUNING.jumpVelocity;
+        // Ramp super-jump: leaving a sloped surface converts some of the
+        // slope into extra height, the tech the movement guide calls out.
+        const slopeBoost = this.groundNormal.y < 0.97 ? TUNING.rampJumpBoost : 0;
+        this.vel.y = TUNING.jumpVelocity + slopeBoost;
         this.jumpBuffer = 0;
         this.coyote = 0;
         this.onGround = false;
@@ -356,7 +361,10 @@ export class Player {
       this.pos.y = ground.point.y + 0.002;
       this.onGround = true;
       this.groundNormal.copy(ground.normal);
-      if (this.vel.y < 0) this.vel.y = 0;
+      if (this.vel.y < 0) {
+        if (!this.wasOnGround) this.fallVy = -this.vel.y;
+        this.vel.y = 0;
+      }
       this.coyote = TUNING.coyoteTime;
 
       // Kill velocity into the slope so ramps don't launch you sideways.
@@ -371,7 +379,8 @@ export class Player {
 
     // Landing.
     if (this.onGround && !this.wasOnGround) {
-      const impact = clamp(-this.vel.y / 16, 0, 1);
+      const impact = clamp(this.fallVy / 16, 0, 1);
+      this.fallVy = 0;
       this.doubleJumpUsed = false;
       this.airTime = 0;
       this.landDipVel -= 1.6 + impact * 2.6;
@@ -385,11 +394,20 @@ export class Player {
       // Held jump re-launches on the exact landing frame, so no ground
       // friction is ever applied mid-chain.
       if (input.jump && this.speed > TUNING.bhopMinSpeed && this.sinceJump > 0.16) {
-        this.vel.y = TUNING.jumpVelocity;
+        const slopeBoost = this.groundNormal.y < 0.97 ? TUNING.rampJumpBoost : 0;
+        this.vel.y = TUNING.jumpVelocity + slopeBoost;
         this.onGround = false;
         this.sinceJump = 0;
         this.jumpBuffer = 0;
         this.events.onJump?.();
+      } else if (
+        input.crouch &&
+        !this.sliding &&
+        this.slideCooldown <= 0 &&
+        this.speed > TUNING.sprintSpeed * 0.6
+      ) {
+        // Holding crouch through a landing drops straight into a slide.
+        this.beginSlide();
       }
     }
 
@@ -482,8 +500,10 @@ export class Player {
     this.landDip = 0;
     this.landDipVel = 0;
     this.eyeCurrent = TUNING.eyeStand;
+    this.pitch = 0;
     this.recoilPitch = 0;
     this.recoilYaw = 0;
+    this.fallVy = 0;
     this.doubleJumpUsed = false;
     this.sinceJump = 10;
     this.jumpBuffer = 0;

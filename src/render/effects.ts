@@ -650,7 +650,19 @@ export class Effects implements EffectsAPI {
     slot.mesh.visible = true;
   }
 
+  private bloodEnabled = true;
+  private numbersEnabled = true;
+
+  setBloodEnabled(on: boolean): void {
+    this.bloodEnabled = on;
+  }
+
+  setNumbersEnabled(on: boolean): void {
+    this.numbersEnabled = on;
+  }
+
   blood(point: THREE.Vector3, dir: THREE.Vector3): void {
+    if (!this.bloodEnabled) return;
     for (let i = 0; i < 10; i++) {
       tmpV.set(
         dir.x + (Math.random() - 0.5) * 1.4,
@@ -767,6 +779,7 @@ export class Effects implements EffectsAPI {
   }
 
   damageNumber(point: THREE.Vector3, amount: number, crit: boolean): void {
+    if (!this.numbersEnabled) return;
     const slot = this.numbers[this.numberCursor];
     this.numberCursor = (this.numberCursor + 1) % this.numbers.length;
     const text = String(Math.max(1, Math.round(amount)));

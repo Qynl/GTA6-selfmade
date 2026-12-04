@@ -23,7 +23,6 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showDamageNumbers: true,
   damageFlash: true,
   showBlood: true,
-  motionBlur: false,
   botsEnabled: true,
   botCount: 2,
   botDifficulty: 1,
@@ -39,6 +38,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
 
 export interface SaveData {
   settings: GameSettings;
+  /** Lifetime eliminations per weapon, the number the mastery card shows. */
+  mastery: Record<string, number>;
   elims: number;
   playtime: number;
   bestStreak: number;
@@ -51,6 +52,7 @@ export interface SaveData {
 
 export const DEFAULT_SAVE: SaveData = {
   settings: DEFAULT_SETTINGS,
+  mastery: {},
   elims: 0,
   playtime: 0,
   bestStreak: 0,

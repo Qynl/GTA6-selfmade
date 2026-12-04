@@ -75,9 +75,15 @@ npm run preview    # serve the production build
 
 ## Deploy to GitHub Pages
 
-1. Push this branch.
+1. Merge `rivals-web` into the repository's default branch (`main`) and push.
 2. Repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. The `Deploy to GitHub Pages` workflow builds and publishes `dist` on every
    push to `main` or `rivals-web` (or run it manually from the Actions tab).
 
-The app has no backend and no environment variables, so Pages is enough.
+GitHub's `github-pages` environment only accepts deployments from the default
+branch by default. To publish straight from `rivals-web`, open **Settings →
+Environments → github-pages → Deployment branches** and add `rivals-web` there
+first.
+
+The app has no backend, no environment variables and no downloaded assets, so a
+static Pages deployment is all it needs.

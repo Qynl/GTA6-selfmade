@@ -464,7 +464,6 @@ export class Menus {
     if (screen !== 'settings' && screen !== 'loadout') this.returnScreen = screen;
     if (screen === 'settings') this.syncSettings();
     if (screen === 'loadout') this.syncLoadout();
-    if (screen === 'pause') this.updatePauseStats();
     this.current = screen;
     for (const key of Object.keys(this.screens)) {
       this.screens[key].classList.toggle('show', key === screen);

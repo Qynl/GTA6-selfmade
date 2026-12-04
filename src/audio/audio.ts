@@ -306,6 +306,11 @@ export class AudioEngine implements AudioAPI {
         this.toneHit({ freq: 210, freqEnd: 90, dur: 0.08, gain: 0.4, reverb: 0.1 });
         this.click(4600, 0.012, 0.08);
         break;
+      case 'energy':
+        this.toneHit({ freq: 1600, freqEnd: 420, dur: 0.08, gain: 0.22, type: 'square', reverb: 0.2 });
+        this.noiseHit({ freq: 4200, freqEnd: 1800, type: 'bandpass', q: 1.2, dur: 0.05, gain: 0.28, reverb: 0.1 });
+        this.toneHit({ freq: 280, freqEnd: 120, dur: 0.06, gain: 0.2, reverb: 0.1 });
+        break;
       case 'revolver':
         this.noiseHit({ freq: 2200, freqEnd: 600, type: 'bandpass', q: 0.6, dur: 0.16, gain: 0.6, reverb: 0.3 });
         this.toneHit({ freq: 150, freqEnd: 52, dur: 0.24, gain: 0.62, reverb: 0.26 });

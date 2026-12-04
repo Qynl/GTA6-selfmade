@@ -11,6 +11,7 @@ export type WeaponId =
   | 'burst'
   | 'handgun'
   | 'revolver'
+  | 'energy'
   | 'fists'
   | 'knife'
   | 'grenade';
@@ -97,6 +98,8 @@ export interface EffectsAPI {
   tracer(from: THREE.Vector3, to: THREE.Vector3, color?: number, width?: number): void;
   impact(point: THREE.Vector3, normal: THREE.Vector3, kind: 'world' | 'flesh' | 'metal' | 'glass'): void;
   blood(point: THREE.Vector3, dir: THREE.Vector3): void;
+  setBloodEnabled(on: boolean): void;
+  setNumbersEnabled(on: boolean): void;
   explosion(point: THREE.Vector3, radius: number): void;
   muzzleFlash(pos: THREE.Vector3, dir: THREE.Vector3, scale: number): void;
   damageNumber(point: THREE.Vector3, amount: number, crit: boolean): void;
@@ -176,6 +179,8 @@ export interface ViewmodelAPI {
   ejection(out: THREE.Vector3): THREE.Vector3;
   /** Sniper scope lens opacity target etc. */
   setScope(on: boolean): void;
+  /** 0 disables idle breathing/sway on the viewmodel. */
+  setSwayScale(scale: number): void;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -300,7 +305,6 @@ export interface GameSettings {
   showDamageNumbers: boolean;
   damageFlash: boolean;
   showBlood: boolean;
-  motionBlur: boolean;
   botsEnabled: boolean;
   botCount: number;
   botDifficulty: number;

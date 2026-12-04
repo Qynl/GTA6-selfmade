@@ -634,6 +634,30 @@ export class BotManager implements BotManagerAPI {
     }
   }
 
+  /** Grow or shrink the duel roster live (settings → Bot count). */
+  setCount(limit: number): void {
+    const target = THREE.MathUtils.clamp(Math.round(limit), 0, 6);
+    if (target === this.count) return;
+    while (this.units.length > target) {
+      const u = this.units.pop();
+      if (!u) break;
+      this.scene.remove(u.group);
+      this.byId.delete(u.e.id);
+      const i = this.bots.indexOf(u.e);
+      if (i >= 0) this.bots.splice(i, 1);
+      for (const m of u.mats) m.dispose();
+      u.nameMat.map?.dispose();
+      u.nameMat.dispose();
+    }
+    while (this.units.length < target) {
+      const index = this.units.length;
+      this.createUnit(index);
+      const u = this.units[this.units.length - 1];
+      this.placeAtSpawn(u, this.spawns[index % this.spawns.length], true);
+    }
+    this.count = target;
+  }
+
   setDifficulty(level: number): void {
     this.difficulty = THREE.MathUtils.clamp(level, 0, 3);
   }

@@ -704,6 +704,54 @@ function buildGrenade(): WeaponModel {
   };
 }
 
+function buildEnergy(): WeaponModel {
+  const group = new THREE.Group();
+  group.name = 'vm-energy';
+
+  const pistol = (side: 1 | -1): void => {
+    const g = new THREE.Group();
+    g.position.x = side * 0.075;
+    g.scale.setScalar(0.82);
+    g.rotation.z = -side * 0.05;
+    // Purple slide with a glowing energy rail on top.
+    mk(boxGeo(0.05, 0.062, 0.24), P.purple, [0, 0.055, -0.06], [0, 0, 0], g);
+    mk(boxGeo(0.052, 0.018, 0.225), P.violetGlow, [0, 0.092, -0.06], [0, 0, 0], g);
+    mk(boxGeo(0.03, 0.03, 0.05), P.purpleDark, [0, 0.032, -0.19], [0, 0, 0], g);
+    mk(cylGeo(0.014, 0.012, 0.035, 8), P.cyan, [0, 0.06, -0.205], [Math.PI / 2, 0, 0], g);
+    // Glowing side rails + rear charge plate make the silhouette read as a
+    // pistol from the player's over-the-top view.
+    mk(boxGeo(0.006, 0.02, 0.2), P.cyan, [side * 0.027, 0.062, -0.06], [0, 0, 0], g);
+    mk(boxGeo(0.045, 0.05, 0.014), P.purpleDark, [0, 0.052, 0.052], [0, 0, 0], g);
+    mk(boxGeo(0.022, 0.012, 0.006), P.cyan, [0, 0.062, 0.06], [0, 0, 0], g);
+    mk(torusGeo(0.018, 0.004, 4, 8, Math.PI * 1.2), P.violetGlow, [0, 0.06, -0.195], [Math.PI / 2, 0, 0], g);
+    // Grip with an exposed cyan cell.
+    mk(boxGeo(0.045, 0.14, 0.062), P.purpleDark, [0, -0.06, 0.04], [-0.22, 0, 0], g);
+    mk(boxGeo(0.03, 0.055, 0.05), P.cyan, [0, -0.045, 0.075], [-0.22, 0, 0], g);
+    // Sights.
+    mk(boxGeo(0.008, 0.014, 0.008), P.cyan, [0, 0.112, -0.145], [0, 0, 0], g);
+    mk(boxGeo(0.03, 0.012, 0.01), P.black, [0, 0.105, 0.03], [0, 0, 0], g);
+    arm(g, side, [side * 0.02, -0.11, 0.06], [0.55, -side * 0.08, -side * 0.08], 0.32);
+    group.add(g);
+  };
+  pistol(1);
+  pistol(-1);
+
+  const flash = makeFlash(group, new THREE.Vector3(0.085, 0.06, -0.225), 0.15);
+  return {
+    group,
+    isMelee: false,
+    canAds: true,
+    sight: new THREE.Vector3(0, 0.108, 0.0),
+    muzzle: new THREE.Vector3(0.085, 0.06, -0.225),
+    eject: new THREE.Vector3(0.085, 0.07, -0.02),
+    flash,
+    pose: {
+      pos: new THREE.Vector3(0.205, -0.29, -0.45),
+      rot: new THREE.Euler(0.06, 0.17, -0.02, 'YXZ'),
+    },
+  };
+}
+
 function buildWeapon(id: WeaponId): WeaponModel {
   switch (id) {
     case 'assault':
@@ -718,6 +766,8 @@ function buildWeapon(id: WeaponId): WeaponModel {
       return buildHandgun();
     case 'revolver':
       return buildRevolver();
+    case 'energy':
+      return buildEnergy();
     case 'fists':
       return buildFists();
     case 'knife':
@@ -792,6 +842,7 @@ export function createViewmodel(): ViewmodelAPI {
   let adsZ = ADS_Z;
 
   // recoil springs
+  let swayScale = 1;
   let rZ = 0;
   let rZv = 0;
   let rP = 0;
@@ -854,6 +905,10 @@ export function createViewmodel(): ViewmodelAPI {
     current.group.visible = !on;
   }
 
+  function setSwayScale(scale: number): void {
+    swayScale = scale;
+  }
+
   function update(dt: number, s: ViewmodelState): void {
     time += dt;
     const isMelee = current.isMelee;
@@ -872,7 +927,7 @@ export function createViewmodel(): ViewmodelAPI {
     const bobY = Math.sin(bobPhase * 2) * 0.0075 * bobScale - Math.abs(Math.sin(bobPhase)) * 0.004 * bobScale;
 
     // ---- idle breathing / sway ------------------------------------------
-    const idle = 1 - ads * 0.7;
+    const idle = (1 - ads * 0.7) * swayScale;
     const breatheX = Math.sin(time * 1.15) * 0.0028 * idle;
     const breatheY = Math.sin(time * 1.6) * 0.0032 * idle;
     const breatheRoll = Math.sin(time * 0.85) * 0.006 * idle;
@@ -1032,6 +1087,7 @@ export function createViewmodel(): ViewmodelAPI {
     muzzle,
     ejection,
     setScope,
+    setSwayScale,
   };
 }
 

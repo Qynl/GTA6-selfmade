@@ -80,7 +80,7 @@ const weapons = new WeaponSystem(
 
 const hud = new Hud(app);
 hud.show(false);
-hud.setMeta('United Kingdom', Math.max(212, Math.floor(save.elims / 8)));
+hud.setMeta('United Kingdom', save.elims);
 
 let mode: 'menu' | 'playing' | 'paused' | 'dead' = 'menu';
 let spawnGuard = 0;
@@ -127,6 +127,16 @@ const menus = new Menus(app, settings, save, {
 
 menus.show('main');
 
+// Saved toggles must affect the live scene before the first settings change.
+effects.setBloodEnabled(settings.showBlood);
+effects.setNumbersEnabled(settings.showDamageNumbers);
+viewmodel.setSwayScale(settings.viewmodelSway ? 1 : 0);
+
+document.querySelector('#gearBtn')?.addEventListener('click', () => {
+  if (mode === 'playing') pause();
+  menus.show('settings');
+});
+
 function applySettings(patch: Partial<GameSettings>): void {
   Object.assign(settings, patch);
   save.settings = settings;
@@ -144,6 +154,10 @@ function applySettings(patch: Partial<GameSettings>): void {
   });
   bots.setEnabled(settings.botsEnabled);
   bots.setDifficulty(settings.botDifficulty);
+  if (patch.botCount !== undefined) bots.setCount(patch.botCount);
+  effects.setBloodEnabled(settings.showBlood);
+  effects.setNumbersEnabled(settings.showDamageNumbers);
+  viewmodel.setSwayScale(settings.viewmodelSway ? 1 : 0);
   saveSoon(() => save);
 }
 
@@ -214,6 +228,8 @@ weapons.onKill = (bot, head) => {
   session.bestStreak = Math.max(session.bestStreak, session.streak);
   save.elims += 1;
   save.kills += 1;
+  const wid = weapons.weapon.id;
+  save.mastery[wid] = (save.mastery[wid] ?? 0) + 1;
   save.bestStreak = Math.max(save.bestStreak, session.bestStreak);
   scoreForBot(bot.id).deaths += 1;
   const weaponName = weapons.weapon.name;
@@ -302,8 +318,8 @@ function pause(): void {
   mode = 'paused';
   const snap = weapons.snapshot();
   const accuracy = snap.shots > 0 ? snap.hits / snap.shots : 0;
-  menus.updatePauseStats(session.elims, accuracy, snap.bestTTK);
   menus.show('pause');
+  menus.updatePauseStats(session.elims, accuracy, snap.bestTTK);
   viewmodel.group.visible = true;
   audio.ambient(false);
   save.playtime += session.elapsed;
@@ -584,7 +600,7 @@ function frame(now: number): void {
 function buildHudState(snap: ReturnType<Input['snapshot']>): Parameters<Hud['update']>[0] {
   void snap;
   const wsnap = weapons.snapshot();
-  const totalElims = save.elims + session.elims;
+  const mastery = save.mastery[wsnap.weapon.id] ?? 0;
   const accuracy = wsnap.shots > 0 ? wsnap.hits / wsnap.shots : 0;
   return {
     health: player.health,
@@ -595,11 +611,11 @@ function buildHudState(snap: ReturnType<Input['snapshot']>): Parameters<Hud['upd
     reloading: wsnap.reloading,
     reloadT: wsnap.reloadT,
     slots: wsnap.slots,
-    elims: totalElims,
+    elims: mastery,
     masteryTarget: 10000,
     playtime: save.playtime + session.elapsed,
     playtimeTarget: 172800,
-    rank: rankFor(totalElims),
+    rank: rankFor(mastery),
     xpMult: 1,
     fps: measuredFps,
     ping: 8,

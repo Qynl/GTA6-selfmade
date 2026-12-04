@@ -21,6 +21,8 @@ export const TUNING = {
   // --- gravity / jumping ---------------------------------------------------
   gravity: 26.5,
   jumpVelocity: 8.9, // ~1.49 m apex
+  /** Extra launch off a ramp lip (ground normal below ~20 degrees). */
+  rampJumpBoost: 2.9,
   doubleJumpVelocity: 7.6, // added on top of current vertical velocity
   coyoteTime: 0.1,
   jumpBuffer: 0.14,
