@@ -1,0 +1,8 @@
+node_modules
+dist
+shots
+dev.log
+dist-ssr
+.DS_Store
+*.local
+.vite

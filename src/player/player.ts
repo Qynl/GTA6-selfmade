@@ -1,0 +1,519 @@
+import * as THREE from 'three';
+import { TUNING } from '../core/config';
+import { clamp, damp } from '../core/math';
+import type { InputSnapshot } from '../core/input';
+import { CollisionWorld, sphereCenter } from '../world/collision';
+
+export interface MoveMods {
+  /** Weapon movement multiplier (1 = normal). */
+  moveMult: number;
+  /** Fists / Bow grant a double jump in Rivals. */
+  doubleJump: boolean;
+  /** Auto-sprint setting. */
+  autoSprint: boolean;
+  /** Easy slide setting: one tap of crouch while sprinting slides. */
+  easySlide: boolean;
+}
+
+export interface PlayerEvents {
+  onJump?: () => void;
+  onDoubleJump?: () => void;
+  onLand?: (impact: number) => void;
+  onSlide?: () => void;
+  onSlideEnd?: () => void;
+  onFootstep?: (speed: number) => void;
+}
+
+/**
+ * Source-flavoured arena movement with Rivals' slide-jump tech:
+ *  - sprint by default, slide is a speed boost with a low crouched hitbox
+ *  - slide-jump keeps ~all horizontal momentum (the core tech)
+ *  - air-strafing so you can carry speed through the air
+ *  - double jump while a double-jump weapon is equipped
+ *  - step-up over 0.42 m ledges, capsule vs OBB collision, ramp sliding
+ */
+export class Player {
+  readonly pos = new THREE.Vector3();
+  readonly vel = new THREE.Vector3();
+  readonly spawn = new THREE.Vector3();
+
+  yaw = 0;
+  pitch = 0;
+  /** Extra pitch/yaw from weapon recoil (camera only, recovers). */
+  recoilPitch = 0;
+  recoilYaw = 0;
+
+  onGround = false;
+  wasOnGround = false;
+  groundNormal = new THREE.Vector3(0, 1, 0);
+  sliding = false;
+  crouching = false;
+  sprinting = false;
+  doubleJumpUsed = false;
+
+  health: number = TUNING.maxHealth;
+  alive = true;
+
+  /** Horizontal speed, useful for HUD + bob. */
+  speed = 0;
+  /** Distance walked since the last footstep. */
+  private stepDistance = 0;
+  private jumpBuffer = 0;
+  private coyote = 0;
+  private slideT = 0;
+  private slideDir = new THREE.Vector3(0, 0, -1);
+  private landDip = 0;
+  private landDipVel = 0;
+  private bobPhase = 0;
+  private eyeCurrent = 0;
+  private lastJumpPress = 0;
+  private airTime = 0;
+  private slideCooldown = 0;
+  private sinceJump = 10;
+
+  events: PlayerEvents = {};
+
+  constructor(
+    private world: CollisionWorld,
+    spawnPos: THREE.Vector3,
+  ) {
+    this.spawn.copy(spawnPos);
+    this.pos.copy(spawnPos);
+    this.eyeCurrent = TUNING.eyeStand;
+  }
+
+  get capsuleHeight(): number {
+    if (this.sliding) return TUNING.slideHeight;
+    if (this.crouching) return TUNING.crouchHeight;
+    return TUNING.standHeight;
+  }
+
+  get eyeHeight(): number {
+    if (this.sliding) return TUNING.eyeSlide;
+    if (this.crouching) return TUNING.eyeCrouch;
+    return TUNING.eyeStand;
+  }
+
+  /** Eye world position including bob/landing dip. */
+  eyePosition(out: THREE.Vector3): THREE.Vector3 {
+    let bobY = 0;
+    let bobX = 0;
+    if (this.onGround && !this.sliding) {
+      const t = this.bobPhase;
+      const amp = Math.min(this.speed / TUNING.sprintSpeed, 1.2) * TUNING.bobAmount;
+      bobY = Math.abs(Math.sin(t)) * amp;
+      bobX = Math.cos(t) * amp * 0.6;
+    }
+    const right = _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    return out
+      .copy(this.pos)
+      .addScaledVector(right, bobX)
+      .add(_up.set(0, this.eyeCurrent + bobY + this.landDip, 0));
+  }
+
+  /** Camera-space forward including recoil. */
+  aimDirection(out: THREE.Vector3): THREE.Vector3 {
+    const p = clamp(this.pitch + this.recoilPitch, -TUNING.pitchLimit, TUNING.pitchLimit);
+    const y = this.yaw + this.recoilYaw;
+    const cp = Math.cos(p);
+    return out.set(-Math.sin(y) * cp, Math.sin(p), -Math.cos(y) * cp).normalize();
+  }
+
+  applyLook(dx: number, dy: number, sensitivity: number, adsScale: number, invertY: boolean): void {
+    const scale = sensitivity * adsScale;
+    this.yaw -= dx * scale;
+    const p = dy * scale * (invertY ? -1 : 1);
+    this.pitch = clamp(this.pitch - p, -TUNING.pitchLimit, TUNING.pitchLimit);
+    if (this.yaw > Math.PI) this.yaw -= Math.PI * 2;
+    if (this.yaw < -Math.PI) this.yaw += Math.PI * 2;
+  }
+
+  addRecoil(pitchDeg: number, yawDeg: number): void {
+    this.recoilPitch += (pitchDeg * Math.PI) / 180;
+    this.recoilYaw += ((Math.random() * 2 - 1) * yawDeg * Math.PI) / 180;
+    this.recoilPitch = clamp(this.recoilPitch, -0.4, 0.9);
+    this.recoilYaw = clamp(this.recoilYaw, -0.4, 0.4);
+  }
+
+  update(dt: number, input: InputSnapshot, mods: MoveMods): void {
+    if (!this.alive) return;
+
+    this.slideCooldown = Math.max(0, this.slideCooldown - dt);
+    this.sinceJump += dt;
+    this.wasOnGround = this.onGround;
+
+    // --- desired direction ------------------------------------------------
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    let wx = -sin * input.forward + cos * input.right;
+    let wz = -cos * input.forward - sin * input.right;
+    const wishLen = Math.hypot(wx, wz);
+    if (wishLen > 0.0001) {
+      wx /= wishLen;
+      wz /= wishLen;
+    }
+    const hasWish = wishLen > 0.0001;
+
+    // Backward / strafe speed scaling, like Rivals' slightly slower strafe.
+    let wishScale = 1;
+    if (input.forward < 0) wishScale = TUNING.backwardSpeedScale;
+    else if (input.forward === 0 && input.right !== 0) wishScale = TUNING.strafeSpeedScale;
+
+    const wantsSprint =
+      (input.sprint || mods.autoSprint) && !this.crouching && !this.sliding && input.forward >= 0;
+    this.sprinting = wantsSprint && hasWish;
+    const maxSpeed = (this.sprinting ? TUNING.sprintSpeed : TUNING.walkSpeed) * mods.moveMult * wishScale;
+
+    // --- crouch / slide ---------------------------------------------------
+    this.speed = Math.hypot(this.vel.x, this.vel.z);
+
+    if (input.crouchPressed && this.onGround && !this.sliding && this.slideCooldown <= 0) {
+      if (this.speed >= TUNING.slideMinEntry * mods.moveMult || (mods.easySlide && this.speed > 3)) {
+        this.beginSlide();
+      } else if (!mods.easySlide) {
+        this.crouching = true;
+      }
+    }
+    if (input.crouch && !this.sliding) this.crouching = true;
+    if (!input.crouch && this.crouching) this.crouching = false;
+
+    if (this.sliding) {
+      this.slideT -= dt;
+      const slideStillHeld = input.crouch || this.slideT > 0;
+      if (!this.onGround || this.slideT <= 0 || this.speed < TUNING.slideMinEntry * 0.72 || !slideStillHeld) {
+        this.endSlide();
+      }
+    }
+
+    // --- jump -------------------------------------------------------------
+    if (input.jumpPressed) {
+      this.jumpBuffer = TUNING.jumpBuffer;
+      this.lastJumpPress = 0;
+    } else {
+      this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
+    }
+    this.coyote = this.onGround ? TUNING.coyoteTime : Math.max(0, this.coyote - dt);
+
+    // Holding jump auto-hops the instant you land, preserving speed. This is
+    // the bunny-hop chain the movement guide describes.
+    const autoHop =
+      input.jump &&
+      this.onGround &&
+      this.sinceJump > 0.16 &&
+      this.speed > TUNING.bhopMinSpeed &&
+      !this.sliding;
+    if (autoHop && this.jumpBuffer <= 0) {
+      this.jumpBuffer = 1;
+    }
+
+    if (this.jumpBuffer > 0) {
+      if (this.sliding) {
+        // Slide jump: preserve virtually all horizontal momentum.
+        this.endSlide();
+        const sp = Math.min(this.speed, TUNING.slideJumpCap);
+        if (sp > 0.01) {
+          this.vel.x = (this.vel.x / this.speed) * sp;
+          this.vel.z = (this.vel.z / this.speed) * sp;
+        }
+        this.vel.y = TUNING.jumpVelocity * 1.02;
+        this.jumpBuffer = 0;
+        this.onGround = false;
+        this.sinceJump = 0;
+        this.events.onJump?.();
+      } else if (this.coyote > 0) {
+        this.vel.y = TUNING.jumpVelocity;
+        this.jumpBuffer = 0;
+        this.coyote = 0;
+        this.onGround = false;
+        this.sinceJump = 0;
+        this.events.onJump?.();
+      } else if (mods.doubleJump && !this.doubleJumpUsed) {
+        this.vel.y = Math.max(this.vel.y, 0) + TUNING.doubleJumpVelocity;
+        this.doubleJumpUsed = true;
+        this.jumpBuffer = 0;
+        this.events.onDoubleJump?.();
+      }
+    }
+
+    // --- acceleration -----------------------------------------------------
+    if (this.onGround && !this.sliding) {
+      // Friction (Quake-style: stronger at low speed).
+      const drop = Math.max(this.speed, 2.4) * TUNING.groundFriction * dt;
+      const newSpeed = Math.max(0, this.speed - drop);
+      if (this.speed > 0.001) {
+        const k = newSpeed / this.speed;
+        this.vel.x *= k;
+        this.vel.z *= k;
+      }
+      this.speed = newSpeed;
+      if (hasWish) {
+        this.accelerate(wx, wz, maxSpeed, TUNING.groundAccel, dt);
+      }
+    } else if (this.sliding) {
+      // Low, linear friction: a slide keeps most of its boost for its full
+      // duration, which is what makes slide-jump chaining viable.
+      const drop = TUNING.slideFriction * dt;
+      const newSpeed = Math.max(0, this.speed - drop);
+      if (this.speed > 0.001) {
+        const k = newSpeed / this.speed;
+        this.vel.x *= k;
+        this.vel.z *= k;
+      }
+      this.speed = newSpeed;
+      if (hasWish) {
+        this.accelerate(wx, wz, Math.max(this.speed, maxSpeed * 0.7), TUNING.groundAccel * TUNING.slideSteer, dt);
+      }
+      if (this.groundNormal.y < 0.995) {
+        // Downhill ramp glide: add a little extra speed along the slope.
+        const slopeX = this.groundNormal.x;
+        const slopeZ = this.groundNormal.z;
+        const len = Math.hypot(slopeX, slopeZ) || 1;
+        const dirX = -slopeX / len;
+        const dirZ = -slopeZ / len;
+        const accel = TUNING.rampSlideAccel * dt * (1 - this.groundNormal.y);
+        this.vel.x += dirX * accel;
+        this.vel.z += dirZ * accel;
+        this.speed = Math.hypot(this.vel.x, this.vel.z);
+      }
+    } else {
+      // Air: Source-style wish clipping lets you strafe-accelerate.
+      if (hasWish) {
+        const wishSpeed = Math.min(TUNING.airWishCap, TUNING.sprintSpeed * mods.moveMult);
+        const current = this.vel.x * wx + this.vel.z * wz;
+        const add = wishSpeed - current;
+        if (add > 0) {
+          const a = Math.min(TUNING.airAccel * TUNING.airControl * dt, add);
+          this.vel.x += wx * a;
+          this.vel.z += wz * a;
+        }
+      }
+      const drag = 1 - TUNING.airDrag * dt;
+      this.vel.x *= drag;
+      this.vel.z *= drag;
+    }
+
+    // --- integrate --------------------------------------------------------
+    if (!this.onGround) {
+      this.vel.y -= TUNING.gravity * dt;
+      if (this.vel.y < -TUNING.terminalVelocity) this.vel.y = -TUNING.terminalVelocity;
+      this.airTime += dt;
+    } else if (this.vel.y < 0) {
+      this.vel.y = -2;
+    }
+
+    const radius = TUNING.playerRadius;
+    const height = this.capsuleHeight;
+
+    // Vertical first so ground snapping sees the new height.
+    const dy = this.vel.y * dt;
+    this.pos.y += dy;
+
+    // Ceiling check: if the head is buried, back the move out.
+    if (dy > 0) {
+      const res = this.world.resolveCapsule(this.pos, height, radius, 2);
+      let pushedDown = 0;
+      for (const n of res.normals) if (n.y < -0.4) pushedDown += res.push.y;
+      if (pushedDown < 0) this.vel.y = Math.min(this.vel.y, 0);
+    }
+
+    // Horizontal movement with step-up.
+    const prevX = this.pos.x;
+    const prevZ = this.pos.z;
+    this.pos.x += this.vel.x * dt;
+    this.pos.z += this.vel.z * dt;
+
+    this.world.resolveCapsule(this.pos, height, radius, 3);
+    this.vel.y = Math.min(this.vel.y, 30);
+
+    // If we were blocked horizontally, try stepping up onto the ledge.
+    const movedX = this.pos.x - prevX;
+    const movedZ = this.pos.z - prevZ;
+    const wantedX = this.vel.x * dt;
+    const wantedZ = this.vel.z * dt;
+    const wantedLen = Math.hypot(wantedX, wantedZ);
+    const movedLen = Math.hypot(movedX, movedZ);
+    if (this.onGround && wantedLen > 0.001 && movedLen < wantedLen - 0.0015) {
+      const stepPos = _step.copy(this.pos);
+      stepPos.y += TUNING.stepHeight;
+      if (!this.world.overlaps(stepPos, height, radius)) {
+        stepPos.x = prevX + wantedX;
+        stepPos.z = prevZ + wantedZ;
+        if (!this.world.overlaps(stepPos, height, radius)) {
+          // Drop back down onto the step surface.
+          const ground = this.world.groundHit(stepPos, radius, TUNING.stepHeight + 0.12);
+          if (ground && ground.normal.y > 0.5) {
+            stepPos.y = ground.point.y + 0.002;
+            this.pos.copy(stepPos);
+          }
+        }
+      }
+    }
+
+    // Ground probe / snap.
+    const ground = this.world.groundHit(this.pos, radius, 0.34);
+    const walkable = ground ? ground.normal.y > Math.cos((TUNING.maxSlopeDeg * Math.PI) / 180) : false;
+    if (ground && walkable && this.vel.y <= 0.5) {
+      this.pos.y = ground.point.y + 0.002;
+      this.onGround = true;
+      this.groundNormal.copy(ground.normal);
+      if (this.vel.y < 0) this.vel.y = 0;
+      this.coyote = TUNING.coyoteTime;
+
+      // Kill velocity into the slope so ramps don't launch you sideways.
+      const intoSlope = this.vel.x * ground.normal.x + this.vel.z * ground.normal.z;
+      if (intoSlope < 0 && ground.normal.y < 0.999) {
+        this.vel.x -= ground.normal.x * intoSlope;
+        this.vel.z -= ground.normal.z * intoSlope;
+      }
+    } else {
+      this.onGround = false;
+    }
+
+    // Landing.
+    if (this.onGround && !this.wasOnGround) {
+      const impact = clamp(-this.vel.y / 16, 0, 1);
+      this.doubleJumpUsed = false;
+      this.airTime = 0;
+      this.landDipVel -= 1.6 + impact * 2.6;
+      if (impact > 0.12) this.events.onLand?.(impact);
+      // Landing with speed keeps it (slide-jump chaining).
+      if (this.speed > TUNING.sprintSpeed * 0.95) {
+        const keep = TUNING.bhopPreserve;
+        this.vel.x *= keep;
+        this.vel.z *= keep;
+      }
+      // Held jump re-launches on the exact landing frame, so no ground
+      // friction is ever applied mid-chain.
+      if (input.jump && this.speed > TUNING.bhopMinSpeed && this.sinceJump > 0.16) {
+        this.vel.y = TUNING.jumpVelocity;
+        this.onGround = false;
+        this.sinceJump = 0;
+        this.jumpBuffer = 0;
+        this.events.onJump?.();
+      }
+    }
+
+    // --- bookkeeping ------------------------------------------------------
+    this.speed = Math.hypot(this.vel.x, this.vel.z);
+    if (this.onGround) {
+      this.bobPhase += dt * TUNING.bobFrequency * clamp(this.speed / TUNING.sprintSpeed, 0.35, 1.6);
+      this.stepDistance += this.speed * dt;
+      if (this.stepDistance > (this.sprinting ? 2.1 : 1.55)) {
+        this.stepDistance = 0;
+        this.events.onFootstep?.(this.speed);
+      }
+    }
+
+    // Cooldown so taps don't spam-slide while standing still.
+    if (this.sliding) this.slideCooldown = 0.08;
+
+    // Smooth crouch/slide eye height.
+    const targetEye = this.eyeHeight;
+    this.eyeCurrent = damp(this.eyeCurrent, targetEye, 16, dt);
+
+    // Landing dip spring.
+    this.landDipVel += (-this.landDip * 240 - this.landDipVel * 22) * dt;
+    this.landDip += this.landDipVel * dt;
+    this.landDip = clamp(this.landDip, -0.16, 0.05);
+
+    // Recoil recovery.
+    const recovery = 9.5;
+    this.recoilPitch = damp(this.recoilPitch, 0, recovery, dt);
+    this.recoilYaw = damp(this.recoilYaw, 0, recovery * 0.9, dt);
+
+    // World bounds safety net.
+    if (this.pos.y < -18) this.respawn();
+  }
+
+  private accelerate(wx: number, wz: number, wishSpeed: number, accel: number, dt: number): void {
+    const current = this.vel.x * wx + this.vel.z * wz;
+    const add = wishSpeed - current;
+    if (add <= 0) return;
+    const a = Math.min(accel * dt, add);
+    this.vel.x += wx * a;
+    this.vel.z += wz * a;
+  }
+
+  private beginSlide(): void {
+    this.sliding = true;
+    this.crouching = true;
+    this.slideT = TUNING.slideDuration;
+    const sp = this.speed;
+    if (sp > 0.01) {
+      this.slideDir.set(this.vel.x / sp, 0, this.vel.z / sp);
+      const target = Math.min(sp * TUNING.slideBoost, TUNING.slideMaxSpeed);
+      this.vel.x = this.slideDir.x * target;
+      this.vel.z = this.slideDir.z * target;
+    }
+    this.speed = Math.hypot(this.vel.x, this.vel.z);
+    this.events.onSlide?.();
+    // Slide lowers the capsule; nudge the eye down immediately.
+    this.eyeCurrent = Math.min(this.eyeCurrent, TUNING.eyeSlide + 0.15);
+  }
+
+  endSlide(): void {
+    if (!this.sliding) return;
+    this.sliding = false;
+    this.crouching = false;
+    this.slideT = 0;
+    this.events.onSlideEnd?.();
+  }
+
+  takeDamage(amount: number): void {
+    if (!this.alive) return;
+    this.health = Math.max(0, this.health - amount);
+    if (this.health <= 0) this.alive = false;
+  }
+
+  heal(amount: number): void {
+    this.health = Math.min(TUNING.maxHealth, this.health + amount);
+    if (this.health > 0) this.alive = true;
+  }
+
+  respawn(pos?: THREE.Vector3): void {
+    this.pos.copy(pos ?? this.spawn);
+    this.vel.set(0, 0, 0);
+    this.health = TUNING.maxHealth;
+    this.alive = true;
+    this.onGround = false;
+    this.sliding = false;
+    this.crouching = false;
+    this.doubleJumpUsed = false;
+    this.landDip = 0;
+    this.landDipVel = 0;
+    this.eyeCurrent = TUNING.eyeStand;
+    this.recoilPitch = 0;
+    this.recoilYaw = 0;
+    this.doubleJumpUsed = false;
+    this.sinceJump = 10;
+    this.jumpBuffer = 0;
+    // Settle onto the floor immediately so the first jump is a real jump.
+    const ground = this.world.groundHit(this.pos, TUNING.playerRadius, 2.5);
+    if (ground) {
+      this.pos.y = ground.point.y + 0.002;
+      this.onGround = true;
+      this.coyote = TUNING.coyoteTime;
+    }
+  }
+
+  /** Grenade / explosion knockback. */
+  addImpulse(v: THREE.Vector3): void {
+    this.vel.add(v);
+    this.onGround = false;
+    this.vel.y = Math.max(this.vel.y, 2.4);
+  }
+
+  setPosition(x: number, y: number, z: number): void {
+    this.pos.set(x, y, z);
+    this.vel.set(0, 0, 0);
+  }
+
+  /** Utility: where the player is aiming from. */
+  eye(out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.pos).add(_up.set(0, this.eyeCurrent, 0));
+  }
+}
+
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _step = new THREE.Vector3();

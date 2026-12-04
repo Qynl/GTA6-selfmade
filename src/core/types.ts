@@ -1,0 +1,315 @@
+import type * as THREE from 'three';
+
+/* ------------------------------------------------------------------------- */
+/* Weapons                                                                    */
+/* ------------------------------------------------------------------------- */
+
+export type WeaponId =
+  | 'assault'
+  | 'sniper'
+  | 'shotgun'
+  | 'burst'
+  | 'handgun'
+  | 'revolver'
+  | 'fists'
+  | 'knife'
+  | 'grenade';
+
+export type WeaponSlot = 'primary' | 'secondary' | 'melee' | 'utility';
+
+export interface WeaponStats {
+  id: WeaponId;
+  name: string;
+  slot: WeaponSlot;
+  keys: number;
+  tier: 'Standard' | 'Prime' | 'Contraband';
+  /** Close-range per-bullet (or per-pellet) body damage. */
+  damage: number;
+  /** Far-range body damage after falloff. */
+  damageFar: number;
+  falloffStart: number;
+  falloffEnd: number;
+  pellets: number;
+  /** Headshot multiplier. Rivals uses x1.25 for the AR, x3 for the sniper. */
+  critMult: number;
+  /** Seconds between shots. */
+  fireDelay: number;
+  burst: number;
+  burstDelay: number;
+  magSize: number;
+  reserve: number;
+  reloadTime: number;
+  /** Radians of hip-fire cone. */
+  spread: number;
+  adsSpread: number;
+  /** Vertical FOV while aiming, degrees. */
+  adsFov: number;
+  /** Movement multiplier while equipped (1 = normal). */
+  moveMult: number;
+  auto: boolean;
+  ranged: boolean;
+  /** Vertical camera kick, degrees. */
+  recoil: number;
+  recoilYaw: number;
+  /** Degrees/second the view returns to centre. */
+  recovery: number;
+  /** Fists / Bow grant a double jump in Rivals. */
+  doubleJump: boolean;
+  /** Sniper-style scope overlay. */
+  scoped: boolean;
+  meleeRange?: number;
+  description: string;
+}
+
+/* ------------------------------------------------------------------------- */
+/* World                                                                      */
+/* ------------------------------------------------------------------------- */
+
+export type MatKind = 'tile' | 'tileDark' | 'trim' | 'metal' | 'glass' | 'gold' | 'accent' | 'pad' | 'red';
+
+export interface BoxDef {
+  /** Centre of the box in metres. */
+  pos: [number, number, number];
+  /** Full size (x, y, z) in metres. */
+  size: [number, number, number];
+  /** Euler rotation in radians (x, y, z). Use x tilt for ramps. */
+  rot?: [number, number, number];
+  mat?: MatKind;
+  /** Defaults to true. Decorative boxes can set false. */
+  collide?: boolean;
+  /** Optional emissive strength for glowing pads. */
+  glow?: number;
+}
+
+export interface MapDef {
+  name: string;
+  spawn: [number, number, number];
+  boxes: BoxDef[];
+  dummySpots: [number, number, number][];
+  botSpawns: [number, number, number][];
+}
+
+/* ------------------------------------------------------------------------- */
+/* Effects                                                                    */
+/* ------------------------------------------------------------------------- */
+
+export interface EffectsAPI {
+  tracer(from: THREE.Vector3, to: THREE.Vector3, color?: number, width?: number): void;
+  impact(point: THREE.Vector3, normal: THREE.Vector3, kind: 'world' | 'flesh' | 'metal' | 'glass'): void;
+  blood(point: THREE.Vector3, dir: THREE.Vector3): void;
+  explosion(point: THREE.Vector3, radius: number): void;
+  muzzleFlash(pos: THREE.Vector3, dir: THREE.Vector3, scale: number): void;
+  damageNumber(point: THREE.Vector3, amount: number, crit: boolean): void;
+  killBurst(point: THREE.Vector3): void;
+  update(dt: number, camera: THREE.Camera): void;
+  dispose(): void;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Audio                                                                      */
+/* ------------------------------------------------------------------------- */
+
+export interface AudioAPI {
+  unlock(): void;
+  setMasterVolume(v: number): void;
+  setSfxVolume(v: number): void;
+  setMusicVolume(v: number): void;
+  shot(id: WeaponId): void;
+  dryFire(): void;
+  reload(id: WeaponId): void;
+  reloadDone(id: WeaponId): void;
+  equip(id: WeaponId): void;
+  hitmarker(crit: boolean): void;
+  hitmarkerKill(): void;
+  footstep(speed: number): void;
+  jump(): void;
+  doubleJump(): void;
+  land(impact: number): void;
+  slide(): void;
+  whizz(): void;
+  explosion(): void;
+  meleeSwing(): void;
+  meleeHit(crit: boolean): void;
+  scope(on: boolean): void;
+  grenadeBounce(): void;
+  uiClick(): void;
+  uiHover(): void;
+  countdownTick(): void;
+  damageTaken(): void;
+  respawn(): void;
+  ambient(on: boolean): void;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Viewmodel                                                                  */
+/* ------------------------------------------------------------------------- */
+
+export interface ViewmodelState {
+  /** Horizontal speed, used for bob amplitude. */
+  speed: number;
+  grounded: boolean;
+  sliding: boolean;
+  /** 0..1 aim-down-sights blend. */
+  ads: number;
+  /** 0..1 sprint blend for the lowered/canted pose. */
+  sprint: number;
+  /** 0..1 reload progress. */
+  reload: number;
+  reloading: boolean;
+  /** seconds since spawn, for idle sway. */
+  time: number;
+  /** Vertical velocity, for jump/fall sway. */
+  vy: number;
+}
+
+export interface ViewmodelAPI {
+  /** Root group. The game attaches this to the camera. */
+  group: THREE.Group;
+  setWeapon(id: WeaponId): void;
+  fire(strength?: number): void;
+  melee(): void;
+  throwGrenade(): void;
+  update(dt: number, s: ViewmodelState): void;
+  /** Muzzle position in world space. */
+  muzzle(out: THREE.Vector3): THREE.Vector3;
+  /** Ejected shell / smoke origin, for effects. */
+  ejection(out: THREE.Vector3): THREE.Vector3;
+  /** Sniper scope lens opacity target etc. */
+  setScope(on: boolean): void;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Bots / targets                                                             */
+/* ------------------------------------------------------------------------- */
+
+export interface BotHit {
+  bot: BotEntity;
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  dist: number;
+  head: boolean;
+}
+
+export interface BotEntity {
+  id: number;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  name: string;
+  /** Approximate capsule half height (centre of body). */
+  bodyCenterY: number;
+  headY: number;
+  radius: number;
+  height: number;
+  hitFlash: number;
+  moving: boolean;
+  /** Set while a death animation plays. */
+  deadT: number;
+  aggro: boolean;
+}
+
+export interface BotManagerAPI {
+  bots: BotEntity[];
+  update(dt: number, playerPos: THREE.Vector3, playerAlive: boolean): void;
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): BotHit | null;
+  /** Returns true when the hit killed the bot. */
+  damage(bot: BotEntity, amount: number, head: boolean): boolean;
+  reset(): void;
+  setEnabled(on: boolean): void;
+  setDifficulty(level: number): void;
+  /** Called when a bot shoots; damage already applied by callback. */
+  onPlayerHit: ((damage: number, from: THREE.Vector3) => void) | null;
+  onBotShot: ((from: THREE.Vector3, to: THREE.Vector3) => void) | null;
+  onBotKilled: ((bot: BotEntity, head: boolean) => void) | null;
+  /** World collision lookup so bots stand on the arena. */
+  setGroundSampler(fn: (x: number, z: number, fromY: number) => number | null): void;
+  setWorldRaycast(fn: (origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number) => number | null): void;
+}
+
+/* ------------------------------------------------------------------------- */
+/* HUD                                                                        */
+/* ------------------------------------------------------------------------- */
+
+export interface SlotView {
+  weapon: WeaponStats;
+  /** Key hint, e.g. "1". */
+  key: string;
+  ammoText: string;
+  active: boolean;
+}
+
+export interface HudState {
+  health: number;
+  maxHealth: number;
+  weapon: WeaponStats;
+  ammo: number;
+  reserve: number;
+  reloading: boolean;
+  reloadT: number;
+  slots: SlotView[];
+  elims: number;
+  masteryTarget: number;
+  playtime: number;
+  playtimeTarget: number;
+  rank: string;
+  xpMult: number;
+  fps: number;
+  ping: number;
+  region: string;
+  eliminationsSession: number;
+  streak: number;
+  scoped: boolean;
+  spread: number;
+  hitmarker: number;
+  hitmarkerCrit: boolean;
+  killToast: string | null;
+  damageNumbersEnabled: boolean;
+  accuracy: number;
+  dps: number;
+  bestTTK: number;
+  /** Seconds of match / session. */
+  sessionTime: number;
+  showFps: boolean;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Settings                                                                   */
+/* ------------------------------------------------------------------------- */
+
+export interface GameSettings {
+  sensitivity: number;
+  fov: number;
+  adsSensitivity: number;
+  invertY: boolean;
+  showFps: boolean;
+  cameraShake: boolean;
+  viewmodelSway: boolean;
+  crosshairColor: string;
+  crosshairGap: number;
+  crosshairThickness: number;
+  crosshairDot: boolean;
+  crosshairOutline: boolean;
+  dynamicCrosshair: boolean;
+  autoSprint: boolean;
+  easySlide: boolean;
+  masterVolume: number;
+  sfxVolume: number;
+  musicVolume: number;
+  showDamageNumbers: boolean;
+  damageFlash: boolean;
+  showBlood: boolean;
+  motionBlur: boolean;
+  botsEnabled: boolean;
+  botCount: number;
+  botDifficulty: number;
+  loadout: {
+    primary: WeaponId;
+    secondary: WeaponId;
+    melee: WeaponId;
+    utility: WeaponId;
+  };
+  quality: 'low' | 'medium' | 'high';
+  showScoreboardHints: boolean;
+}

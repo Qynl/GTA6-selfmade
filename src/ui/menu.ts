@@ -1,0 +1,541 @@
+import type { GameSettings, WeaponId, WeaponSlot } from '../core/types';
+import type { SaveData } from '../core/settings';
+import { MELEE_IDS, PRIMARY_IDS, SECONDARY_IDS, UTILITY_IDS, WEAPONS } from '../weapons/data';
+import { weaponIcon } from './icons';
+
+export type ScreenName = 'main' | 'pause' | 'settings' | 'loadout' | 'death';
+
+export interface MenuCallbacks {
+  onPlay: () => void;
+  onResume: () => void;
+  onRestart: () => void;
+  onQuit: () => void;
+  onRespawn: () => void;
+  onSettings: (patch: Partial<GameSettings>) => void;
+  onLoadout: (slot: WeaponSlot, id: WeaponId) => void;
+}
+
+export interface ScoreRow {
+  name: string;
+  kills: number;
+  deaths: number;
+  score: number;
+  you: boolean;
+  alive: boolean;
+}
+
+interface RangeRow {
+  key: keyof GameSettings;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  hint?: string;
+  format?: (v: number) => string;
+}
+
+const RANGE_ROWS: RangeRow[] = [
+  { key: 'sensitivity', label: 'Sensitivity', min: 0.1, max: 3, step: 0.05, hint: 'Mouse look speed. Rivals players usually sit around 0.8–1.4.', format: (v) => v.toFixed(2) },
+  { key: 'adsSensitivity', label: 'ADS sensitivity', min: 0.3, max: 1.6, step: 0.05, hint: 'Multiplier while aiming down sights.', format: (v) => `×${v.toFixed(2)}` },
+  { key: 'fov', label: 'Field of view', min: 70, max: 120, step: 1, hint: 'Rivals default is 100. 90–100 for duels, 105–110 for open arenas.', format: (v) => `${v}°` },
+  { key: 'crosshairGap', label: 'Crosshair gap', min: 0, max: 14, step: 1, format: (v) => `${v}px` },
+  { key: 'crosshairThickness', label: 'Crosshair thickness', min: 1, max: 4, step: 1, format: (v) => `${v}px` },
+  { key: 'masterVolume', label: 'Master volume', min: 0, max: 1, step: 0.01, format: (v) => `${Math.round(v * 100)}%` },
+  { key: 'sfxVolume', label: 'SFX volume', min: 0, max: 1, step: 0.01, format: (v) => `${Math.round(v * 100)}%` },
+];
+
+const TOGGLE_ROWS: Array<{ key: keyof GameSettings; label: string; hint?: string }> = [
+  { key: 'autoSprint', label: 'Auto sprint', hint: 'Always sprint like every Rivals player does.' },
+  { key: 'easySlide', label: 'Easy slide', hint: 'Tap crouch while running to slide.' },
+  { key: 'dynamicCrosshair', label: 'Dynamic crosshair', hint: 'Gap follows your weapon spread.' },
+  { key: 'crosshairDot', label: 'Crosshair dot' },
+  { key: 'crosshairOutline', label: 'Crosshair outline', hint: 'Keeps the reticle readable on white walls.' },
+  { key: 'cameraShake', label: 'Camera shake' },
+  { key: 'viewmodelSway', label: 'Viewmodel sway' },
+  { key: 'showDamageNumbers', label: 'Damage numbers' },
+  { key: 'damageFlash', label: 'Damage flashing' },
+  { key: 'showBlood', label: 'Show blood' },
+  { key: 'showFps', label: 'Show FPS / ping' },
+  { key: 'showScoreboardHints', label: 'Show hotkey hints' },
+  { key: 'invertY', label: 'Invert Y axis' },
+  { key: 'botsEnabled', label: 'Duel bots', hint: 'Turn off for a pure shooting range.' },
+];
+
+export class Menus {
+  private root: HTMLElement;
+  private layer: HTMLElement;
+  private callbacks: MenuCallbacks;
+  private settings: GameSettings;
+  private save: SaveData;
+  private screens: Record<string, HTMLElement> = {};
+  private returnScreen: ScreenName = 'main';
+  private current: ScreenName | 'none' = 'none';
+  private scoreOpen = false;
+  private scoreEl: HTMLElement;
+
+  constructor(root: HTMLElement, settings: GameSettings, save: SaveData, callbacks: MenuCallbacks) {
+    this.root = root;
+    this.settings = settings;
+    this.save = save;
+    this.callbacks = callbacks;
+
+    this.layer = document.createElement('div');
+    this.layer.className = 'menu-layer';
+    this.layer.innerHTML = this.templates();
+    root.appendChild(this.layer);
+    for (const el of Array.from(this.layer.querySelectorAll('.screen')) as HTMLElement[]) {
+      if (el.id) this.screens[el.id.replace('scr-', '')] = el;
+    }
+    this.scoreEl = this.layer.querySelector('#scr-score') as HTMLElement;
+    this.bind();
+    this.syncSettings();
+    this.syncLoadout();
+  }
+
+  get isOpen(): boolean {
+    return this.current !== 'none';
+  }
+
+  get screen(): string {
+    return this.current;
+  }
+
+  private templates(): string {
+    const range = (r: RangeRow): string => `
+      <div class="setting">
+        <label>${r.label}</label>
+        <output data-out="${String(r.key)}">–</output>
+        <input type="range" data-key="${String(r.key)}" data-kind="range" min="${r.min}" max="${r.max}" step="${r.step}" />
+        ${r.hint ? `<span class="hint">${r.hint}</span>` : ''}
+      </div>`;
+
+    const toggle = (t: { key: keyof GameSettings; label: string; hint?: string }): string => `
+      <div class="setting">
+        <label>${t.label}</label>
+        <button class="toggle" data-key="${String(t.key)}" data-kind="toggle" aria-label="${t.label}"></button>
+        ${t.hint ? `<span class="hint">${t.hint}</span>` : ''}
+      </div>`;
+
+    const statLine = (label: string, value: string): string =>
+      `<div class="wc-stat"><span>${label}</span><b>${value}</b></div>`;
+
+    const card = (slot: WeaponSlot, id: WeaponId): string => {
+      const w = WEAPONS[id];
+      return `
+        <button class="weapon-card" data-slot="${slot}" data-weapon="${id}">
+          <span class="wc-cost">${w.keys === 0 ? 'FREE' : `${w.keys} KEYS`}</span>
+          <div class="wc-top">
+            <span class="wc-icon">${weaponIcon(id, 30)}</span>
+            <span class="wc-name">${w.name}</span>
+          </div>
+          <div class="wc-desc">${w.description}</div>
+          <div class="wc-stats">
+            ${statLine(w.ranged ? 'Damage' : 'Melee', w.ranged ? (w.id === 'shotgun' ? `${w.damage}×${w.pellets}` : `${w.damage}`) : `${w.damage}`)}
+            ${statLine('Fire rate', `${(1 / w.fireDelay).toFixed(1)}/s`)}
+            ${statLine('Ammo', Number.isFinite(w.magSize) ? `${w.magSize} / ${w.reserve}` : '∞')}
+            ${statLine('Move', `${w.moveMult >= 1 ? '+' : ''}${Math.round((w.moveMult - 1) * 100)}%`)}
+          </div>
+        </button>`;
+    };
+
+    return `
+      <!-- MAIN -->
+      <div class="screen" id="scr-main">
+        <div class="screen-inner">
+          <div class="menu-hero">
+            <div>
+              <div class="brand">
+                <div class="brand-kicker">ROBLOX RIVALS · FAN RECREATION</div>
+                <div class="brand-logo">RIV<span>Λ</span>LS</div>
+                <div class="brand-sub">
+                  The training range, ported to your browser. Slide-jump, strafe, double-jump and duel
+                  bots on a fully recreated white-tile arena. No account, no server, no download — it
+                  runs entirely in this tab.
+                </div>
+                <div class="brand-tags">
+                  <span class="tag">Slide jumping</span>
+                  <span class="tag">Bhop physics</span>
+                  <span class="tag">Sniper scopes</span>
+                  <span class="tag dim">No backend</span>
+                  <span class="tag dim">GitHub Pages</span>
+                </div>
+              </div>
+              <div class="menu-actions">
+                <button class="btn btn-primary" data-act="play">Enter the range</button>
+                <div class="btn-row">
+                  <button class="btn btn-ghost btn-small" data-act="loadout-main" style="flex:1">Loadout</button>
+                  <button class="btn btn-ghost btn-small" data-act="settings-main" style="flex:1">Settings</button>
+                </div>
+              </div>
+              <div class="site-foot">
+                <span>Fan-made. Not affiliated with Roblox Corporation or the RIVALS developers.</span>
+                <span>v1.0 · static build</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Controls</h3>
+              <div class="controls-list">
+                <kbd>WASD</kbd><span>Move (auto-sprint is on)</span>
+                <kbd>Mouse</kbd><span>Aim · LMB fire · RMB aim / scope</span>
+                <kbd>C / Ctrl</kbd><span>Slide (hold while sprinting)</span>
+                <kbd>Space</kbd><span>Jump — press again with Fists for a double jump</span>
+                <kbd>1–4</kbd><span>Weapons · wheel cycles</span>
+                <kbd>R</kbd><span>Reload</span>
+                <kbd>F</kbd><span>Quick melee</span>
+                <kbd>G</kbd><span>Quick utility (grenade)</span>
+                <kbd>Tab</kbd><span>Scoreboard</span>
+                <kbd>Esc</kbd><span>Pause &amp; settings</span>
+              </div>
+              <h3 style="margin-top:16px">Movement tech</h3>
+              <div class="controls-list">
+                <kbd>C → Space</kbd><span>Slide-jump — keeps ~all momentum</span>
+                <kbd>Ramp + jump</kbd><span>Ramp super-jump</span>
+                <kbd>Grenade</kbd><span>Grenade-jump (no self-damage)</span>
+                <kbd>Hold Space</kbd><span>Bunny-hop chain on landing</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAUSE -->
+      <div class="screen" id="scr-pause">
+        <div class="screen-inner" style="display:flex;justify-content:center">
+          <div class="panel pause-card">
+            <h2>PAUSED</h2>
+            <p>Your session is still live. Bots are frozen while this menu is open.</p>
+            <div class="pause-stats" id="pauseStats">
+              <div class="pause-stat"><span>Eliminations</span><b data-ps="kills">0</b></div>
+              <div class="pause-stat"><span>Accuracy</span><b data-ps="acc">—</b></div>
+              <div class="pause-stat"><span>Best TTK</span><b data-ps="ttk">—</b></div>
+            </div>
+            <div class="menu-actions" style="max-width:none;margin-top:10px">
+              <button class="btn btn-primary" data-act="resume">Resume</button>
+              <div class="btn-row">
+                <button class="btn btn-ghost btn-small" data-act="loadout-pause" style="flex:1">Loadout</button>
+                <button class="btn btn-ghost btn-small" data-act="settings-pause" style="flex:1">Settings</button>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-ghost btn-small" data-act="restart" style="flex:1">Restart session</button>
+                <button class="btn btn-ghost btn-small" data-act="quit" style="flex:1">Main menu</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="screen" id="scr-settings">
+        <div class="screen-inner">
+          <div class="panel">
+            <h2 style="font-size:12px;letter-spacing:3px;color:#ffc531;font-weight:900;margin-bottom:14px">SETTINGS</h2>
+            <div class="settings-grid">
+              <div class="settings-col">
+                ${RANGE_ROWS.map(range).join('')}
+                <div class="setting">
+                  <label>Crosshair colour</label>
+                  <input type="color" data-key="crosshairColor" data-kind="color" />
+                  <span class="hint">Cyan or green reads best on the white tiles.</span>
+                </div>
+              </div>
+              <div class="settings-col">
+                ${TOGGLE_ROWS.map(toggle).join('')}
+                <div class="setting">
+                  <label>Bot difficulty</label>
+                  <select class="select" data-key="botDifficulty" data-kind="select">
+                    <option value="0">Rookie</option>
+                    <option value="1">Easy</option>
+                    <option value="2">Rivals player</option>
+                    <option value="3">Diamond</option>
+                  </select>
+                  <span class="hint">Applies immediately.</span>
+                </div>
+                <div class="setting">
+                  <label>Bot count</label>
+                  <select class="select" data-key="botCount" data-kind="select">
+                    <option value="1">1</option><option value="2">2</option>
+                    <option value="3">3</option><option value="4">4</option>
+                    <option value="5">5</option><option value="6">6</option>
+                  </select>
+                  <span class="hint">Takes effect when the session restarts.</span>
+                </div>
+                <div class="setting">
+                  <label>Quality</label>
+                  <select class="select" data-key="quality" data-kind="select">
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                  <span class="hint">Shadows and render scale.</span>
+                </div>
+              </div>
+            </div>
+            <div class="settings-actions">
+              <button class="btn btn-ghost btn-small" data-act="defaults">Reset defaults</button>
+              <div class="btn-row">
+                <button class="btn btn-primary btn-small" data-act="close-settings">Done</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOADOUT -->
+      <div class="screen" id="scr-loadout">
+        <div class="screen-inner">
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+              <h2 style="font-size:12px;letter-spacing:3px;color:#ffc531;font-weight:900">LOADOUT</h2>
+              <span style="font-size:9px;color:rgba(255,255,255,.35);letter-spacing:1px">EVERY WEAPON IS UNLOCKED IN TRAINING</span>
+            </div>
+            <div class="loadout-grid">
+              <div class="loadout-col"><h3>Primary</h3>${PRIMARY_IDS.map((id) => card('primary', id)).join('')}</div>
+              <div class="loadout-col"><h3>Secondary</h3>${SECONDARY_IDS.map((id) => card('secondary', id)).join('')}</div>
+              <div class="loadout-col"><h3>Melee</h3>${MELEE_IDS.map((id) => card('melee', id)).join('')}</div>
+              <div class="loadout-col"><h3>Utility</h3>${UTILITY_IDS.map((id) => card('utility', id)).join('')}</div>
+            </div>
+            <div class="settings-actions">
+              <span style="font-size:9px;color:rgba(255,255,255,.35)">Fists grant a double jump · Knife is the fastest movement bonus</span>
+              <button class="btn btn-primary btn-small" data-act="close-loadout">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DEATH -->
+      <div class="screen" id="scr-death">
+        <div class="screen-inner" style="display:flex;justify-content:center">
+          <div class="panel pause-card" style="text-align:center">
+            <h2 style="color:#ff5b52">ELIMINATED</h2>
+            <p id="deathSub">A bot got you. Respawn and keep the streak alive.</p>
+            <div class="menu-actions" style="max-width:none">
+              <button class="btn btn-primary" data-act="respawn">Respawn</button>
+              <button class="btn btn-ghost btn-small" data-act="quit">Main menu</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCOREBOARD -->
+      <div class="screen" id="scr-score" style="background:rgba(6,9,14,.55);backdrop-filter:blur(3px)">
+        <div class="panel scoreboard">
+          <h2>SCOREBOARD</h2>
+          <table class="score-table">
+            <thead><tr><th>Player</th><th class="num">Elims</th><th class="num">Deaths</th><th class="num">Score</th></tr></thead>
+            <tbody id="scoreBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  private bind(): void {
+    this.layer.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const actionEl = target.closest('[data-act]') as HTMLElement | null;
+      if (actionEl) {
+        const act = actionEl.dataset.act;
+        switch (act) {
+          case 'play': this.callbacks.onPlay(); break;
+          case 'resume': this.callbacks.onResume(); break;
+          case 'restart': this.callbacks.onRestart(); break;
+          case 'quit': this.callbacks.onQuit(); break;
+          case 'respawn': this.callbacks.onRespawn(); break;
+          case 'settings-main': this.show('settings', 'main'); break;
+          case 'settings-pause': this.show('settings', 'pause'); break;
+          case 'loadout-main': this.show('loadout', 'main'); break;
+          case 'loadout-pause': this.show('loadout', 'pause'); break;
+          case 'close-settings': this.show(this.returnScreen, 'main'); break;
+          case 'close-loadout': this.show(this.returnScreen, 'main'); break;
+          case 'defaults': this.resetDefaults(); break;
+        }
+        return;
+      }
+
+      const card = target.closest('.weapon-card') as HTMLElement | null;
+      if (card) {
+        const slot = card.dataset.slot as WeaponSlot;
+        const id = card.dataset.weapon as WeaponId;
+        if (slot && id) {
+          this.callbacks.onLoadout(slot, id);
+          this.syncLoadout();
+        }
+        return;
+      }
+
+      const toggle = target.closest('[data-kind="toggle"]') as HTMLElement | null;
+      if (toggle) {
+        const key = toggle.dataset.key as keyof GameSettings;
+        const value = !(this.settings[key] as boolean);
+        this.callbacks.onSettings({ [key]: value } as Partial<GameSettings>);
+        toggle.classList.toggle('on', value);
+      }
+    });
+
+    this.layer.addEventListener('input', (e) => {
+      const el = e.target as HTMLInputElement;
+      const key = el.dataset.key as keyof GameSettings | undefined;
+      const kind = el.dataset.kind;
+      if (!key) return;
+      if (kind === 'range') {
+        const value = Number(el.value);
+        const out = this.layer.querySelector(`[data-out="${key}"]`) as HTMLElement | null;
+        const row = RANGE_ROWS.find((r) => r.key === key);
+        if (out && row?.format) out.textContent = row.format(value);
+        this.callbacks.onSettings({ [key]: value } as Partial<GameSettings>);
+      } else if (kind === 'color') {
+        this.callbacks.onSettings({ crosshairColor: el.value });
+      }
+    });
+
+    this.layer.addEventListener('change', (e) => {
+      const el = e.target as HTMLSelectElement;
+      const key = el.dataset.key as keyof GameSettings | undefined;
+      if (!key) return;
+      if (key === 'quality') this.callbacks.onSettings({ quality: el.value as GameSettings['quality'] });
+      else this.callbacks.onSettings({ [key]: Number(el.value) } as Partial<GameSettings>);
+    });
+  }
+
+  private resetDefaults(): void {
+    const patch: Partial<GameSettings> = {
+      sensitivity: 1,
+      adsSensitivity: 0.85,
+      fov: 100,
+      crosshairColor: '#ffffff',
+      crosshairGap: 5,
+      crosshairThickness: 2,
+      crosshairDot: true,
+      crosshairOutline: true,
+      dynamicCrosshair: true,
+      autoSprint: true,
+      easySlide: true,
+      masterVolume: 0.85,
+      sfxVolume: 1,
+      cameraShake: true,
+      viewmodelSway: true,
+      showDamageNumbers: true,
+      damageFlash: true,
+      showBlood: true,
+      showFps: true,
+      showScoreboardHints: true,
+      invertY: false,
+      quality: 'high',
+    };
+    this.callbacks.onSettings(patch);
+    this.syncSettings();
+  }
+
+  syncSettings(): void {
+    for (const el of Array.from(this.layer.querySelectorAll('[data-key]')) as HTMLElement[]) {
+      const key = el.dataset.key as keyof GameSettings;
+      const kind = el.dataset.kind;
+      const value = this.settings[key];
+      if (kind === 'range' && el instanceof HTMLInputElement) {
+        el.value = String(value);
+        const row = RANGE_ROWS.find((r) => r.key === key);
+        const out = this.layer.querySelector(`[data-out="${key}"]`) as HTMLElement | null;
+        if (out && row?.format) out.textContent = row.format(Number(value));
+      } else if (kind === 'toggle') {
+        el.classList.toggle('on', !!value);
+      } else if (kind === 'color' && el instanceof HTMLInputElement) {
+        el.value = String(value);
+      } else if (kind === 'select' && el instanceof HTMLSelectElement) {
+        el.value = String(value);
+      }
+    }
+  }
+
+  syncLoadout(): void {
+    for (const card of Array.from(this.layer.querySelectorAll('.weapon-card')) as HTMLElement[]) {
+      const slot = card.dataset.slot as WeaponSlot;
+      const id = card.dataset.weapon as WeaponId;
+      card.classList.toggle('selected', this.settings.loadout[slot] === id);
+    }
+  }
+
+  updateSave(save: SaveData): void {
+    this.save = save;
+  }
+
+  show(screen: ScreenName, returnTo: ScreenName = 'main'): void {
+    if (screen === 'settings' || screen === 'loadout') this.returnScreen = returnTo;
+    if (screen !== 'settings' && screen !== 'loadout') this.returnScreen = screen;
+    if (screen === 'settings') this.syncSettings();
+    if (screen === 'loadout') this.syncLoadout();
+    if (screen === 'pause') this.updatePauseStats();
+    this.current = screen;
+    for (const key of Object.keys(this.screens)) {
+      this.screens[key].classList.toggle('show', key === screen);
+    }
+  }
+
+  hide(): void {
+    this.current = 'none';
+    for (const key of Object.keys(this.screens)) this.screens[key].classList.remove('show');
+    this.scoreOpen = false;
+    this.scoreEl.classList.remove('show');
+  }
+
+  back(): boolean {
+    if (this.current === 'settings' || this.current === 'loadout') {
+      this.show(this.returnScreen, this.returnScreen);
+      return true;
+    }
+    if (this.current === 'pause') {
+      this.callbacks.onResume();
+      return true;
+    }
+    return false;
+  }
+
+  updatePauseStats(kills = 0, accuracy = 0, ttk = 0): void {
+    const k = this.layer.querySelector('[data-ps="kills"]');
+    const a = this.layer.querySelector('[data-ps="acc"]');
+    const t = this.layer.querySelector('[data-ps="ttk"]');
+    if (k) k.textContent = String(kills);
+    if (a) a.textContent = accuracy > 0 ? `${Math.round(accuracy * 100)}%` : '—';
+    if (t) t.textContent = ttk > 0 ? `${ttk.toFixed(2)}s` : '—';
+  }
+
+  showDeath(subtitle: string): void {
+    const sub = this.layer.querySelector('#deathSub');
+    if (sub) sub.textContent = subtitle;
+    this.show('death');
+  }
+
+  setScoreboard(rows: ScoreRow[]): void {
+    const body = this.layer.querySelector('#scoreBody');
+    if (!body) return;
+    body.innerHTML = rows
+      .map(
+        (r) => `<tr class="${r.you ? 'you' : ''}${r.alive ? '' : ' dead'}">
+          <td>${escapeHtml(r.name)}</td>
+          <td class="num">${r.kills}</td>
+          <td class="num">${r.deaths}</td>
+          <td class="num">${Math.round(r.score)}</td>
+        </tr>`,
+      )
+      .join('');
+  }
+
+  toggleScoreboard(rows: ScoreRow[], force?: boolean): boolean {
+    this.scoreOpen = force ?? !this.scoreOpen;
+    this.setScoreboard(rows);
+    this.scoreEl.classList.toggle('show', this.scoreOpen);
+    return this.scoreOpen;
+  }
+
+  get scoreboardOpen(): boolean {
+    return this.scoreOpen;
+  }
+
+  destroy(): void {
+    this.layer.remove();
+  }
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
