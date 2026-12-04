@@ -258,7 +258,7 @@ export class Menus {
                     <option value="3">3</option><option value="4">4</option>
                     <option value="5">5</option><option value="6">6</option>
                   </select>
-                  <span class="hint">Takes effect when the session restarts.</span>
+                  <span class="hint">Applies immediately.</span>
                 </div>
                 <div class="setting">
                   <label>Quality</label>

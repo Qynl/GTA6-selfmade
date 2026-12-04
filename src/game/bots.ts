@@ -479,6 +479,7 @@ export class BotManager implements BotManagerAPI {
       moving: false,
       deadT: 0,
       aggro: false,
+      faceYaw: 0,
     };
 
     const unit: Unit = {
@@ -545,8 +546,9 @@ export class BotManager implements BotManagerAPI {
     unit.e.deadT = 0;
     unit.e.hitFlash = 0;
     unit.e.aggro = false;
-    unit.group.visible = true;
+    unit.group.visible = this.enabled;
     unit.faceYaw = spawn.x > 0 ? -Math.PI / 2 : Math.PI / 2;
+    unit.e.faceYaw = unit.faceYaw;
     unit.group.rotation.set(0, unit.faceYaw, 0);
     unit.group.scale.set(1, 1, 1);
     unit.bodyRoot.position.set(0, 0, 0);
@@ -757,7 +759,12 @@ export class BotManager implements BotManagerAPI {
 
   /* -------------------------------- update ------------------------------ */
 
-  update(dt: number, playerPos: THREE.Vector3, playerAlive: boolean): void {
+  update(
+    dt: number,
+    playerPos: THREE.Vector3,
+    playerAlive: boolean,
+    targetHeight = 1.15,
+  ): void {
     if (!this.enabled) return;
     const step = Math.min(dt, 0.05);
     this.lastPlayerPos.copy(playerPos);
@@ -787,7 +794,7 @@ export class BotManager implements BotManagerAPI {
         continue;
       }
 
-      this.updateCombat(u, step, playerPos, playerAlive);
+      this.updateCombat(u, step, playerPos, playerAlive, targetHeight);
       this.updateMovement(u, step, playerPos);
       this.updateAnimation(u, step, playerPos);
     }
@@ -821,13 +828,19 @@ export class BotManager implements BotManagerAPI {
     }
   }
 
-  private updateCombat(u: Unit, dt: number, playerPos: THREE.Vector3, playerAlive: boolean): void {
+  private updateCombat(
+    u: Unit,
+    dt: number,
+    playerPos: THREE.Vector3,
+    playerAlive: boolean,
+    targetHeight: number,
+  ): void {
     const e = u.e;
     const diff = this.difficulty;
 
     // Line of sight every frame: only one cheap ray per bot and it means a bot
     // can never keep shooting through a wall that moved between them.
-    u.canSee = playerAlive && this.hasLineOfSight(u, playerPos);
+    u.canSee = playerAlive && this.hasLineOfSight(u, playerPos, targetHeight);
     if (u.canSee) u.seenAgo = 0;
     else u.seenAgo += dt;
 
@@ -876,7 +889,7 @@ export class BotManager implements BotManagerAPI {
         if (u.canSee) {
           u.burstT = 0.13;
           u.burstLeft--;
-          this.botShoot(u, playerPos);
+          this.botShoot(u, playerPos, targetHeight);
         } else {
           u.burstLeft = 0; // target broke line of sight: stop the burst
         }
@@ -906,9 +919,9 @@ export class BotManager implements BotManagerAPI {
     }
   }
 
-  private hasLineOfSight(u: Unit, playerPos: THREE.Vector3): boolean {
+  private hasLineOfSight(u: Unit, playerPos: THREE.Vector3, targetHeight: number): boolean {
     const from = this._v1.set(u.e.pos.x, u.e.pos.y + 1.52, u.e.pos.z);
-    const to = this._v2.set(playerPos.x, playerPos.y + 1.2, playerPos.z);
+    const to = this._v2.set(playerPos.x, playerPos.y + targetHeight, playerPos.z);
     const dir = this._v3.copy(to).sub(from);
     const dist = dir.length();
     if (dist < 0.001) return true;
@@ -917,7 +930,7 @@ export class BotManager implements BotManagerAPI {
     return hit === null || hit >= dist - 0.35;
   }
 
-  private botShoot(u: Unit, playerPos: THREE.Vector3): void {
+  private botShoot(u: Unit, playerPos: THREE.Vector3, targetHeight: number): void {
     const e = u.e;
     const diff = this.difficulty;
 
@@ -927,7 +940,7 @@ export class BotManager implements BotManagerAPI {
     // Physical aim error, tightened by difficulty. Hard bots are scary but
     // a sliding/strafe-spamming player is still hard to hit.
     const err = THREE.MathUtils.lerp(0.085, 0.017, diff / 3);
-    const target = this._v2.set(playerPos.x, playerPos.y + 1.15, playerPos.z);
+    const target = this._v2.set(playerPos.x, playerPos.y + targetHeight, playerPos.z);
     const dir = this._v3.copy(target).sub(from).normalize();
 
     // build a basis around dir and jitter inside a cone
@@ -1176,6 +1189,7 @@ export class BotManager implements BotManagerAPI {
       while (delta > Math.PI) delta -= Math.PI * 2;
       while (delta < -Math.PI) delta += Math.PI * 2;
       u.faceYaw += delta * Math.min(1, dt * 10);
+      u.e.faceYaw = u.faceYaw;
       u.group.rotation.y = u.faceYaw;
     }
   }

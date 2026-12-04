@@ -535,18 +535,29 @@ export class WeaponSystem {
       return;
     }
 
+    // Knife backstab: hitting a bot that is facing away is a 150-damage
+    // execution, matching the advertised melee tech.
+    let backstab = false;
+    if (w.id === 'knife') {
+      const fwdX = Math.sin(best.faceYaw);
+      const fwdZ = Math.cos(best.faceYaw);
+      const toPlayerX = this.deps.player.pos.x - best.pos.x;
+      const toPlayerZ = this.deps.player.pos.z - best.pos.z;
+      const len = Math.hypot(toPlayerX, toPlayerZ) || 1;
+      backstab = (fwdX * toPlayerX + fwdZ * toPlayerZ) / len < -0.35;
+    }
+    const crit = backstab || bestHead;
     const base = w.damage;
-    const dmg = base * (bestHead ? w.critMult : 1);
+    const dmg = base * (backstab ? 3.75 : bestHead ? w.critMult : 1);
     this.damageDealt += dmg;
-    this.shotsHit += 1;
     const hitPoint = _v3.set(best.pos.x, best.pos.y + (bestHead ? 1.55 : 1.0), best.pos.z);
     this.deps.effects.blood(hitPoint, dir);
-    this.deps.effects.damageNumber(hitPoint, Math.round(dmg), bestHead);
-    const killed = this.deps.bots.damage(best, dmg, bestHead);
+    this.deps.effects.damageNumber(hitPoint, Math.round(dmg), crit);
+    const killed = this.deps.bots.damage(best, dmg, crit);
     this.hitmarkerT = 0.22;
-    this.hitmarkerCrit = bestHead;
-    this.deps.audio.meleeHit(bestHead);
-    this.onDamage?.(Math.round(dmg), bestHead);
+    this.hitmarkerCrit = crit;
+    this.deps.audio.meleeHit(crit);
+    this.onDamage?.(Math.round(dmg), crit);
     if (killed) {
       this.deps.effects.killBurst(hitPoint);
       this.deps.audio.hitmarkerKill();

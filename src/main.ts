@@ -134,7 +134,9 @@ viewmodel.setSwayScale(settings.viewmodelSway ? 1 : 0);
 
 document.querySelector('#gearBtn')?.addEventListener('click', () => {
   if (mode === 'playing') pause();
-  menus.show('settings');
+  // Closing settings has to land back on the pause screen, not a hidden menu
+  // while the game is still paused.
+  menus.show('settings', mode === 'paused' ? 'pause' : 'main');
 });
 
 function applySettings(patch: Partial<GameSettings>): void {
@@ -222,19 +224,20 @@ let shake = 0;
 weapons.onShake = (amount) => {
   if (settings.cameraShake) shake = Math.min(1.4, shake + amount);
 };
-weapons.onKill = (bot, head) => {
+weapons.onKill = (bot, head, weapon) => {
   session.elims += 1;
   session.streak += 1;
   session.bestStreak = Math.max(session.bestStreak, session.streak);
   save.elims += 1;
   save.kills += 1;
-  const wid = weapons.weapon.id;
+  // Credit the weapon that actually landed the kill (grenades and melee can
+  // resolve after a swap, so never read the currently equipped slot here).
+  const wid = weapon.id;
   save.mastery[wid] = (save.mastery[wid] ?? 0) + 1;
   save.bestStreak = Math.max(save.bestStreak, session.bestStreak);
   scoreForBot(bot.id).deaths += 1;
-  const weaponName = weapons.weapon.name;
   hud.toast(head ? 'HEADSHOT ELIMINATED' : `ELIMINATED ${bot.name}`, head);
-  hud.killfeed(`<b>You</b> · ${weaponName} → <b>${escapeHtml(bot.name)}</b>${head ? ' ✦' : ''}`, head);
+  hud.killfeed(`<b>You</b> · ${weapon.name} → <b>${escapeHtml(bot.name)}</b>${head ? ' ✦' : ''}`, head);
   session.bestTTK = weapons.snapshot().bestTTK;
   if (head && session.streak >= 3) audio.hitmarkerKill();
   saveSoon(() => save);
@@ -573,7 +576,9 @@ function frame(now: number): void {
     if (steps === 8) accumulator = 0;
 
     weapons.update(dt, snap, adsScale);
-    bots.update(dt, player.pos, player.alive);
+    // Lower the aim point while crouched/sliding so duels reward hitbox use.
+    const aimY = player.sliding ? 0.55 : player.crouching ? 0.75 : 1.15;
+    bots.update(dt, player.pos, player.alive, aimY);
     spawnGuard = Math.max(0, spawnGuard - dt);
 
     updatePlayingCamera(dt);
@@ -637,10 +642,12 @@ function buildHudState(snap: ReturnType<Input['snapshot']>): Parameters<Hud['upd
 }
 
 function rankFor(elims: number): string {
-  if (elims >= 8000) return 'Prime';
-  if (elims >= 2500) return 'Diamond';
-  if (elims >= 600) return 'Gold';
-  if (elims >= 150) return 'Silver';
+  // Tuned to the reference screenshots: 269 and 589 elims read Gold, 2,053 and
+  // 6,365 read Diamond, with the 10,000 mastery cap left for Prime.
+  if (elims >= 7500) return 'Prime';
+  if (elims >= 1500) return 'Diamond';
+  if (elims >= 250) return 'Gold';
+  if (elims >= 75) return 'Silver';
   return 'Bronze';
 }
 

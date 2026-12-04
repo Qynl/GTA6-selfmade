@@ -213,11 +213,13 @@ export interface BotEntity {
   /** Set while a death animation plays. */
   deadT: number;
   aggro: boolean;
+  /** World yaw the body is facing, for backstabs. */
+  faceYaw: number;
 }
 
 export interface BotManagerAPI {
   bots: BotEntity[];
-  update(dt: number, playerPos: THREE.Vector3, playerAlive: boolean): void;
+  update(dt: number, playerPos: THREE.Vector3, playerAlive: boolean, targetHeight?: number): void;
   raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): BotHit | null;
   /** Returns true when the hit killed the bot. */
   damage(bot: BotEntity, amount: number, head: boolean): boolean;
