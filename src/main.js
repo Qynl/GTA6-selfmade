@@ -1,0 +1,1257 @@
+/**
+ * PARADISE VICE — entry point.
+ *
+ * Boots the engine, generates the 1:1 city, then runs the game loop: player,
+ * traffic, pedestrians, police, contracts, combat, HUD and audio.
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import './style.css';
+import { engine } from './core/engine.js';
+import { initMaterials } from './core/materials.js';
+import { input } from './core/input.js';
+import { bus, EV } from './core/events.js';
+import { audio } from './core/audio.js';
+import { state } from './game/state.js';
+import { CITY, graph, SPAWN, districtAtWorld, districtLabel, blockRect } from './world/roads.js';
+import { createCity } from './world/city.js';
+import { Player } from './entities/player.js';
+import { TrafficSystem, PedSystem } from './entities/traffic.js';
+import { createUI } from './ui/hud.js';
+import { Effects } from './game/effects.js';
+import { CombatSystem } from './game/combat.js';
+import { PoliceSystem } from './game/police.js';
+import { MissionSystem } from './game/missions.js';
+import { clamp, rand, dist2 } from './core/mathx.js';
+import { attachProfiler } from './core/perf.js';
+
+const canvas = document.getElementById('scene');
+const bootEl = document.getElementById('boot');
+const bootFill = document.getElementById('boot-fill');
+const bootStatus = document.getElementById('boot-status');
+const webglError = document.getElementById('webgl-error');
+
+const HOSPITAL = { x: SPAWN.x - 6, z: SPAWN.z + 4, heading: SPAWN.heading };
+// Beach-party speaker position (also used by the ambient dancers).
+const PARTY = { x: CITY.maxX + 8, z: -50 };
+const RADIO_STATIONS = 3;
+
+let city = null;
+let player = null;
+let traffic = null;
+let peds = null;
+let effects = null;
+let police = null;
+let missions = null;
+let combat = null;
+let ui = null;
+let mode = 'boot';
+let ready = false;
+let deathTimer = 0;
+let lastDamageAt = -99;
+let personalVehicle = null;
+let userWaypoint = null;
+let waypointMarker = null;
+let time = 0;
+let ignoreLockUntil = 0;
+let promptCache = { text: '', key: 'F' };
+let hudTick = 0;
+let saveTick = 0;
+const vehicles = [];
+const blips = [];
+const _sunVec = new THREE.Vector3();
+const _camDir = new THREE.Vector3();
+
+/* ------------------------------- boot helpers ------------------------------ */
+
+function progress(p, text) {
+  if (bootFill) bootFill.style.width = `${clamp(p, 0, 100)}%`;
+  if (bootStatus && text) bootStatus.textContent = text;
+}
+
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+function fatal(err) {
+  console.error('[boot] failed', err);
+  if (webglError) {
+    webglError.style.display = 'block';
+    webglError.textContent = `Boot failed: ${err?.message || err}`;
+  }
+  if (bootStatus) bootStatus.textContent = 'Boot failed — see console';
+}
+
+/* --------------------------------- boot ----------------------------------- */
+
+async function boot() {
+  const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+  if (!gl) {
+    if (webglError) webglError.style.display = 'block';
+    if (bootStatus) bootStatus.textContent = 'WebGL 2 unavailable';
+    return;
+  }
+
+  state.load();
+  progress(6, 'Starting engine');
+  await nextFrame();
+
+  await engine.init({ canvas, quality: state.settings.quality });
+  progress(18, 'Baking procedural materials');
+  await nextFrame();
+  initMaterials(engine.renderer);
+
+  progress(30, 'Generating Paradise Vice');
+  await nextFrame();
+  city = createCity(engine.scene, { quality: state.settings.quality });
+  // One owner for world quality: engine changes (manual, adaptive, benchmark)
+  // update the water and light pools through this hook.
+  // Single quality owner: manual settings, adaptive step-down and the benchmark
+  // all pass through engine.setQuality, so the world, crowds and water stay in
+  // sync. Without the crowd caps here, a fallback to Performance kept the
+  // Balanced 46-car / 80-ped crowd and defeated the preset.
+  engine.onQualityChange = (name, settings) => {
+    state.settings.quality = name;
+    city?.setQuality?.({ ...settings, qualityName: name });
+    if (traffic) {
+      traffic.maxCars = settings.traffic;
+      traffic.setDensity(1);
+    }
+    if (peds) {
+      peds.maxPeds = settings.peds;
+      peds.setDensity(1);
+    }
+  };
+  city.setQuality({ ...engine.settings, qualityName: engine.quality });
+  addBeachLandmark();
+  addUtilityPoles();
+
+  progress(62, 'Spawning traffic and pedestrians');
+  await nextFrame();
+
+  player = new Player({ scene: engine.scene, city, camera: engine.camera, state });
+  const start = state.lastPos && state.lastPos.x !== 0
+    ? { x: state.lastPos.x, z: state.lastPos.z, heading: state.lastPos.heading || 0 }
+    : SPAWN;
+  let safe = start;
+  if (!city.isWalkable(safe.x, safe.z)) {
+    const open = city.nearestOpenPoint(SPAWN.x, SPAWN.z, 0.4, 18);
+    safe = { x: open.x, z: open.z, heading: SPAWN.heading };
+  }
+  player.teleport(safe.x, safe.z, safe.heading || SPAWN.heading);
+  engine.camera.position.set(safe.x + 6, 4, safe.z - 8);
+  engine.camera.lookAt(safe.x, 1.6, safe.z);
+
+  const world = {
+    colliders: city.colliders,
+    groundHeightAt: city.groundHeightAt,
+    bounds: city.bounds,
+  };
+
+  traffic = new TrafficSystem({
+    scene: engine.scene,
+    graph,
+    city,
+    world,
+    player,
+    maxCars: engine.settings.traffic,
+  });
+  traffic.setDensity(1);
+  // Put cars on the boulevard itself, both directions, closest stations first:
+  // the near lanes are 4-12 m from the player and already rolling when the
+  // first frame is drawn. Ambient spawning then tops the fleet up.
+  traffic.seedAvenue(CITY.maxX - CITY.roadW / 2, safe.z, { count: 36, spacing: 12 });
+  traffic.spawnAround(safe.x, safe.z, 12, 48);
+
+  peds = new PedSystem({
+    scene: engine.scene,
+    graph,
+    city,
+    player,
+    maxPeds: engine.settings.peds,
+    traffic,
+    world,
+  });
+  peds.setDensity(1);
+  // Crowd the promenade and the sand immediately: walkers on both sidewalks
+  // and sunbathers on the beach in the opening frame.
+  peds.seedCrowd(safe.x, safe.z, {
+    sidewalk: 32,
+    beach: 38,
+    radius: 56,
+    sandX: CITY.maxX + 15,
+  });
+  peds.spawnAround(safe.x, safe.z, 46, 30);
+
+  effects = new Effects({ scene: engine.scene, camera: engine.camera });
+
+  police = new PoliceSystem({
+    scene: engine.scene,
+    city,
+    graph,
+    player,
+    state,
+    effects,
+    audio,
+    traffic,
+    peds,
+    ui: null,
+  });
+  police.onBusted = onBusted;
+
+  missions = new MissionSystem({
+    scene: engine.scene,
+    city,
+    graph,
+    player,
+    state,
+    effects,
+    audio,
+    ui: null,
+    traffic,
+    peds,
+    police,
+    vehicles,
+  });
+
+  combat = new CombatSystem({
+    scene: engine.scene,
+    camera: engine.camera,
+    player,
+    state,
+    city,
+    peds,
+    police,
+    missions,
+    effects,
+    audio,
+    ui: null,
+    traffic,
+  });
+
+  progress(80, 'Wiring HUD');
+  await nextFrame();
+
+  ui = createUI(api);
+  police.ui = ui;
+  missions.ui = ui;
+  combat.ui = ui;
+
+  input.attach(canvas);
+  canvas.addEventListener('click', () => {
+    if (mode === 'playing' && !input.locked) input.requestLock();
+  });
+  input.sensitivity = state.settings.sensitivity || 1;
+  input.invertY = !!state.settings.invertY;
+
+  if (ui?.radar?.canvas) {
+    const radarSlot = document.querySelector('.mc-radar');
+    if (radarSlot && ui.radar.canvas.parentElement !== radarSlot) radarSlot.appendChild(ui.radar.canvas);
+  }
+
+  progress(90, 'Finishing touches');
+  await nextFrame();
+
+  bus.on(EV.PLAYER_DEATH, onDeath);
+  bus.on(EV.PLAYER_DAMAGE, () => {
+    lastDamageAt = time;
+    engine.postfx?.setDamage?.(0.85);
+  });
+  bus.on(EV.PLAYER_HEALTH, ({ health }) => {
+    if (ui && health > 0) engine.postfx?.setDamage?.(clamp(1 - health / 100, 0, 1) * 0.4);
+  });
+
+  input.onLockChange = onLockChange;
+
+  // Golden hour, sun low over the Pacific: long raking light on the sand and
+  // the hotels, warm water and a peach horizon.
+  // Bright late morning: sun high enough to light the sea and the sand, and
+  // the Pacific reads turquoise instead of a backlit grey band.
+  // The title screen is a warm late-afternoon establishing shot; Play starts
+  // the actual game in bright late morning so the Pacific reads turquoise.
+  if (engine.sky) engine.sky.timeScale = 24 / (55 * 60);
+
+  engine.addSystem({ update: gameUpdate }, 0);
+  // Input edges must survive the whole frame and be cleared once, last.
+  engine.addSystem({ update: () => input.update() }, 100);
+  engine.start();
+  ready = true;
+  // Draw-call / triangle profiling: F3 toggles the overlay, and
+  // window.__MIRAGE_PERF__.snapshot() returns the numbers for QA.
+  const perf = attachProfiler(engine);
+
+  // Debug / QA handle (also used by the automated smoke tests).
+  window.__MIRAGE__ = {
+    engine, state, player, city, traffic, peds, police, missions, combat, ui, audio, api, vehicles, THREE, perf,
+    get mode() {
+      return mode;
+    },
+    setMode,
+  };
+  // New public name; the old QA handle stays as an alias so existing tooling
+  // and bookmarks keep working.
+  window.__PARADISE__ = window.__MIRAGE__;
+
+  // Let one frame render, then reveal the menu.
+  await nextFrame();
+  await nextFrame();
+  progress(100, 'Ready');
+  if (bootEl) {
+    bootEl.classList.add('fade-out');
+    setTimeout(() => {
+      bootEl.style.display = 'none';
+    }, 700);
+  }
+  setMode('menu');
+}
+
+/* ---------------------------- beach landmarks ----------------------------- */
+
+/**
+ * A yellow lifeguard tower, a red beach ATV, coolers and life rings. The
+ * reference beach frames are dense with working props; this one piece gives
+ * the sand a landmark and a human scale that umbrellas alone cannot.
+ */
+function addBeachLandmark() {
+  const x = CITY.beachX - 22;
+  const z = SPAWN.z - 40;
+  const groundY = city.groundHeightAt(x, z);
+  const group = new THREE.Group();
+  group.name = 'LifeguardTower';
+  group.position.set(x, groundY, z);
+
+  const mats = {
+    yellow: new THREE.MeshStandardMaterial({ color: 0xf0b429, roughness: 0.62, metalness: 0.02 }),
+    coral: new THREE.MeshStandardMaterial({ color: 0xd6533c, roughness: 0.7 }),
+    timber: new THREE.MeshStandardMaterial({ color: 0x6b5138, roughness: 0.94 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.8, metalness: 0.15 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xe8e3d5, roughness: 0.72 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x12323b, roughness: 0.22, metalness: 0.35 }),
+  };
+  const box = (w, h, d, mat, bx, by, bz, ry = 0, rx = 0) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(bx, by, bz);
+    mesh.rotation.set(rx, ry, 0);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+
+  // Stilts and deck.
+  for (const sx of [-1.5, 1.5]) for (const sz of [-1.2, 1.2]) box(0.16, 3.4, 0.16, mats.timber, sx, 1.7, sz);
+  box(4.0, 0.2, 3.2, mats.timber, 0, 3.4, 0);
+  for (const sx of [-1.9, 1.9]) box(0.08, 0.95, 3.25, mats.white, sx, 3.95, 0);
+  for (const sz of [-1.55, 1.55]) box(4.0, 0.95, 0.08, mats.white, 0, 3.95, sz);
+
+  // Cabin, glazing and roof.
+  box(2.8, 2.0, 2.4, mats.yellow, 0, 4.45, 0);
+  box(0.72, 1.5, 0.06, mats.dark, 0, 4.15, 1.21);
+  box(1.4, 0.68, 0.06, mats.glass, 0, 4.85, 1.22);
+  box(0.06, 0.72, 1.3, mats.glass, 1.41, 4.85, 0);
+  box(3.4, 0.18, 3.0, mats.coral, 0, 5.55, 0);
+  box(3.65, 0.08, 3.2, mats.yellow, 0, 5.68, 0);
+
+  // Access ramp and flag.
+  box(1.2, 0.14, 4.6, mats.timber, 0, 1.75, 3.45, 0, 0.72);
+  box(0.06, 2.7, 0.06, mats.white, 1.92, 5.9, -1.1);
+  box(0.9, 0.5, 0.04, mats.coral, 2.38, 6.55, -1.1);
+
+  // A board leaning against the stilts sells the beach-day story.
+  box(0.5, 2.2, 0.09, mats.white, -1.95, 1.25, 0.8, 0.12, 0.14);
+
+  // Red beach ATV parked alongside.
+  box(1.15, 0.42, 1.75, mats.coral, 4.4, 0.62, 2.1);
+  box(0.55, 0.14, 0.7, mats.dark, 4.4, 0.9, 1.95);
+  box(0.06, 0.5, 0.06, mats.dark, 4.4, 0.95, 3.05);
+  for (const sx of [-0.66, 0.66]) for (const sz of [-0.62, 0.62]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10), mats.dark);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(4.4 + sx, 0.32, 2.1 + sz);
+    wheel.castShadow = true;
+    group.add(wheel);
+  }
+
+  // Merge the tower's boxes and wheels by material: ~25 submissions become 6.
+  // A landmark is not worth 50 draw calls in the shadow and colour passes.
+  const merged = new Map();
+  for (const child of [...group.children]) {
+    if (!child.isMesh) continue;
+    child.updateMatrix();
+    const geo = child.geometry.clone().applyMatrix4(child.matrix);
+    if (!merged.has(child.material)) merged.set(child.material, []);
+    merged.get(child.material).push(geo);
+    group.remove(child);
+    child.geometry.dispose();
+  }
+  for (const [mat, geos] of merged) {
+    const geo = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!geo) continue;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+
+  engine.scene.add(group);
+  // Solid footprints for the new beach landmark: the tower stilts/deck and the
+  // parked ATV. The ramp is left walkable so the player can still use it.
+  city.addCollider?.({ x, z, hw: 2.1, hd: 1.9, rot: 0, y0: 0, y1: 6.8 });
+  city.addCollider?.({ x: x + 4.4, z: z + 2.1, hw: 0.8, hd: 1.05, rot: 0, y0: 0, y1: 1.35 });
+
+  // Beach-party speaker: the four dancers in PedSystem.seedCrowd face this.
+  const partyX = PARTY.x;
+  const partyZ = PARTY.z; // fixed landmark, independent of a loaded save
+  const partyY = city.groundHeightAt(partyX, partyZ);
+  const party = new THREE.Group();
+  party.name = 'BeachParty';
+  party.position.set(partyX, partyY, partyZ);
+  const stereo = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.52, 0.42), mats.dark);
+  stereo.position.y = 0.28;
+  stereo.castShadow = true;
+  party.add(stereo);
+  for (const sx of [-0.36, 0.36]) {
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 10), mats.white);
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(sx, 0.3, 0.24);
+    party.add(cone);
+  }
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.38), mats.timber);
+  stand.position.y = 0.04;
+  party.add(stand);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), mats.coral);
+  ball.position.set(1.35, 0.3, -0.9);
+  ball.castShadow = true;
+  party.add(ball);
+  engine.scene.add(party);
+  city.addCollider?.({ x: partyX, z: partyZ, hw: 0.7, hd: 0.4, rot: 0, y0: 0, y1: 0.8 });
+
+  // Coolers and life rings scattered at human scale.
+  const coolerGeo = new THREE.BoxGeometry(0.62, 0.4, 0.46);
+  const coolerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.66 });
+  const coolers = new THREE.InstancedMesh(coolerGeo, coolerMat, 9);
+  coolers.castShadow = true;
+  coolers.receiveShadow = true;
+  const dummy = new THREE.Object3D();
+  const coolerColors = [0xd6533c, 0x2f8f9b, 0xe8e3d5, 0xd6533c, 0x355f7a];
+  for (let i = 0; i < 9; i++) {
+    const cx = CITY.maxX + 6 + ((i * 17) % 24);
+    const cz = SPAWN.z - 14 - ((i * 23) % 74);
+    dummy.position.set(cx, city.groundHeightAt(cx, cz) + 0.2, cz);
+    dummy.rotation.set(0, (i * 1.37) % (Math.PI * 2), 0);
+    dummy.updateMatrix();
+    coolers.setMatrixAt(i, dummy.matrix);
+    coolers.setColorAt(i, new THREE.Color(coolerColors[i % coolerColors.length]));
+  }
+  coolers.instanceMatrix.needsUpdate = true;
+  if (coolers.instanceColor) coolers.instanceColor.needsUpdate = true;
+  engine.scene.add(coolers);
+
+  const ringGeo = new THREE.TorusGeometry(0.36, 0.1, 6, 14);
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0xe04a35, roughness: 0.55 });
+  const rings = new THREE.InstancedMesh(ringGeo, ringMat, 6);
+  rings.castShadow = true;
+  for (let i = 0; i < 6; i++) {
+    const rx = x - 3 + i * 1.4;
+    const rz = z + 3.2 + (i % 2) * 0.7;
+    dummy.position.set(rx, groundY + 0.5, rz);
+    dummy.rotation.set(0.3, i * 0.9, 1.4);
+    dummy.updateMatrix();
+    rings.setMatrixAt(i, dummy.matrix);
+  }
+  rings.instanceMatrix.needsUpdate = true;
+  engine.scene.add(rings);
+}
+
+/**
+ * Weathered utility poles and sagging wire bundles along the promenade. The
+ * vertical rhythm and thin dark lines against the sky are one of the strongest
+ * real-street cues in the reference set.
+ */
+function addUtilityPoles() {
+  const count = 16;
+  const poleGeo = new THREE.CylinderGeometry(0.13, 0.18, 9.4, 6);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95 });
+  const poles = new THREE.InstancedMesh(poleGeo, wood, count);
+  const arms = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 0.12, 0.14), wood, count);
+  poles.castShadow = true;
+  arms.castShadow = true;
+  const dummy = new THREE.Object3D();
+  // Inland side of the promenade, not in the player's face at spawn.
+  const xs = CITY.maxX - 2.4;
+  const zs = [];
+  for (let i = 0; i < count; i++) {
+    const z = -330 + i * 44;
+    zs.push(z);
+    dummy.position.set(xs, 4.83, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    poles.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(xs, 8.62, z);
+    dummy.updateMatrix();
+    arms.setMatrixAt(i, dummy.matrix);
+  }
+  poles.instanceMatrix.needsUpdate = true;
+  arms.instanceMatrix.needsUpdate = true;
+  engine.scene.add(poles, arms);
+
+  const points = [];
+  for (let i = 0; i < zs.length - 1; i++) {
+    const z0 = zs[i];
+    const z1 = zs[i + 1];
+    for (const off of [-0.7, 0, 0.7]) {
+      const segs = 7;
+      for (let s = 0; s < segs; s++) {
+        const t0 = s / segs;
+        const t1 = (s + 1) / segs;
+        const sag0 = Math.sin(t0 * Math.PI) * 0.55;
+        const sag1 = Math.sin(t1 * Math.PI) * 0.55;
+        points.push(xs + off, 8.6 - sag0, z0 + (z1 - z0) * t0);
+        points.push(xs + off, 8.6 - sag1, z0 + (z1 - z0) * t1);
+      }
+    }
+  }
+  const wireGeo = new THREE.BufferGeometry();
+  wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  const wires = new THREE.LineSegments(
+    wireGeo,
+    new THREE.LineBasicMaterial({ color: 0x262626, transparent: true, opacity: 0.62 }),
+  );
+  wires.name = 'UtilityWires';
+  engine.scene.add(wires);
+}
+
+/* -------------------------------- parked cars ----------------------------- */
+
+/* --------------------------------- modes ---------------------------------- */
+
+const modeLog = [];
+window.__MODE_LOG = modeLog;
+
+function setMode(next) {
+  const prev = mode;
+  modeLog.push({
+    to: next,
+    from: prev,
+    t: Math.round(performance.now()),
+    at: (new Error().stack || '').split('\n').slice(2, 4).join(' <- '),
+  });
+  mode = next;
+  ignoreLockUntil = performance.now() + 450;
+  if (ui) ui.setMode(next);
+
+  const playing = next === 'playing';
+  input.enabled = playing;
+  combat?.setEnabled(playing);
+
+  // Edges can go stale while the loop is paused; never carry them across a mode change.
+  input.releaseAll();
+  input.update();
+  if (playing) {
+    input.requestLock();
+  } else {
+    input.exitLock();
+  }
+
+  const pauseWorld = next === 'paused' || next === 'map' || next === 'phone' || next === 'wheel';
+  engine.paused = pauseWorld;
+
+  if (next === 'menu') {
+    // Returning from a session uses the same branded golden-hour establishing
+    // shot as the first boot, not a bright late-morning leftover.
+    engine.sky?.setTimeOfDay?.(18.12);
+    if (player) {
+      player.mesh.visible = false;
+      player.fillLight.intensity = 0;
+      cinematicCamera();
+    }
+  } else if (next === 'playing' && player) {
+    player.mesh.visible = !player.vehicle;
+    player._camInit = false;
+  }
+
+  if (prev === 'playing' && next !== 'playing') {
+    audio.engine(false);
+    audio.siren(false);
+  }
+  if (next === 'playing') {
+    audio.resume();
+    if (player?.vehicle) {
+      audio.engine(true, player.vehicle.type);
+      audio.setRadio(!!state.settings.radio);
+    }
+  }
+}
+
+let lockHintShown = false;
+function onLockChange(locked) {
+  if (locked) {
+    lockHintShown = false;
+    return;
+  }
+  if (mode !== 'playing' || performance.now() < ignoreLockUntil) return;
+  // If the browser refused pointer lock in the first place, do not trap the
+  // player in a pause/resume loop; tell them to click the view instead.
+  if (!input.everLocked) {
+    if (!lockHintShown) {
+      lockHintShown = true;
+      ui?.help?.('Click the game view to capture the mouse');
+      setTimeout(() => ui?.help?.(null), 5000);
+    }
+    return;
+  }
+  setMode('paused');
+}
+
+/* ------------------------------- interactions ----------------------------- */
+
+function findNearestVehicle(maxDist = 4.8) {
+  const p = player.position;
+  let best = null;
+  let bestD = maxDist;
+
+      if (traffic) {
+    for (const car of traffic.cars) {
+      if (!car.vehicle || car.vehicle.destroyed) continue;
+      const d = Math.hypot(car.x - p.x, car.z - p.z);
+      if (d < bestD) {
+        bestD = d;
+        best = { vehicle: car.vehicle, source: 'traffic' };
+      }
+    }
+  }
+  for (const v of vehicles) {
+    if (!v || v.destroyed) continue;
+    const d = Math.hypot(v.position.x - p.x, v.position.z - p.z);
+    if (d < bestD) {
+      bestD = d;
+      best = { vehicle: v, source: 'parked' };
+    }
+  }
+  if (police) {
+    for (const v of police.cars) {
+      if (v.destroyed) continue;
+      const d = Math.hypot(v.position.x - p.x, v.position.z - p.z);
+      if (d < bestD) {
+        bestD = d;
+        best = { vehicle: v, source: 'police' };
+      }
+    }
+  }
+  return best;
+}
+
+function handleSandboxInput() {
+  if (mode !== 'playing' || !player) return;
+  if (!input.justPressed('interact')) return;
+  if (player.inVehicle) return;
+
+  if (player.sitting || player.dancing) {
+    player.stand();
+    ui?.notify?.({ title: 'On your feet', text: 'WASD to move', icon: 'sun' });
+    return;
+  }
+
+  const p = player.position;
+  const nearParty = Math.hypot(p.x - PARTY.x, p.z - PARTY.z) < 5.5;
+  if (nearParty) {
+    player.dance();
+    ui?.notify?.({ title: 'Beach party', text: 'Dancing · move to stop', icon: 'radio' });
+    return;
+  }
+
+  // Sand starts past the 3.3 m boardwalk; the deck itself is not a seat.
+  const onSand = p.x > CITY.maxX + 3.4 && p.x < CITY.beachX;
+  if (onSand) {
+    player.sit();
+    ui?.notify?.({ title: 'Oceanfront', text: 'Sitting on the sand · move to stand', icon: 'sun' });
+    return;
+  }
+
+  ui?.notify?.({ title: 'Nothing here', text: 'Try the sand or the beach party speaker.', icon: 'warn' });
+}
+
+function handleVehicleInput() {
+  if (mode !== 'playing') return;
+  if (input.justPressed('enter')) {
+    if (player.inVehicle) {
+      const exited = player.vehicle;
+      detachHeadlights(exited);
+      player.exitVehicle({ audio });
+      audio.engine(false);
+      audio.setRadio(false);
+      personalVehicle = exited;
+      return;
+    }
+    const near = findNearestVehicle();
+    if (!near) return;
+    let v = near.vehicle;
+    let witnesses = 0;
+    if (near.source === 'traffic') {
+      const car = traffic.nearest(player.position.x, player.position.z, 5);
+      if (car && Math.abs(car.speed) > 13) {
+        ui?.notify?.({ title: 'Too fast', text: 'Slow the car before you pull the driver out.', icon: 'warn', tone: 'red' });
+        return;
+      }
+      const claimed = traffic.claimCar(car);
+      if (!claimed) return;
+      v = claimed;
+      vehicles.push(v);
+      // A moving car has a driver. They bail out, land on the nearest safe
+      // side and either run or film the theft; nearby witnesses may call 911.
+      const driver = peds?.ejectDriver?.(car, v);
+      witnesses = peds?.filmAt?.(car.x, car.z, 28, 0.6) ?? 0;
+      peds?.panicAt?.(car.x, car.z, 18, 0.35);
+      if (driver && witnesses > 0 && Math.random() < 0.3) {
+        state.raiseWanted(1);
+        ui?.notify?.({ title: 'Witness', text: 'Someone called the police.', icon: 'police', tone: 'red' });
+      }
+    } else if (near.source === 'police') {
+      police.releaseCar(v);
+    }
+    if (!vehicles.includes(v)) vehicles.push(v);
+    if (!v.mesh.parent) engine.scene.add(v.mesh);
+    if (player.enterVehicle(v)) {
+      personalVehicle = v;
+      attachHeadlights(v);
+      state.stats.vehiclesStolen++;
+      audio.play('car_door_open', { position: player.position });
+      audio.engine(true, v.type);
+      audio.setRadio(!!state.settings.radio);
+      if (v.sirenOn) {
+        v.sirenOn = false;
+        audio.siren(false);
+      }
+      const name = v.name || v.spec?.name || 'Vehicle';
+      ui?.notify?.({
+        title: witnesses > 0 ? 'Carjacked' : 'Vehicle acquired',
+        text: witnesses > 0 ? `${name} · ${witnesses} filming` : name,
+        icon: 'car',
+        tone: witnesses > 0 ? 'red' : undefined,
+      });
+    }
+  }
+}
+
+/* ------------------------------ menu camera ------------------------------- */
+
+/** Slow, cinematic establishing shot of the Oceanfront behind the main menu. */
+function cinematicCamera() {
+  if (!engine.camera) return;
+  const cam = engine.camera;
+  const t = time * 0.05;
+  cam.position.set(
+    CITY.maxX + 27 + Math.sin(t) * 6.5,
+    9.6 + Math.cos(t * 0.8) * 0.8,
+    SPAWN.z + 34 + Math.cos(t * 0.9) * 5,
+  );
+  // Look north along the shore: surf and volcanic horizon right, hotels left.
+  cam.lookAt(SPAWN.x + 4, 3.2, SPAWN.z - 78);
+  cam.fov = 58;
+  cam.updateProjectionMatrix();
+}
+
+/* -------------------------------- headlights ------------------------------ */
+
+let headlamp = null;
+let headlampTarget = null;
+
+function attachHeadlights(vehicle) {
+  detachHeadlights();
+  if (!vehicle?.mesh) return;
+  headlamp = new THREE.SpotLight(0xfff0d0, 0, 46, 0.52, 0.45, 1.4);
+  headlamp.position.set(0, 0.72, 1.7);
+  headlamp.castShadow = false;
+  headlampTarget = new THREE.Object3D();
+  headlampTarget.position.set(0, 0.2, 16);
+  vehicle.mesh.add(headlamp);
+  vehicle.mesh.add(headlampTarget);
+  headlamp.target = headlampTarget;
+}
+
+function detachHeadlights(vehicle) {
+  if (!headlamp) return;
+  const host = headlamp.parent;
+  if (host) {
+    host.remove(headlamp);
+    if (headlampTarget) host.remove(headlampTarget);
+  }
+  headlamp.dispose?.();
+  headlamp = null;
+  headlampTarget = null;
+}
+
+/* -------------------------------- game loop ------------------------------- */
+
+function gameUpdate(dt) {
+  time += dt;
+  if (!ready) return;
+
+  if (mode === 'playing') {
+    handleSandboxInput();
+    handleVehicleInput();
+    if (input.justPressed('pause')) setMode('paused');
+    if (input.justPressed('map')) setMode('map');
+    if (input.justPressed('phone')) setMode('phone');
+    if (input.justPressed('wheel')) setMode('wheel');
+    if (input.justPressed('radioNext')) audio.nextStation();
+    if (player.inVehicle && input.justPressed('horn')) {
+      audio.play?.('horn', { position: player.position });
+      peds?.panicAt?.(player.position.x, player.position.z, 8, 0.08);
+    }
+    const wheel = input.takeWheel();
+    if (wheel && player.inVehicle) audio.setRadio(!!state.settings.radio);
+  }
+
+  const pctx = { audio, combat, ui, night: engine.sky?.nightFactor || 0 };
+  if (mode === 'menu') cinematicCamera();
+  if (!engine.paused) {
+    if (mode !== 'menu') player.update(dt, pctx);
+
+    // Physics for every free vehicle (including the player's ride).
+    for (const v of vehicles) {
+      if (!v || v.destroyed) continue;
+      if (v === player.vehicle) continue; // player car updated below, after input
+      // Parked cars are decoration: everything past 120 m was still submitting
+      // five draw calls each. Hide the mesh and skip the physics entirely.
+      const vdx = v.position.x - player.position.x;
+      const vdz = v.position.z - player.position.z;
+      const vd2 = vdx * vdx + vdz * vdz;
+      if (v.mesh) v.mesh.visible = vd2 < 120 * 120;
+      if (vd2 > 130 * 130) continue;
+      if (v.parked && Math.abs(v.speed) < 0.05 && !v.isPlayer) continue;
+      v.update(dt);
+    }
+    if (player.vehicle) player.vehicle.update(dt);
+
+    if (mode === 'playing') {
+      combat.update(dt);
+      police.update(dt);
+      missions.update(dt);
+    } else {
+      combat.update(dt);
+    }
+    traffic.update(dt);
+    peds.update(dt);
+    effects.update(dt);
+    city.update(dt, time, {
+      camera: engine.camera,
+      sky: engine.sky,
+      playerPos: player.position,
+      quality: engine.quality,
+    });
+
+    // Health regeneration after a quiet spell.
+    if (!player.dead && time - lastDamageAt > 7 && state.health < state.maxHealth) {
+      state.heal(dt * 5.5);
+    }
+
+    if (player.vehicle?.destroyed) {
+      detachHeadlights();
+      player.exitVehicle({ audio });
+      audio.engine(false);
+      player.addShake(0.7);
+      effects?.explosion(player.vehicle?.position || player.position, 1.1);
+    }
+
+    // Radio / engine sync.
+    if (player.vehicle) {
+      audio.engine(true, player.vehicle.type, player.vehicle.rpm, player.vehicle.getSpeedKph?.() ?? 0);
+    }
+
+    // Night exposure lift keeps the streets readable without washing out neon.
+    const night = engine.sky?.nightFactor || 0;
+    const lamp = engine.sky?.lampFactor || 0;
+    // The menu sits behind a dark UI scrim, so it needs a little more light than
+    // gameplay to keep the sunset readable.
+    engine.renderer.toneMappingExposure = 0.9 + lamp * 0.1 + night * 0.2 + (mode === 'menu' ? 0.14 : 0);
+    if (headlamp) headlamp.intensity = 20 + night * 95;
+
+    // Warm veiling glare when the camera actually faces the sun.
+    const sunDir = engine.sky?.sunDir;
+    if (sunDir && engine.postfx?.setSun) {
+      engine.camera.getWorldDirection(_camDir);
+      const facing = _camDir.dot(sunDir);
+      const vis =
+        clamp((facing - 0.05) / 0.55, 0, 1) *
+        clamp((sunDir.y + 0.015) / 0.1, 0, 1) *
+        (1 - (engine.sky?.nightFactor || 0));
+      if (vis > 0.002) {
+        _sunVec.copy(engine.camera.position).addScaledVector(sunDir, 900).project(engine.camera);
+        engine.postfx.setSun({ x: _sunVec.x * 0.5 + 0.5, y: _sunVec.y * 0.5 + 0.5 }, vis);
+      } else {
+        engine.postfx.setSun(null, 0);
+      }
+    }
+
+    // Effects uniforms.
+    const speed = player.vehicle ? player.vehicle.getSpeedKph?.() || 0 : player.speed * 3.6;
+    engine.postfx?.setSpeed?.(clamp(speed / 220, 0, 1));
+    engine.postfx?.setNight?.(engine.sky?.nightFactor || 0);
+    engine.postfx?.setWetness?.(engine.sky?.rain || 0);
+    if (!player.dead && time - lastDamageAt > 1.2) {
+      engine.postfx?.setDamage?.(clamp(1 - state.health / state.maxHealth, 0, 1) * 0.35);
+    }
+
+    audio.update(dt, {
+      inVehicle: !!player.vehicle,
+      speed: player.vehicle ? (player.vehicle.getSpeedKph?.() || 0) / 3.6 : player.speed,
+      rpm: player.vehicle?.rpm || 0,
+      gear: player.vehicle?.gear || 1,
+      throttle: player.vehicle?.input?.throttle || 0,
+      surface: player.position.x > CITY.maxX ? 'sand' : 'concrete',
+      position: player.position,
+      cameraPos: engine.camera.position,
+      wanted: state.wanted,
+      night: engine.sky?.nightFactor || 0,
+      paused: engine.paused,
+    });
+    audio.setListener(engine.camera);
+    if (state.wanted === 0) audio.siren(false);
+
+    saveTick += dt;
+    if (saveTick > 4) {
+      saveTick = 0;
+      state.lastPos = { x: player.position.x, z: player.position.z, heading: player.heading };
+      state.save();
+    }
+    state.tickSave(dt);
+  }
+
+  // UI runs even while paused so overlays stay live.
+  if (ui) {
+    hudTick += dt;
+    const ctx = buildHudContext();
+    ui.update(dt, ctx);
+  }
+
+  if (mode === 'dead') {
+    deathTimer -= dt;
+    if (deathTimer <= 0) respawn(false);
+  }
+}
+
+function buildHudContext() {
+  const p = player.position;
+  const vehicle = player.vehicle;
+  const xp = state.xpForNextRank();
+  const ammo = state.ammoState;
+  const def = state.weaponDef;
+  const waypoint = missions?.waypoint || userWaypoint;
+  const hours = engine.sky?.getTimeOfDay?.() ?? engine.sky?.hours ?? 17.8;
+  const h = Math.floor(hours);
+  const m = Math.floor((hours - h) * 60);
+
+  blips.length = 0;
+  if (missions?.waypoint) blips.push({ x: missions.waypoint.x, z: missions.waypoint.z, kind: 'mission' });
+  if (userWaypoint) blips.push({ x: userWaypoint.x, z: userWaypoint.z, kind: 'waypoint' });
+  if (police) {
+    for (const o of police.officers) {
+      if (o.alive) blips.push({ x: o.position.x, z: o.position.z, kind: 'police' });
+    }
+    for (const v of police.cars) {
+      blips.push({ x: v.position.x, z: v.position.z, kind: 'police' });
+    }
+  }
+  if (personalVehicle && !player.inVehicle && personalVehicle !== vehicle) {
+    const d = Math.hypot(personalVehicle.position.x - p.x, personalVehicle.position.z - p.z);
+    if (d < 160) blips.push({ x: personalVehicle.position.x, z: personalVehicle.position.z, kind: 'vehicle' });
+  }
+  if (traffic) {
+    for (const car of traffic.cars) {
+      const d = Math.hypot(car.x - p.x, car.z - p.z);
+      if (d < 70) blips.push({ x: car.x, z: car.z, kind: 'vehicle' });
+    }
+  }
+
+  let prompt = null;
+  if (mode === 'playing' && !player.dead) {
+    if (player.swimming) {
+      prompt = {
+        key: 'SPACE',
+        text: player.diving
+          ? `Release to surface · air ${Math.round(player.breath * 100)}%`
+          : `Hold to dive · air ${Math.round(player.breath * 100)}%`,
+      };
+    } else if (player.inVehicle) {
+      prompt = { key: 'F', text: 'Exit vehicle' };
+    } else {
+      const near = findNearestVehicle(3.4);
+      if (near) {
+        const name = near.vehicle.name || near.vehicle.spec?.name || 'Vehicle';
+        const moving = near.source === 'traffic' && Math.abs(near.vehicle.speed || 0) > 0.5;
+        prompt = { key: 'F', text: `${moving ? 'Carjack' : 'Enter'} ${name}` };
+      } else if (player.sitting) {
+        prompt = { key: 'E', text: 'Stand up' };
+      } else if (player.dancing) {
+        prompt = { key: 'E', text: 'Stop dancing' };
+      } else if (Math.hypot(p.x - PARTY.x, p.z - PARTY.z) < 5.5) {
+        prompt = { key: 'E', text: 'Join the beach party' };
+      } else if (p.x > CITY.maxX + 3.4 && p.x < CITY.beachX) {
+        prompt = { key: 'E', text: 'Sit on the sand' };
+      }
+    }
+  }
+
+  return {
+    player: {
+      x: p.x,
+      z: p.z,
+      heading: vehicle ? vehicle.heading : player.heading,
+      speed: player.speed,
+      onFoot: !vehicle,
+      aiming: player.aiming,
+      swimming: player.swimming,
+      diving: player.diving,
+      breath: player.breath,
+      vehicle: vehicle
+        ? {
+            name: vehicle.name || vehicle.spec?.name || 'Vehicle',
+            speedKph: vehicle.getSpeedKph?.() ?? Math.abs(vehicle.speed) * 3.6,
+            gear: vehicle.gear || 1,
+            rpm: vehicle.rpm || 0,
+            health: vehicle.health,
+            type: vehicle.type,
+          }
+        : null,
+    },
+    camera: { heading: player.camYaw, fov: player.camFov },
+    wanted: state.wanted,
+    money: { cash: state.cash, bank: state.bank },
+    rank: { level: state.rank, xp: state.xp, xpCurrent: xp.current, xpNeeded: xp.needed },
+    vitals: { health: state.health, maxHealth: state.maxHealth, armor: state.armor, maxArmor: state.maxArmor },
+    weapon: {
+      name: def?.name || 'Unarmed',
+      mag: ammo?.mag ?? 0,
+      reserve: ammo?.reserve ?? 0,
+      icon: def?.icon || 'fist',
+    },
+    mission: missions?.active || null,
+    waypoint,
+    blips,
+    clock: { hours: h, minutes: m },
+    district: districtLabel(districtAtWorld(p.x, p.z)),
+    station: { name: audio.stationName?.() || 'Radio', track: audio.trackName?.() || '' },
+    prompt,
+    stats: { fps: engine.stats.fps, drawCalls: engine.stats.drawCalls },
+    contracts: missions?.contracts || [],
+  };
+}
+
+/* --------------------------------- respawn -------------------------------- */
+
+function onDeath() {
+  if (mode === 'dead') return;
+  setMode('dead');
+  deathTimer = 7;
+  player.dead = true;
+  missions?.failActive?.('You went down');
+  detachHeadlights();
+  player.exitVehicle?.({ audio });
+  audio.engine(false);
+  audio.setRadio(false);
+  ui?.bigMessage?.({ title: 'WASTED', subtitle: 'The city does not forgive', tone: 'bad', duration: 5000 });
+  ui?.damageFlash?.(1);
+}
+
+function respawn(busted = false) {
+  state.setHealth(state.maxHealth);
+  state.armor = 0;
+  state.setWanted(0);
+  police?.clear();
+  audio.siren(false);
+  player.dead = false;
+  detachHeadlights();
+  if (player.inVehicle) player.exitVehicle({ audio });
+  const spot = city.nearestOpenPoint(HOSPITAL.x, HOSPITAL.z, 0.6, 40);
+  player.teleport(spot.x, spot.z, HOSPITAL.heading);
+  player.mesh.visible = true;
+  lastDamageAt = time;
+  if (!busted) {
+    ui?.notify?.({ title: 'Patched up', text: 'Oceanfront Medical Center', icon: 'cross' });
+  }
+  setMode('playing');
+}
+
+function onBusted() {
+  respawn(true);
+}
+
+/* ---------------------------------- API ----------------------------------- */
+
+function applySetting(key, value) {
+  if (!key) return;
+  const k = String(key);
+  if (k === 'quality') {
+    state.settings.quality = value;
+    engine.setQuality(value);
+  } else if (k === 'sensitivity') {
+    state.settings.sensitivity = Number(value) || 1;
+    input.sensitivity = state.settings.sensitivity;
+  } else if (k === 'invertY') {
+    state.settings.invertY = !!value;
+    input.invertY = !!value;
+  } else if (k === 'masterVolume' || k === 'sfxVolume' || k === 'musicVolume') {
+    state.settings[k] = Number(value);
+    audio.setVolumes({
+      master: state.settings.masterVolume,
+      sfx: state.settings.sfxVolume,
+      music: state.settings.musicVolume,
+    });
+  } else if (k === 'radio') {
+    state.settings.radio = !!value;
+    audio.setRadio(!!value && !!player?.vehicle);
+  } else if (k === 'radarRotate') {
+    state.settings.radarRotate = !!value;
+  } else {
+    state.settings[k] = value;
+  }
+  if (k === 'showFps') state.settings.showFps = !!value;
+  state.queueSave();
+}
+
+const api = {
+  start() {
+    try {
+      audio.init?.();
+      audio.resume?.();
+    } catch (err) {
+      console.warn('[audio] unavailable, continuing silently', err);
+    }
+    audio.setVolumes?.({
+      master: state.settings.masterVolume,
+      sfx: state.settings.sfxVolume,
+      music: state.settings.musicVolume,
+    });
+    engine.sky?.setTimeOfDay?.(11.0);
+    setMode('playing');
+    setTimeout(() => {
+      if (mode === 'playing' && !input.locked) {
+        ui?.help?.('Click the game view to capture the mouse · Esc to pause');
+        setTimeout(() => ui?.help?.(null), 7000);
+      }
+    }, 900);
+    if (!state.tutorialSeen) {
+      state.tutorialSeen = true;
+      ui?.help?.('WASD move · SHIFT sprint · F enter vehicle · LMB fire · P phone · M map · ESC pause');
+      setTimeout(() => ui?.help?.(null), 9000);
+      ui?.subtitle?.('Welcome to Paradise Vice. Check your phone for contracts.', 5200);
+    }
+    ui?.notify?.({ title: 'Oceanfront', text: `Rank ${state.rank} · $${state.cash.toLocaleString('en-US')}`, icon: 'sun' });
+    state.save();
+  },
+  resume() {
+    setMode('playing');
+  },
+  pause() {
+    setMode('paused');
+  },
+  openMap(on = true) {
+    setMode(on ? 'map' : 'playing');
+  },
+  openPhone(on = true) {
+    setMode(on ? 'phone' : 'playing');
+  },
+  openWheel(on = true) {
+    setMode(on ? 'wheel' : 'playing');
+  },
+  closeOverlay() {
+    setMode('playing');
+  },
+  respawn() {
+    respawn(false);
+  },
+  respawnAtHospital() {
+    respawn(false);
+  },
+  setWaypoint(x, z) {
+    userWaypoint = { x, z };
+    if (waypointMarker) waypointMarker.dispose();
+    waypointMarker = effects?.marker(new THREE.Vector3(x, 0, z), {
+      color: 0x40e2ff,
+      radius: 3.2,
+      height: 12,
+    });
+    ui?.notify?.({ title: 'Waypoint set', text: `${Math.round(Math.hypot(x - player.position.x, z - player.position.z))} m`, icon: 'pin' });
+  },
+  clearWaypoint() {
+    userWaypoint = null;
+    waypointMarker?.dispose?.();
+    waypointMarker = null;
+  },
+  acceptMission(id) {
+    if (missions?.accept(id)) setMode('playing');
+  },
+  abandonMission() {
+    missions?.abandon();
+  },
+  getContracts() {
+    return missions?.contracts || [];
+  },
+  selectWeapon(id) {
+    combat?.selectWeapon(id);
+  },
+  setRadioStation(i) {
+    audio.setStation(i);
+    state.settings.radioStation = i;
+  },
+  nextStation() {
+    audio.nextStation();
+  },
+  setSetting(key, value) {
+    applySetting(key, value);
+  },
+  resetSave() {
+    state.reset();
+    userWaypoint = null;
+    waypointMarker?.dispose?.();
+    waypointMarker = null;
+    setMode('menu');
+  },
+  quitToMenu() {
+    detachHeadlights();
+    missions?.abandon?.();
+    state.setWanted(0);
+    police?.clear?.();
+    audio.engine(false);
+    audio.siren(false);
+    if (player?.inVehicle) player.exitVehicle({ audio });
+    setMode('menu');
+    player?.teleport(SPAWN.x, SPAWN.z, SPAWN.heading);
+  },
+  buy(id) {
+    const prices = { smg: 4500, shotgun: 7800 };
+    if (!prices[id]) return false;
+    if (state.unlocked.includes(id)) return true;
+    if (!state.spend(prices[id])) {
+      ui?.notify?.({ title: 'Not enough cash', text: `Need $${prices[id].toLocaleString('en-US')}`, icon: 'cash' });
+      return false;
+    }
+    state.unlockWeapon(id);
+    state.refillAmmo();
+    ui?.notify?.({ title: 'Purchased', text: id === 'smg' ? 'Kestrel SMG' : 'Marlowe 12', icon: 'weapon' });
+    return true;
+  },
+};
+
+/* ------------------------------- start ------------------------------------ */
+
+boot().catch(fatal);
+
+window.addEventListener('error', (e) => {
+  if (!ready) fatal(e.error || new Error(e.message));
+});
+
+// Rank unlocks keep the sandbox growing without a shop UI.
+bus.on(EV.RANK_UP, ({ rank }) => {
+  if (rank >= 3 && !state.unlocked.includes('smg')) {
+    state.unlockWeapon('smg');
+    state.refillAmmo();
+    ui?.notify?.({ title: 'Weapon unlocked', text: 'Kestrel SMG — press 2', icon: 'weapon' });
+  }
+  if (rank >= 6 && !state.unlocked.includes('shotgun')) {
+    state.unlockWeapon('shotgun');
+    state.refillAmmo();
+    ui?.notify?.({ title: 'Weapon unlocked', text: 'Marlowe 12 — press 2', icon: 'weapon' });
+  }
+});

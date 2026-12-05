@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#05060a" />
+    <meta
+      name="description"
+      content="PARADISE VICE - an original open-world tropical crime sandbox running at 1:1 real-world scale in your browser."
+    />
+    <title>PARADISE VICE</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <style>
+      /* Critical loading styles, inlined so the first paint is instant. */
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: #05060a;
+        overflow: hidden;
+        color: #e9f2ff;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background:
+          radial-gradient(120% 90% at 50% 112%, rgba(255, 46, 136, 0.28) 0%, rgba(255, 46, 136, 0) 55%),
+          radial-gradient(90% 70% at 50% 120%, rgba(64, 226, 255, 0.22) 0%, rgba(64, 226, 255, 0) 60%),
+          linear-gradient(180deg, #05060a 0%, #0a0d18 45%, #1a0f22 100%);
+        transition: opacity 0.6s ease;
+      }
+      #boot .boot-title {
+        font-family: 'Haettenschweiler', 'Arial Narrow Bold', Impact, system-ui, sans-serif;
+        font-size: clamp(54px, 12vw, 148px);
+        line-height: 0.82;
+        letter-spacing: 0.02em;
+        transform: skewX(-6deg);
+        background: linear-gradient(180deg, #fff 8%, #ffd9f1 38%, #ff2e88 66%, #7a2bff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 0 34px rgba(255, 46, 136, 0.45));
+        margin: 0;
+        text-align: center;
+      }
+      #boot .boot-sub {
+        margin-top: 14px;
+        font-size: 11px;
+        letter-spacing: 0.52em;
+        text-transform: uppercase;
+        color: #8fb6d6;
+      }
+      #boot .boot-bar {
+        margin-top: 38px;
+        width: min(420px, 70vw);
+        height: 3px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      #boot .boot-bar i {
+        display: block;
+        height: 100%;
+        width: 6%;
+        background: linear-gradient(90deg, #40e2ff, #ff2e88);
+        box-shadow: 0 0 18px rgba(255, 46, 136, 0.8);
+        transition: width 0.35s ease;
+      }
+      #boot .boot-status {
+        margin-top: 14px;
+        font-size: 10px;
+        letter-spacing: 0.28em;
+        text-transform: uppercase;
+        color: #5c7b96;
+        min-height: 14px;
+      }
+      #boot .boot-hint {
+        position: absolute;
+        bottom: 26px;
+        font-size: 10px;
+        letter-spacing: 0.3em;
+        color: #3f5a72;
+        text-transform: uppercase;
+      }
+      #webgl-error {
+        display: none;
+        max-width: 520px;
+        text-align: center;
+        line-height: 1.6;
+        font-size: 14px;
+        color: #ffb0c8;
+        padding: 0 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="ui-root"></div>
+
+    <div id="boot">
+      <h1 class="boot-title">PARADISE<br />VICE</h1>
+      <div class="boot-sub">Paradise has a price &middot; an open-world crime sandbox</div>
+      <div class="boot-bar"><i id="boot-fill"></i></div>
+      <div class="boot-status" id="boot-status">Booting engine</div>
+      <div id="webgl-error">
+        This build needs WebGL 2. Your browser or GPU did not provide it. Try Chrome, Edge or Firefox
+        with hardware acceleration enabled.
+      </div>
+      <div class="boot-hint">Built at 1:1 real-world scale &middot; 100% client-side</div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
