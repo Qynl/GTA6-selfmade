@@ -171,7 +171,7 @@ const GRADE_FRAG = /* glsl */ `
     // lifts the shadows locally, like shooting toward the light on humid film.
     if (uSunVis > 0.001) {
       float sd = length(uv - uSunUv);
-      float glare = exp(-sd * sd * 26.0) * 0.16 + exp(-sd * 5.0) * 0.05;
+      float glare = exp(-sd * sd * 26.0) * 0.1 + exp(-sd * 5.0) * 0.015;
       col += vec3(1.0, 0.84, 0.62) * glare * uSunVis;
     }
 
@@ -355,6 +355,7 @@ export function createPostFX(renderer, scene, camera, { quality = 'high', bloom 
   composer.addPass(fxaaPass);
 
   let qualityName = typeof quality === 'string' ? quality : 'high';
+  let menuMode = false;
   // FXAA smooths the hard silhouettes of procedural geometry; it is cheap and
   // the difference between "clean game" and "low-poly stair-steps".
   fxaaPass.enabled = qualityName !== 'low';
@@ -403,7 +404,7 @@ export function createPostFX(renderer, scene, camera, { quality = 'high', bloom 
                   ? 'medium'
                   : 'low');
       qualityName = name;
-      bloomPass.enabled = settings.bloom !== false;
+      bloomPass.enabled = !menuMode && settings.bloom !== false;
       fxaaPass.enabled = name !== 'low';
       bloomPass.strength = name === 'low' ? 0.18 : name === 'ultra' ? 0.32 : 0.26;
       bloomPass.threshold = name === 'low' ? 1.6 : 1.45;
@@ -423,6 +424,12 @@ export function createPostFX(renderer, scene, camera, { quality = 'high', bloom 
         inv / Math.max(1, sized.x),
         inv / Math.max(1, sized.y),
       );
+    },
+
+    /** Menu uses the clean cinematic render; quality changes must not undo it. */
+    setMenuMode(on) {
+      menuMode = !!on;
+      bloomPass.enabled = !menuMode && settings.bloom !== false;
     },
 
     setWetness(v) {

@@ -142,6 +142,25 @@ export function boxUV(geometry, tile = 4) {
 
 /* ------------------------------ core surfaces ----------------------------- */
 
+/** Bundled photographic detail map. Keeps the procedural normal/roughness. */
+function photoTexture(file, repeat = [8, 8], fallback = null) {
+  const base = (import.meta.env && import.meta.env.BASE_URL) || './';
+  const onError = () => {
+    // A missing image must not leave an untextured black/grey ground: fall back
+    // to the generated procedural albedo already attached to the material.
+    if (fallback?.image) {
+      t.image = fallback.image;
+      t.needsUpdate = true;
+    }
+  };
+  const t = new THREE.TextureLoader().load(`${base}textures/${file}`, undefined, undefined, onError);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  t.anisotropy = maxAniso;
+  return t;
+}
+
 const asph = surface(
   'asphalt',
   512,
@@ -159,6 +178,11 @@ const asph = surface(
   },
   { repeat: [24, 24], normalStrength: 1.6, rough: [0.72, 0.96] },
 );
+// Photographic aggregate over the procedural base. 14 repeats keeps the larger
+// cracks from visibly stamping while the normal map still carries the grain.
+asph.map = photoTexture('asphalt.jpg', [20, 20], asph.map);
+asph.normalMap?.repeat.set(20, 20);
+asph.roughnessMap?.repeat.set(20, 20);
 
 const concrete = surface(
   'concrete',
@@ -290,6 +314,10 @@ const sand = surface(
   // Wind ripples and footprints need a real normal, not the old flat 0.45.
   { repeat: [34, 34], normalStrength: 2.0, rough: [0.86, 1.0] },
 );
+// Real coral sand albedo (shells, ripples, grain) over the procedural normals.
+sand.map = photoTexture('sand.jpg', [18, 18], sand.map);
+sand.normalMap?.repeat.set(18, 18);
+sand.roughnessMap?.repeat.set(18, 18);
 
 const tile = surface(
   'tile',
@@ -872,16 +900,18 @@ export function initMaterials(renderer) {
   }
 
   M.carGlass = new THREE.MeshPhysicalMaterial({
-    color: 0x0a1218,
-    roughness: 0.06,
-    metalness: 0.4,
+    color: 0x1b2b32,
+    roughness: 0.05,
+    metalness: 0.45,
     clearcoat: 1,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: 0.03,
     transparent: true,
-    opacity: 0.62,
-    envMapIntensity: 1.8,
+    opacity: 0.4,
+    envMapIntensity: 2.0,
   });
-  M.carTrim = std({ color: 0x14171b, roughness: 0.5, metalness: 0.35 });
+  // Used for the cabin interior on high-detail cars: warm tan leather, not the
+  // near-black exterior trim the name suggests.
+  M.carTrim = std({ color: 0x6d5a48, roughness: 0.78, metalness: 0.05 });
   M.licensePlate = std({ color: 0xe4e2d8, roughness: 0.6, metalness: 0.1 });
 
   M.default = std({ color: 0x8a8f96, roughness: 0.8 });
@@ -889,7 +919,7 @@ export function initMaterials(renderer) {
 }
 
 /** Per-color metal-flake car paint, cached. */
-export function carPaint(hex, { metalness = 0.62, roughness = 0.3, clearcoat = 1 } = {}) {
+export function carPaint(hex, { metalness = 0.38, roughness = 0.28, clearcoat = 1 } = {}) {
   const key = `paint:${hex}:${metalness}:${roughness}:${clearcoat}`;
   if (matCache.has(key)) return matCache.get(key);
   const m = new THREE.MeshPhysicalMaterial({
@@ -897,8 +927,8 @@ export function carPaint(hex, { metalness = 0.62, roughness = 0.3, clearcoat = 1
     metalness,
     roughness,
     clearcoat,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.25,
+    clearcoatRoughness: 0.035,
+    envMapIntensity: 1.35,
   });
   matCache.set(key, m);
   return m;

@@ -88,20 +88,23 @@ const SKY_FRAG = /* glsl */ `
     vec2 flatDir = normalize(vec2(dir.x, dir.z) + 1e-5);
     vec2 flatSun = normalize(vec2(uSunDir.x, uSunDir.z) + 1e-5);
     float az = max(dot(flatDir, flatSun), 0.0);
-    float daylight = uDay * (1.0 - clamp(uGolden * 0.85, 0.0, 1.0));
+    float daylight = uDay * (1.0 - clamp(uGolden * 0.7, 0.0, 1.0));
     // Away from the sun the daytime horizon is still marine cyan, never a grey
     // wash: the old 0.62,0.70,0.75 term desaturated the whole dome.
     vec3 coolHorizon = mix(vec3(0.025, 0.055, 0.11), vec3(0.15, 0.52, 0.78), daylight);
     vec3 horizonCol = mix(
       coolHorizon,
       uHorizon,
-      clamp(0.16 + 0.84 * pow(az, 2.4) + uGolden * 0.72, 0.0, 1.0)
+      clamp(0.14 + 0.86 * pow(az, 2.4) + uGolden * 0.28, 0.0, 1.0)
     );
-    vec3 sky = mix(horizonCol, uZenith, pow(up, 0.46));
-    // At golden hour the warm band wraps most of the horizon, not just the
-    // sun's azimuth; without this the rest of the dome falls to cold navy and
-    // the title screen loses the sunset the game is named for.
-    sky = mix(sky, uHorizon, uGolden * 0.55 * (1.0 - smoothstep(0.0, 0.7, y)));
+    // Altitude, not azimuth, owns the blue: even staring straight at the sun the
+    // upper dome must stay marine blue. Azimuth only decides how warm the low
+    // band is. This is what stops the menu from becoming a sepia wash.
+    // A ground-level camera only sees the first ~0.35 of the dome, so the blue
+    // transition has to finish low. At 0.42 the whole menu was still horizon
+    // peach; 0.18 puts real marine blue across the top half of the frame.
+    vec3 sky = mix(horizonCol, uZenith, smoothstep(0.0, 0.18, up));
+    sky = mix(sky, uHorizon, uGolden * 0.28 * (1.0 - smoothstep(0.0, 0.075, y)));
     // Thin, bright band right on the waterline: humid air scatters light there,
     // but it must stay blue-cyan rather than bleaching upward into the dome.
     sky += horizonCol * exp(-max(y, 0.0) * 26.0) * 0.11;
@@ -109,11 +112,11 @@ const SKY_FRAG = /* glsl */ `
     vec3 sunDir = normalize(uSunDir);
     float sd = max(dot(dir, sunDir), 0.0);
     float sunVis = smoothstep(-0.035, 0.015, uSunDir.y);
-    float halo = pow(sd, 220.0) * 0.42 + pow(sd, 22.0) * 0.2 + pow(sd, 4.0) * 0.075;
+    float halo = pow(sd, 220.0) * 0.6 + pow(sd, 22.0) * 0.25 + pow(sd, 4.0) * 0.038;
     sky += uSunColor * halo * sunVis * (0.72 + uGolden * 0.65);
     // The disc sits just inside the haze: a hot, humid sun, not a clipped white
     // point punching through the clouds.
-    sky += uSunColor * smoothstep(0.99956, 0.99989, sd) * 3.1 * sunVis;
+    sky += uSunColor * smoothstep(0.99955, 0.9999, sd) * 3.2 * sunVis;
 
     vec3 moonDir = normalize(uMoonDir);
     float md = max(dot(dir, moonDir), 0.0);
@@ -134,7 +137,11 @@ const SKY_FRAG = /* glsl */ `
       float detail = fbm2(cuv * 4.1 - vec2(uTime * 0.008, 0.0));
       // Trade-wind cumulus: distinct white towers with saturated marine blue
       // between them. The old threshold let a grey ceiling cover the dome.
-      float cover = smoothstep(0.70 - uCloud * 0.16, 0.93, c * 0.8 + detail * 0.2);
+      // Golden hour should not be an overcast lid: thin the deck and carve a
+      // clear gap around the sun so the disc and its water path can read.
+      float cover = smoothstep(0.78 - uCloud * 0.12, 0.965, c * 0.8 + detail * 0.2);
+      cover *= 1.0 - uGolden * 0.78;
+      cover *= mix(1.0, smoothstep(0.28, 0.66, sd), uGolden * 0.95);
       // Trade-wind cumulus thin out toward the zenith so the marine blue stays
       // clean overhead while the horizon keeps its stacked cloud bank.
       float horizonFade = smoothstep(0.006, 0.1, y) * (1.0 - smoothstep(0.55, 0.98, y) * 0.55);
@@ -159,9 +166,9 @@ const PALETTE = {
   // Hawaiian golden hour: marine blue overhead, peach and humid haze low down.
   dayZenith: new THREE.Color(0x064b9e),
   dayHorizon: new THREE.Color(0x86d6e8),
-  duskZenith: new THREE.Color(0x3a678e),
-  duskHorizon: new THREE.Color(0xffc49a),
-  duskPink: new THREE.Color(0xe6a894),
+  duskZenith: new THREE.Color(0x24507f),
+  duskHorizon: new THREE.Color(0xff8a4a),
+  duskPink: new THREE.Color(0xf08a72),
   nightZenith: new THREE.Color(0x03070f),
   nightHorizon: new THREE.Color(0x121c28),
   cityGlow: new THREE.Color(0x2e1d12),
@@ -169,7 +176,7 @@ const PALETTE = {
   haze: new THREE.Color(0x9fd2df),
   ambient: new THREE.Color(0x3c4652),
   sunHigh: new THREE.Color(0xfff4e2),
-  sunLow: new THREE.Color(0xffcf9a),
+  sunLow: new THREE.Color(0xffab63),
   moon: new THREE.Color(0xa8c2e8),
   groundDay: new THREE.Color(0x3c444c),
   sandBounce: new THREE.Color(0xb08a5c),
@@ -337,14 +344,14 @@ export function createSky(scene, renderer, { quality = 'high' } = {}) {
     tmpHorizon.lerp(PALETTE.duskPink, golden * golden * 0.18);
     tmpHorizon.lerp(PALETTE.cityGlow, night * 0.4);
     tmpHorizon.lerp(PALETTE.rain, rain * 0.5);
-    tmpHorizon.lerp(PALETTE.haze, 0.04 + golden * 0.10);
+    tmpHorizon.lerp(PALETTE.haze, 0.04 + golden * 0.05);
 
     tmpZenith.copy(PALETTE.nightZenith).lerp(PALETTE.dayZenith, day);
     // Saturated marine blue overhead: what makes the peach horizon read as
     // sunlight rather than as a colour filter.
     tmpZenith.lerp(PALETTE.duskZenith, golden * 0.78);
     tmpZenith.lerp(PALETTE.rain, rain * 0.34);
-    tmpZenith.lerp(PALETTE.haze, golden * 0.03);
+    tmpZenith.lerp(PALETTE.haze, golden * 0.015);
 
     tmpSun.copy(PALETTE.sunLow).lerp(PALETTE.sunHigh, smoothstep(0.02, 0.46, elev));
     tmpGround.copy(PALETTE.groundNight).lerp(PALETTE.groundDay, day);

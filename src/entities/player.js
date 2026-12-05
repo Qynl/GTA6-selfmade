@@ -98,13 +98,14 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
   collarBack.rotation.x = 0.22;
   torso.add(collarL, collarR, collarBack);
 
-  // shoulder pads give the silhouette a bit of weight
+  // Rounded deltoids, embedded in the upper arm instead of protruding like
+  // shoulder pads. The old horizontal capsules read as toy armour at 2 m.
   for (const side of [-1, 1]) {
-    const pad = capsule(0.07, 0.05, jacket);
-    pad.scale.set(1, 1, 1);
-    pad.rotation.z = Math.PI / 2;
-    pad.position.set(side * 0.19, 0.44, 0);
-    torso.add(pad);
+    const delt = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), jacket);
+    delt.scale.set(1.0, 0.9, 0.92);
+    delt.position.set(side * 0.185, 0.43, 0);
+    delt.castShadow = true;
+    torso.add(delt);
   }
 
   const neck = new THREE.Group();
@@ -128,8 +129,26 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
   hair.scale.set(0.96, 1.0, 1.02);
   hair.position.y = 0.014;
   head.add(hair);
-  // brow / sunglasses: a small dark visor reads at gameplay distance
-  const visor = box(0.19, 0.035, 0.02, M.plastic);
+  // ears + nose + mouth: tiny, but they stop the head reading as a ball.
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), skin);
+    ear.scale.set(0.7, 1.0, 0.8);
+    ear.position.set(side * 0.107, -0.012, -0.002);
+    head.add(ear);
+    const sideburn = box(0.022, 0.06, 0.02, M.hair);
+    sideburn.position.set(side * 0.1, 0.035, 0.036);
+    head.add(sideburn);
+  }
+  const nose = box(0.03, 0.048, 0.035, skin);
+  nose.position.set(0, -0.018, 0.118);
+  head.add(nose);
+  const mouth = box(0.05, 0.009, 0.01, new THREE.MeshStandardMaterial({ color: 0x5a2a26, roughness: 0.8 }));
+  mouth.position.set(0, -0.056, 0.112);
+  head.add(mouth);
+  // brow / sunglasses: a matte visor reads at gameplay distance without
+  // catching the sun as two glowing orange eyes in close-up portraits.
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.62, metalness: 0.05 });
+  const visor = box(0.19, 0.035, 0.02, visorMat);
   visor.position.set(0, 0.015, 0.108);
   head.add(visor);
 
@@ -139,7 +158,7 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
   for (const side of [-1, 1]) {
     const key = side < 0 ? 'left' : 'right';
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.205, 0.43, 0);
+    shoulder.position.set(side * 0.19, 0.43, 0);
     torso.add(shoulder);
     const upper = capsule(0.055, 0.2, jacket);
     // Taper: wider at the deltoid, narrower at the elbow.
@@ -166,6 +185,12 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
     thumb.position.set(side * -0.04, -0.022, 0.03);
     thumb.rotation.z = side * 0.35;
     hand.add(thumb);
+    // Three finger blocks read as a hand instead of a mitten at close range.
+    for (let f = 0; f < 3; f++) {
+      const finger = box(0.018, 0.046, 0.04, skin);
+      finger.position.set((f - 1) * 0.022, -0.078, 0.008);
+      hand.add(finger);
+    }
     arms[key] = { shoulder, elbow, hand, side };
   }
 

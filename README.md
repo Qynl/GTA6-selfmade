@@ -1,10 +1,11 @@
 # PARADISE VICE
 
-**An original open-world tropical crime sandbox that runs at 1:1 real-world scale in your browser.**
+**An original open-world tropical crime sandbox running in the browser.**
 
 Drive the Oceanfront strip under a tropical late-morning sun, swim out past the shore break, dive under a swell,
-carjack a car mid-drive, take a contract from your phone, outrun a five-star police response. Every building,
-texture, sound and radio track is generated at runtime — no downloads, no server, no paid APIs.
+carjack a car mid-drive, take a contract from your phone, outrun a five-star police response. The city, people,
+vehicles and radio are generated at runtime from two bundled photographic ground maps and procedural geometry.
+There is no server, no account and no runtime network request.
 
 ![Paradise Vice at golden hour](docs/rebrand-menu.png)
 
@@ -47,8 +48,8 @@ Open <http://localhost:3000>, click **Play**, and allow pointer lock.
 | `N` | Next radio station |
 | `B` | Look back |
 | `H` | Horn |
-| `E` | Context action — sit on the sand, dance at the beach party, stand up |
-| `V` | Camera (reserved) |
+| `E` | Context action — pick up / throw the beach ball, grab a cold drink, sit, dance, stand |
+| `V` | Photo mode — drag to orbit, scroll to zoom, V to exit |
 
 Your cash, rank, weapons and position are saved automatically in `localStorage`.
 
@@ -58,28 +59,38 @@ Your cash, rank, weapons and position are saved automatically in `localStorage`.
 
 - **A real 1:1 city** — 14 × 16 blocks, 3.5 m lanes, 18 m roads, 4.5 m sidewalks, 0.15 m curbs,
   art-deco oceanfront, 82 m glass towers, suburbs, docks, marina and a 6 km ocean.
-- **A real coastline you can enter** — surveyed beach profile (dune ridge, concave sand slope,
-  submerged shelf), layered turquoise-to-navy water with shoaling swell and moving surf, wet sand,
-  lava rock, dune grass, beach club props, coconut palms with proper crowns, a pier with a turning
-  Ferris wheel, boats, gulls, a blimp and a hazy volcanic horizon. Wade in, swim out with a breath
-  meter, dive under the surface, and climb back onto the sand; drive a car into the surf and it stalls.
-- **Procedural PBR** — asphalt with aggregate and cracks, pavers, stucco, brick, brushed metal, sand,
-  facade sheets with emissive windows, metal-flake car paint, painted signage and a few warm neon accents.
-  No image files.
+- **A coastline you can enter** — surveyed beach profile, layered turquoise-to-navy water with shoaling
+  swell and moving surf, wet sand, lava rock, dune grass, palms, a pier with a turning Ferris wheel,
+  boats, gulls and a hazy volcanic horizon. Wade in, swim with a breath meter, dive under the surface,
+  and climb back onto the sand; drive a car into the surf and it stalls.
+- **Ground materials from photographs** — a bundled coral-sand albedo (ripples, shell fragments) and
+  sun-bleached asphalt (aggregate, patches, cracks) sit over procedural normal and roughness maps.
+  Every other material is generated in code. Both maps fail back to the procedural albedo if missing.
 - **Cinematic lighting** — atmospheric sky with sun, moon, stars and clouds; player-following shadows;
-  image-based reflections; bloom; ACES grading; grain, vignette and damage effects; streetlight pools
-  and sun-bleached storefronts.
-- **Seven vehicles** with a weighty arcade-sim model: torque curve, six-speed auto, drift, weight
-  transfer, curb bumps and swept collision damage.
-- **Living streets** — lane-following traffic that obeys lights and can be carjacked while it is
-  still moving: the driver bails and runs, bystanders pull out phones to film, and the wanted system
-  reacts. Pedestrians wander, idle, sit, talk in groups and dance at a beach party; the police force
-  escalates from one cruiser to a five-star pursuit with foot officers, evasive search and arrests.
+  image-based reflections; bloom; ACES grading; grain, vignette and damage effects; streetlight pools.
+- **Seven vehicle archetypes** with a weighty arcade-sim model: torque curve, six-speed auto, drift,
+  weight transfer, curb bumps and swept collision damage. Traffic now uses the detailed body — wheel
+  arch lips, real tyre profiles, chrome rims, mirrors, door seams, transparent glass and a visible cabin.
+- **Living streets** — lane-following traffic that obeys lights and can be carjacked while moving: the
+  driver bails and runs, bystanders film, and the wanted system reacts. Pedestrians wander, idle, sit,
+  talk and dance at the beach party; police escalate from one cruiser to a five-star pursuit.
 - **Contracts** — Hot Property, Clean Sweep and Night Run, with rank gates, cooldowns, cash and XP.
+- **A physical beach** — a beach ball you can carry and throw (gravity, sand bounce, surf float, hits
+  peds and cars), a cooler that pours one cold drink per 25 seconds, and props with real colliders.
+- **Photo mode** — freeze the world, orbit and zoom around the player, hide the HUD and compose a shot.
 - **A full interface** — rotating radar, wanted stars, vitals, economy, weapon wheel, phone, pan-and-zoom
   map, settings, pause and a main menu over the live city.
 - **All-synthesized audio** — engines, sirens, weapons, footsteps, city and ocean beds, plus three
   original radio stations sequenced in real time.
+
+---
+
+## A look at the current build
+
+| | |
+|---|---|
+| ![Boardwalk and beach](docs/paradise-day.png) | ![Sunlit sedan](docs/close-car.png) |
+| ![Pedestrian close-up](docs/close-peds.png) | ![Thrown beach ball](docs/ball-action.png) |
 
 ---
 
@@ -97,48 +108,34 @@ npm run preview   # verify the production bundle locally
 
 The Vite config uses `base: './'`, so all asset URLs are relative and the game works from any
 sub-path (`https://<user>.github.io/<repo>/`) without CORS problems. There are no runtime network
-requests at all.
+requests.
 
 ---
 
 ## Performance
 
-The graphics settings (in the pause menu or phone) offer **Performance / Balanced / High / Ultra**:
+The graphics settings (pause menu or phone) offer **Performance / Balanced / High / Ultra**:
 
-| Preset | Pixel ratio | Shadows | Bloom | Point lights | Traffic | Pedestrians | View distance |
+| Preset | Pixel ratio | Shadows | Bloom | Point lights | Detailed traffic | Pedestrians | View distance |
 |---|---|---|---|---|---|---|---|
-| Performance | 1.0 | off | off | 4 | 24 | 26 | 420 m |
-| Balanced | 1.0 | 1024 | on | 6 | 46 | 80 | 680 m |
-| High | 1.25 | 2048 | on | 10 | 60 | 96 | 900 m |
-| Ultra | 1.5 | 4096 | on | 12 | 68 | 116 | 1300 m |
+| Performance | 1.0 | off | off | 4 | 10 | 26 | 420 m |
+| Balanced | 1.0 | 1024 | on | 6 | 16 | 80 | 680 m |
+| High | 1.25 | 2048 | on | 10 | 20 | 96 | 900 m |
+| Ultra | 1.5 | 4096 | on | 12 | 24 | 116 | 1300 m |
 
-If sustained frame rate drops below 34 fps the engine steps the preset down automatically. On integrated
-graphics, start at Balanced.
+Traffic is capped at 24 detailed cars. At Balanced the measured frame at the Oceanfront spawn is
+**255–397 draw calls / 2.16–2.41 M triangles at 1280 × 720**, depending on how much of the 16-car /
+80-pedestrian fleet is in frame (a typical spawn read is 326 / 2.41 M), including the shadow pass. The cloud host has a virtual adapter with no GPU, so its FPS is not a real-GPU result;
+draw calls, triangle counts and CPU time are. See [PERF.md](PERF.md) for the caveat and the exact
+scene.
 
-Traffic is seeded on the avenue beside the player at load and then continuously respawned in the
-player's corridor, so traffic is always present near the spawn instead of a lane that empties out;
-some cars are legitimately queued at red lights. Distant traffic only draws its body past 38 m, wheels past 52 m, and is culled at 118 m.
-Pedestrians cull at 95 m.
-
-The static city is merged into one mesh per material (39 draws instead of 1049), every shop sign is
-baked into a single atlas (1 draw instead of 168), and parked cars are culled past 120 m. At the
-Oceanfront spawn the measured frame is **274 draw calls / 2.14 M triangles at Balanced, including the
-shadow pass**, at the full **46-car / 80-pedestrian** fleet, down from ~620 draw calls before batching —
-a **~56 % cut** while the crowd grew from 52 to 80. The colour pass alone is ~1.31 M triangles. After 60 simulated seconds
-the avenue still has 46 cars, 33 of 46 moved more than a metre in a sampled second, and every
-stopped car was waiting at a red light with no deadlock time; car meshes track their logic
-positions exactly. Balanced now also rebuilds its 6-point-light pool (4/10/12 for the other
-presets) instead of silently keeping 10.
+Pedestrians cull at 95 m. The static city is merged into one mesh per material (39 draws instead of
+1049), every shop sign is baked into a single atlas (1 draw instead of 168), and parked cars are
+culled past 120 m.
 
 Press **F3** in game for the live overlay, open `?bench` for a 240-frame benchmark, or call
 `window.__PARADISE_PERF__.benchmark({ frames: 600, quality: 'medium' })` from the console
-(`__MIRAGE_PERF__` remains as a tooling alias). The report
-includes p95/p99 frame time, 1 % low FPS, CPU time, draw calls and triangles. The visual research pass —
-twenty official GTA VI stills gathered as reference only, and what was and was not borrowed — is
-recorded in [ART_DIRECTION.md](ART_DIRECTION.md). See [PERF.md](PERF.md) for the measured budget,
-the 60 fps reasoning and the exact laptop check. The cloud build host has a
-virtual adapter with no GPU acceleration, so its FPS is not a real-GPU result; draw calls, triangle
-counts and CPU time are.
+(`__MIRAGE_PERF__` remains as a tooling alias).
 
 ---
 
@@ -152,7 +149,7 @@ src/world/               road graph, city assembly, buildings, props, ocean
 src/entities/            player rig/controller, vehicles, traffic and pedestrians
 src/game/                state, combat, police, contracts, effects
 src/ui/                  HUD, radar, map, phone, menus, styles
-tools/                   headless smoke test + QA helpers
+tools/static-check.mjs   dependency-free release check
 MASTER_PLAN.md           the full design and architecture document
 ARCHITECTURE.md          module contracts used while building
 ```
@@ -163,19 +160,20 @@ ARCHITECTURE.md          module contracts used while building
 
 ```bash
 npm run build
-# optional headless smoke test (needs Playwright + Chromium on the host)
-node tools/smoke.mjs http://127.0.0.1:3000/
+npm run check
 ```
 
-The smoke test boots the real game in Chromium, clicks through the menu, walks, fires, opens the map,
-phone and weapon wheel, accepts a contract, steals and drives a car, spawns a police response and soaks
-the simulation while collecting console errors. Screenshots land in `shots/`.
+`npm run check` validates the built shell, relative asset URLs, both ground maps, and the presence of
+the photo-mode, beach-ball, drop and cooler code paths without downloading a browser. There is no
+checked-in headless browser harness; the earlier Playwright scripts were removed because Playwright
+is not a project dependency. On a real GPU, check the live **F3** overlay and `?bench` for frame time.
 
 ---
 
 ## Credits
 
-Design, engineering, procedural art and synthesized audio produced for this project. Built with
-[Three.js](https://threejs.org/) and [Vite](https://vitejs.dev/). No third-party assets.
+Design, engineering, procedural art, bundled ground photography and synthesized audio produced for
+this project. Built with [Three.js](https://threejs.org/) and [Vite](https://vitejs.dev/).
+No third-party game assets.
 
 © 2026 Paradise Vice. An original work.

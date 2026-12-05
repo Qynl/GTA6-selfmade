@@ -16,7 +16,7 @@ import { state } from './game/state.js';
 import { CITY, graph, SPAWN, districtAtWorld, districtLabel, blockRect } from './world/roads.js';
 import { createCity } from './world/city.js';
 import { Player } from './entities/player.js';
-import { TrafficSystem, PedSystem } from './entities/traffic.js';
+import { TrafficSystem, PedSystem, TRAFFIC_CAP } from './entities/traffic.js';
 import { createUI } from './ui/hud.js';
 import { Effects } from './game/effects.js';
 import { CombatSystem } from './game/combat.js';
@@ -34,10 +34,13 @@ const webglError = document.getElementById('webgl-error');
 const HOSPITAL = { x: SPAWN.x - 6, z: SPAWN.z + 4, heading: SPAWN.heading };
 // Beach-party speaker position (also used by the ambient dancers).
 const PARTY = { x: CITY.maxX + 8, z: -50 };
+const coolerPositions = [];
 const RADIO_STATIONS = 3;
 
 let city = null;
 let player = null;
+let sandboxBall = null;
+const sandboxBallWorld = new THREE.Vector3();
 let traffic = null;
 let peds = null;
 let effects = null;
@@ -46,6 +49,8 @@ let missions = null;
 let combat = null;
 let ui = null;
 let mode = 'boot';
+let photo = null;
+let photoHint = null;
 let ready = false;
 let deathTimer = 0;
 let lastDamageAt = -99;
@@ -112,7 +117,7 @@ async function boot() {
     state.settings.quality = name;
     city?.setQuality?.({ ...settings, qualityName: name });
     if (traffic) {
-      traffic.maxCars = settings.traffic;
+      traffic.maxCars = Math.min(TRAFFIC_CAP, settings.traffic);
       traffic.setDensity(1);
     }
     if (peds) {
@@ -284,6 +289,9 @@ async function boot() {
     get mode() {
       return mode;
     },
+    get sandboxBall() {
+      return sandboxBall;
+    },
     setMode,
   };
   // New public name; the old QA handle stays as an alias so existing tooling
@@ -418,10 +426,26 @@ function addBeachLandmark() {
   const stand = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.38), mats.timber);
   stand.position.y = 0.04;
   party.add(stand);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), mats.coral);
+  // Panelled beach ball: alternating coral/cream/teal gores read as a real
+  // beach toy instead of a plain red sphere.
+  const ballCanvas = document.createElement('canvas');
+  ballCanvas.width = 256;
+  ballCanvas.height = 128;
+  const bctx = ballCanvas.getContext('2d');
+  const gores = ['#e0604c', '#f4ead8', '#2f8f9b', '#f4ead8', '#e0604c', '#f4ead8'];
+  for (let i = 0; i < gores.length; i++) {
+    bctx.fillStyle = gores[i];
+    bctx.fillRect((i / gores.length) * 256, 0, 256 / gores.length + 1, 128);
+  }
+  const ballTex = new THREE.CanvasTexture(ballCanvas);
+  ballTex.colorSpace = THREE.SRGBColorSpace;
+  const ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.55, metalness: 0.02 });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), ballMat);
   ball.position.set(1.35, 0.3, -0.9);
   ball.castShadow = true;
+  ball.name = 'SandboxBeachBall';
   party.add(ball);
+  sandboxBall = { mesh: ball, held: false, vel: new THREE.Vector3(), rest: true };
   engine.scene.add(party);
   city.addCollider?.({ x: partyX, z: partyZ, hw: 0.7, hd: 0.4, rot: 0, y0: 0, y1: 0.8 });
 
@@ -440,11 +464,27 @@ function addBeachLandmark() {
     dummy.rotation.set(0, (i * 1.37) % (Math.PI * 2), 0);
     dummy.updateMatrix();
     coolers.setMatrixAt(i, dummy.matrix);
+    coolerPositions.push({ x: dummy.position.x, z: dummy.position.z, lastDrink: -99 });
     coolers.setColorAt(i, new THREE.Color(coolerColors[i % coolerColors.length]));
   }
   coolers.instanceMatrix.needsUpdate = true;
   if (coolers.instanceColor) coolers.instanceColor.needsUpdate = true;
   engine.scene.add(coolers);
+  // White lid on every cooler: one extra instanced draw, but the red body now
+  // reads as a cooler instead of a floating red cube on the sand.
+  const lidGeo = new THREE.BoxGeometry(0.64, 0.045, 0.48);
+  const lidMat = new THREE.MeshStandardMaterial({ color: 0xe8e3d5, roughness: 0.6 });
+  const lids = new THREE.InstancedMesh(lidGeo, lidMat, 9);
+  lids.castShadow = true;
+  for (let i = 0; i < 9; i++) {
+    const p = coolerPositions[i];
+    dummy.position.set(p.x, city.groundHeightAt(p.x, p.z) + 0.425, p.z);
+    dummy.rotation.set(0, (i * 1.37) % (Math.PI * 2), 0);
+    dummy.updateMatrix();
+    lids.setMatrixAt(i, dummy.matrix);
+  }
+  lids.instanceMatrix.needsUpdate = true;
+  engine.scene.add(lids);
 
   const ringGeo = new THREE.TorusGeometry(0.36, 0.1, 6, 14);
   const ringMat = new THREE.MeshStandardMaterial({ color: 0xe04a35, roughness: 0.55 });
@@ -541,13 +581,15 @@ function setMode(next) {
   if (ui) ui.setMode(next);
 
   const playing = next === 'playing';
-  input.enabled = playing;
+  const interactive = playing || next === 'photo';
+  input.enabled = interactive;
   combat?.setEnabled(playing);
 
   // Edges can go stale while the loop is paused; never carry them across a mode change.
   input.releaseAll();
   input.update();
-  if (playing) {
+  if (interactive) {
+    engine.postfx?.setMenuMode?.(false);
     input.requestLock();
   } else {
     input.exitLock();
@@ -556,10 +598,35 @@ function setMode(next) {
   const pauseWorld = next === 'paused' || next === 'map' || next === 'phone' || next === 'wheel';
   engine.paused = pauseWorld;
 
+  if (next === 'photo' && player) {
+    // Freeze the world and orbit the hero. Camera-only: no HUD, no verbs.
+    // Open in a front three-quarter portrait. Starting directly behind the
+    // player put the camera inside whatever prop sat behind them (umbrella,
+    // party ball), filling the near plane with a giant canopy.
+    photo = { yaw: player.heading + 0.45, pitch: 0.14, dist: 4.6 };
+    if (!photoHint) {
+      photoHint = document.createElement('div');
+      photoHint.id = 'photo-hint';
+      photoHint.textContent = 'PHOTO MODE  ·  drag to orbit  ·  scroll to zoom  ·  V to exit';
+      document.body.appendChild(photoHint);
+    }
+  } else if (photoHint) {
+    photoHint.remove();
+    photoHint = null;
+  }
+  if (next === 'playing' && player) {
+    photo = null;
+    player._camInit = false;
+  }
+
   if (next === 'menu') {
     // Returning from a session uses the same branded golden-hour establishing
     // shot as the first boot, not a bright late-morning leftover.
-    engine.sky?.setTimeOfDay?.(18.12);
+    engine.sky?.setTimeOfDay?.(18.3);
+    // Bloom smears the low sun into a brown veil over the whole dome. The menu
+    // uses the clean render; gameplay restores bloom below.
+    engine.postfx?.setMenuMode?.(true);
+    dropSandboxBall();
     if (player) {
       player.mesh.visible = false;
       player.fillLight.intensity = 0;
@@ -641,10 +708,160 @@ function findNearestVehicle(maxDist = 4.8) {
   return best;
 }
 
+/** Put the ball down cleanly (entering a car, quitting to the menu). */
+function dropSandboxBall() {
+  if (!sandboxBall?.held) return;
+  sandboxBall.held = false;
+  sandboxBall.rest = true;
+  sandboxBall.vel.set(0, 0, 0);
+  const f = Math.sin(player.heading);
+  const g = Math.cos(player.heading);
+  const bx = player.position.x + f * 0.7;
+  const bz = player.position.z + g * 0.7;
+  sandboxBall.mesh.position.set(bx, city.groundHeightAt(bx, bz) + 0.3, bz);
+}
+
+/** Attach the party ball to the player's hands. */
+function pickUpSandboxBall() {
+  if (!sandboxBall || sandboxBall.held) return;
+  engine.scene.attach(sandboxBall.mesh);
+  sandboxBall.held = true;
+  sandboxBall.rest = false;
+  sandboxBall.vel.set(0, 0, 0);
+  ui?.notify?.({ title: 'Beach ball', text: 'E to throw · it floats in the surf', icon: 'sun' });
+}
+
+function throwSandboxBall() {
+  if (!sandboxBall?.held) return;
+  const f = Math.sin(player.heading);
+  const g = Math.cos(player.heading);
+  sandboxBall.held = false;
+  sandboxBall.rest = false;
+  sandboxBall.vel.set(f * 8.2, 4.0, g * 8.2);
+  peds?.panicAt?.(player.position.x, player.position.z, 9, 0.22);
+  ui?.notify?.({ title: 'Heads up', text: 'Beach ball away', icon: 'sun' });
+}
+
+let lastBallHitAt = -9;
+
+/** Ball physics: gravity, sand bounce, prop hits and a float in the shore break. */
+function updateSandboxBall(dt) {
+  if (!sandboxBall) return;
+  const b = sandboxBall.mesh;
+  if (sandboxBall.held) {
+    const f = Math.sin(player.heading);
+    const g = Math.cos(player.heading);
+    b.position.set(
+      player.position.x + f * 0.55,
+      player.position.y + 1.02 + Math.sin(time * 2.2) * 0.02,
+      player.position.z + g * 0.55,
+    );
+    return;
+  }
+  if (sandboxBall.rest) return;
+  const step = Math.min(dt, 0.05);
+  sandboxBall.vel.y -= 19 * step;
+  b.position.addScaledVector(sandboxBall.vel, step);
+  const inWater = b.position.x > player.shoreX;
+  const floor = inWater ? 0.12 : city.groundHeightAt(b.position.x, b.position.z) + 0.3;
+  if (b.position.y <= floor) {
+    b.position.y = floor;
+    if (inWater) {
+      sandboxBall.vel.y = 0;
+      sandboxBall.vel.x *= 0.9;
+      sandboxBall.vel.z *= 0.9;
+    } else if (sandboxBall.vel.y < -0.8) {
+      sandboxBall.vel.y *= -0.42;
+      sandboxBall.vel.x *= 0.86;
+      sandboxBall.vel.z *= 0.86;
+    } else {
+      sandboxBall.vel.y = 0;
+      sandboxBall.vel.x *= 0.82;
+      sandboxBall.vel.z *= 0.82;
+    }
+    if (Math.hypot(sandboxBall.vel.x, sandboxBall.vel.z) < 0.35) {
+      sandboxBall.vel.set(0, 0, 0);
+      sandboxBall.rest = true;
+    }
+  }
+  // A thrown ball is a real world object: it knocks into people and cars and
+  // bounces off instead of passing through them.
+  const speed = Math.hypot(sandboxBall.vel.x, sandboxBall.vel.z);
+  if (speed > 2 && time - lastBallHitAt > 0.3) {
+    const ped = peds?.nearest?.(b.position.x, b.position.z, 1.0);
+    if (ped?.flee) {
+      ped.flee(b.position.x, b.position.z, 6);
+      peds.panicAt(b.position.x, b.position.z, 7, 0.4);
+      sandboxBall.vel.x *= -0.38;
+      sandboxBall.vel.z *= -0.38;
+      sandboxBall.vel.y = Math.max(1.4, sandboxBall.vel.y * -0.3);
+      lastBallHitAt = time;
+    } else {
+      for (const car of traffic?.cars || []) {
+        if (Math.hypot(car.x - b.position.x, car.z - b.position.z) > 1.9) continue;
+        sandboxBall.vel.x *= -0.42;
+        sandboxBall.vel.z *= -0.42;
+        sandboxBall.vel.y = Math.max(1.2, sandboxBall.vel.y * -0.25);
+        b.position.x += sandboxBall.vel.x * 0.02;
+        b.position.z += sandboxBall.vel.z * 0.02;
+        audio.play?.('horn', { position: b.position });
+        lastBallHitAt = time;
+        break;
+      }
+    }
+  }
+
+  b.rotation.x += (sandboxBall.vel.z / 0.3) * step;
+  b.rotation.z -= (sandboxBall.vel.x / 0.3) * step;
+}
+
+function nearestCooler(maxDist = 40) {
+  let best = null;
+  let bd = maxDist * maxDist;
+  for (const c of coolerPositions) {
+    const d = (c.x - player.position.x) ** 2 + (c.z - player.position.z) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
 function handleSandboxInput() {
   if (mode !== 'playing' || !player) return;
   if (!input.justPressed('interact')) return;
   if (player.inVehicle) return;
+
+  // Beach ball: a real carried/throwable prop. E picks it up, E again throws
+  // it; the ball bounces on sand and floats in the surf.
+  if (sandboxBall?.held) {
+    throwSandboxBall();
+    return;
+  }
+  if (sandboxBall && !sandboxBall.held) {
+    const b = sandboxBall.mesh.getWorldPosition(sandboxBallWorld);
+    if (Math.hypot(b.x - player.position.x, b.z - player.position.z) < 2.2) {
+      pickUpSandboxBall();
+      return;
+    }
+  }
+
+  const cooler = nearestCooler();
+  if (cooler && Math.hypot(cooler.x - player.position.x, cooler.z - player.position.z) < 2.0) {
+    // One drink per cooler per 25 s. A free instant full heal removed all
+    // survival tension (audit 1 reproduced 40 -> 100 in two presses).
+    if (time - cooler.lastDrink < 25) {
+      ui?.notify?.({ title: 'Cooler', text: 'Finish the one you have first', icon: 'sun' });
+    } else if (state.health < state.maxHealth - 1) {
+      state.heal(34);
+      cooler.lastDrink = time;
+      ui?.notify?.({ title: 'Ice cold', text: 'You feel refreshed', icon: 'sun' });
+    } else {
+      ui?.notify?.({ title: 'Cooler', text: 'Not thirsty right now', icon: 'sun' });
+    }
+    return;
+  }
 
   if (player.sitting || player.dancing) {
     player.stand();
@@ -712,6 +929,7 @@ function handleVehicleInput() {
     if (!vehicles.includes(v)) vehicles.push(v);
     if (!v.mesh.parent) engine.scene.add(v.mesh);
     if (player.enterVehicle(v)) {
+      dropSandboxBall();
       personalVehicle = v;
       attachHeadlights(v);
       state.stats.vehiclesStolen++;
@@ -736,6 +954,44 @@ function handleVehicleInput() {
 /* ------------------------------ menu camera ------------------------------- */
 
 /** Slow, cinematic establishing shot of the Oceanfront behind the main menu. */
+function photoBlocked(x, z, y) {
+  for (const c of city?.colliders || []) {
+    if (y < (c.y0 ?? 0) - 0.2 || y > (c.y1 ?? 3.4) + 0.25) continue;
+    const dx = x - c.x;
+    const dz = z - c.z;
+    const rot = -(c.rot || 0);
+    const cs = Math.cos(rot);
+    const sn = Math.sin(rot);
+    const lx = dx * cs - dz * sn;
+    const lz = dx * sn + dz * cs;
+    if (Math.abs(lx) < c.hw + 0.3 && Math.abs(lz) < c.hd + 0.3) return true;
+  }
+  return false;
+}
+
+function updatePhotoCamera() {
+  if (!photo) return;
+  const m = input.takeMouse();
+  photo.yaw -= m.dx * 0.0026;
+  photo.pitch = Math.max(-0.55, Math.min(1.05, photo.pitch + m.dy * 0.0022));
+  const wheel = input.takeWheel();
+  if (wheel) photo.dist = Math.max(1.2, Math.min(16, photo.dist - wheel * 0.9));
+  const p = player.position;
+  // Pull the camera in until it clears a building, umbrella or other collider.
+  let dist = photo.dist;
+  for (; dist > 1.2; dist -= 0.25) {
+    const r = Math.cos(photo.pitch) * dist;
+    if (!photoBlocked(p.x + Math.sin(photo.yaw) * r, p.z + Math.cos(photo.yaw) * r, p.y + 1.62 + Math.sin(photo.pitch) * dist)) break;
+  }
+  const r = Math.cos(photo.pitch) * dist;
+  engine.camera.position.set(
+    p.x + Math.sin(photo.yaw) * r,
+    p.y + 1.62 + Math.sin(photo.pitch) * dist,
+    p.z + Math.cos(photo.yaw) * r,
+  );
+  engine.camera.lookAt(p.x, p.y + 1.2, p.z);
+}
+
 function cinematicCamera() {
   if (!engine.camera) return;
   const cam = engine.camera;
@@ -745,8 +1001,10 @@ function cinematicCamera() {
     9.6 + Math.cos(t * 0.8) * 0.8,
     SPAWN.z + 34 + Math.cos(t * 0.9) * 5,
   );
-  // Look north along the shore: surf and volcanic horizon right, hotels left.
-  cam.lookAt(SPAWN.x + 4, 3.2, SPAWN.z - 78);
+  // Look north-east across the bay instead of due north. At 18:12 the sun sits
+  // low over the water; aiming at the city left the sun (and its water path)
+  // outside the frame, which is why the menu read as grey haze.
+  cam.lookAt(CITY.maxX + 150, 4.4, SPAWN.z - 96);
   cam.fov = 58;
   cam.updateProjectionMatrix();
 }
@@ -787,7 +1045,17 @@ function gameUpdate(dt) {
   time += dt;
   if (!ready) return;
 
+  if (mode === 'photo') {
+    updatePhotoCamera();
+    if (input.justPressed('camera') || input.justPressed('pause')) setMode('playing');
+    return;
+  }
+
   if (mode === 'playing') {
+    if (input.justPressed('camera')) {
+      setMode('photo');
+      return;
+    }
     handleSandboxInput();
     handleVehicleInput();
     if (input.justPressed('pause')) setMode('paused');
@@ -807,6 +1075,7 @@ function gameUpdate(dt) {
   if (mode === 'menu') cinematicCamera();
   if (!engine.paused) {
     if (mode !== 'menu') player.update(dt, pctx);
+    if (mode === 'playing') updateSandboxBall(dt);
 
     // Physics for every free vehicle (including the player's ride).
     for (const v of vehicles) {
@@ -864,7 +1133,9 @@ function gameUpdate(dt) {
     const lamp = engine.sky?.lampFactor || 0;
     // The menu sits behind a dark UI scrim, so it needs a little more light than
     // gameplay to keep the sunset readable.
-    engine.renderer.toneMappingExposure = 0.9 + lamp * 0.1 + night * 0.2 + (mode === 'menu' ? 0.14 : 0);
+    // The menu used to get +0.14 exposure to fight the dark scrim; that washed
+  // the sunset into sepia. A near-neutral exposure keeps the sky saturated.
+  engine.renderer.toneMappingExposure = 0.9 + lamp * 0.1 + night * 0.2 + (mode === 'menu' ? 0.02 : 0);
     if (headlamp) headlamp.intensity = 20 + night * 95;
 
     // Warm veiling glare when the camera actually faces the sun.
@@ -976,11 +1247,25 @@ function buildHudContext() {
     } else if (player.inVehicle) {
       prompt = { key: 'F', text: 'Exit vehicle' };
     } else {
+      // Prompt order must match handleSandboxInput: E acts on the ball before
+      // the party/sand, and F is the only vehicle key.
+      const bw = sandboxBall ? sandboxBall.mesh.getWorldPosition(sandboxBallWorld) : null;
+      const ballNear = !!bw && Math.hypot(bw.x - p.x, bw.z - p.z) < 2.2;
       const near = findNearestVehicle(3.4);
-      if (near) {
+      const cooler = nearestCooler(2.0);
+      if (sandboxBall?.held) {
+        prompt = { key: 'E', text: 'Throw the beach ball' };
+      } else if (ballNear) {
+        prompt = { key: 'E', text: 'Pick up the beach ball' };
+      } else if (near) {
         const name = near.vehicle.name || near.vehicle.spec?.name || 'Vehicle';
         const moving = near.source === 'traffic' && Math.abs(near.vehicle.speed || 0) > 0.5;
         prompt = { key: 'F', text: `${moving ? 'Carjack' : 'Enter'} ${name}` };
+      } else if (cooler) {
+        prompt =
+          time - cooler.lastDrink < 25
+            ? { key: 'E', text: 'Cooler · still cold' }
+            : { key: 'E', text: 'Grab a cold drink' };
       } else if (player.sitting) {
         prompt = { key: 'E', text: 'Stand up' };
       } else if (player.dancing) {

@@ -266,11 +266,37 @@ function cylinder(rt, rb, h, seg, x, y, z, axis = 'x') {
   return g.translate(x, y, z);
 }
 
-/** Extrude a side profile (x = length, y = height) across `width`. */
-function extrudeProfile(points, width, bevel = 0.055) {
+/** Extrude a side profile (x = length, y = height) across `width`.
+ *  Passing arches cuts real wheel openings into the lower edge, so tyres sit in
+ *  the body instead of showing under a closed slab. */
+function extrudeProfile(points, width, bevel = 0.055, arches = null, holes = null) {
   const shape = new THREE.Shape();
   shape.moveTo(points[0][0], points[0][1]);
   for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+  if (holes && holes.length) {
+    for (const pts of holes) {
+      const hole = new THREE.Path();
+      hole.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) hole.lineTo(pts[i][0], pts[i][1]);
+      hole.closePath();
+      shape.holes.push(hole);
+    }
+  }
+  if (arches && arches.length) {
+    const bottomY = points[points.length - 1][1];
+    let curZ = points[points.length - 1][0];
+    const ordered = [...arches].sort((a, b) => b.z - a.z);
+    for (const a of ordered) {
+      const dy = Math.max(0, bottomY - a.axleY);
+      const dz = Math.sqrt(Math.max(0.0001, a.r * a.r - dy * dy));
+      const startZ = a.z + dz;
+      if (startZ < curZ) shape.lineTo(startZ, bottomY);
+      const ang = Math.atan2(dy, dz);
+      shape.absarc(a.z, a.axleY, a.r, ang, Math.PI - ang, false);
+      curZ = a.z - dz;
+    }
+    shape.lineTo(points[0][0], bottomY);
+  }
   shape.closePath();
   const depth = Math.max(0.05, width - bevel * 2);
   const geo = new THREE.ExtrudeGeometry(shape, {
@@ -287,16 +313,55 @@ function extrudeProfile(points, width, bevel = 0.055) {
   return geo;
 }
 
-/** A flat quad in the YZ plane at x (used for side glass). */
-function sideQuad(pts, x) {
-  const g = new THREE.BufferGeometry();
-  const pos = [];
-  for (const [z, y] of pts) pos.push(x, y, z);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex([0, 1, 2, 0, 2, 3]);
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-  g.computeVertexNormals();
-  return g;
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smooth01 = (v) => {
+  const t = clamp01(v);
+  return t * t * (3 - 2 * t);
+};
+
+/** Narrow the nose/tail in plan view and crown the hood/roof so the slab sides
+ *  stop reading as a single extruded rectangle. */
+function sculptBody(geo, width, length, topY) {
+  const p = geo.attributes.position;
+  const halfW = width / 2;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const end = smooth01((Math.abs(z) / (length / 2) - 0.55) / 0.45);
+    const px = x * (1 - end * 0.05);
+    const crown = y > topY - 0.09 ? (1 - Math.min(1, Math.abs(px) / halfW) ** 2) * 0.022 : 0;
+    p.setXYZ(i, px, y + crown, z);
+  }
+  p.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Vertical colour gradient for glass: nearly black at the roof, a blue-green
+ *  reflection near the beltline. */
+function paintYGradient(geo, bottomHex, topHex) {
+  const pos = geo.attributes.position;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const lo = new THREE.Color(bottomHex);
+  const hi = new THREE.Color(topHex);
+  const c = new THREE.Color();
+  const arr = new Float32Array(pos.count * 3);
+  const span = Math.max(0.05, maxY - minY);
+  for (let i = 0; i < pos.count; i++) {
+    c.copy(lo).lerp(hi, clamp01((pos.getY(i) - minY) / span));
+    arr[i * 3] = c.r;
+    arr[i * 3 + 1] = c.g;
+    arr[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return geo;
 }
 
 function paintVertexColor(geo, hex) {
@@ -374,11 +439,25 @@ function getDetailMaterial() {
       vertexColors: true,
       roughness: 0.24,
       metalness: 0.55,
-      envMapIntensity: 1.15,
+      envMapIntensity: 1.55,
     });
     detailMaterial.name = 'vehicle_detail_shared';
   }
   return detailMaterial;
+}
+
+let rimMaterial = null;
+function getRimMaterial() {
+  if (!rimMaterial) {
+    rimMaterial = new THREE.MeshStandardMaterial({
+      color: 0xc6ced6,
+      metalness: 0.65,
+      roughness: 0.32,
+      envMapIntensity: 1.15,
+    });
+    rimMaterial.name = 'vehicle_rim_shared';
+  }
+  return rimMaterial;
 }
 
 let lowWheelMaterial = null;
@@ -398,27 +477,45 @@ const WHEEL_TMP = new THREE.Matrix4();
 
 /** Build the tyre + rim geometry once; instancing reuses it for all four wheels. */
 function makeWheelGeometries(radius, width, high) {
+  // Lathe a real tyre cross-section: bead seat, sidewall bulge, flat tread and
+  // rounded shoulders. A plain cylinder reads as a plastic roller up close.
+  const halfW = width / 2;
+  const profile = [
+    new THREE.Vector2(radius * 0.64, -halfW),
+    new THREE.Vector2(radius * 0.82, -halfW * 0.94),
+    new THREE.Vector2(radius * 0.95, -halfW * 0.66),
+    new THREE.Vector2(radius * 0.995, -halfW * 0.3),
+    new THREE.Vector2(radius * 0.995, halfW * 0.3),
+    new THREE.Vector2(radius * 0.95, halfW * 0.66),
+    new THREE.Vector2(radius * 0.82, halfW * 0.94),
+    new THREE.Vector2(radius * 0.64, halfW),
+  ];
   const tireGeo = normalizeGeometry(
-    new THREE.CylinderGeometry(radius, radius, width, high ? 22 : 12, 1, false).rotateZ(Math.PI / 2),
+    new THREE.LatheGeometry(profile, high ? 24 : 16).rotateZ(Math.PI / 2),
   );
   const rimGeo = normalizeGeometry(
-    new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width * 1.02, high ? 14 : 8, 1, false).rotateZ(
+    new THREE.CylinderGeometry(radius * 0.64, radius * 0.64, width * 1.02, high ? 18 : 8, 1, high).rotateZ(
       Math.PI / 2,
     ),
   );
 
   if (high) {
     const rimParts = [rimGeo];
+    // Chrome rim lip: without it the five spokes read as a flat flower from
+    // the side. The barrel is thin, the lip catches a highlight.
+    const lip = new THREE.TorusGeometry(radius * 0.61, radius * 0.035, 5, 18);
+    lip.rotateY(Math.PI / 2);
+    rimParts.push(normalizeGeometry(lip));
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
-      const spoke = new THREE.BoxGeometry(width * 0.72, radius * 1.02, 0.055);
+      const spoke = new THREE.BoxGeometry(width * 0.48, radius * 0.93, 0.045);
       spoke.rotateX(a);
       rimParts.push(normalizeGeometry(spoke));
     }
-    const disc = new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, 0.03, 12);
-    disc.rotateZ(Math.PI / 2);
-    disc.translate(width * 0.18, 0, 0);
-    rimParts.push(normalizeGeometry(disc));
+    const hub = new THREE.CylinderGeometry(radius * 0.2, radius * 0.22, width * 0.86, 8);
+    hub.rotateZ(Math.PI / 2);
+    rimParts.push(normalizeGeometry(hub));
+
     const mergedRim = mergeGeometries(rimParts, false);
     for (const g of rimParts) g.dispose();
     return { tireGeo, rimGeo: mergedRim, lowGeo: null };
@@ -427,11 +524,11 @@ function makeWheelGeometries(radius, width, high) {
   const tireC = paintVertexColor(tireGeo, 0x0d0f11);
   const rimC = paintVertexColor(rimGeo, 0xb9c2cc);
   const parts = [tireC, rimC];
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
     const spoke = new THREE.BoxGeometry(width * 0.7, radius * 0.9, 0.05);
     spoke.rotateX(a);
-    parts.push(paintVertexColor(normalizeGeometry(spoke), 0xaab3bd));
+    parts.push(paintVertexColor(normalizeGeometry(spoke), 0xd2d9df));
   }
   const lowGeo = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
@@ -462,7 +559,8 @@ function syncWheels(wheels, instanced) {
  */
 function buildWheels(group, spec, high, ownedGeometries) {
   const radius = spec.wheelRadius;
-  const width = spec.type === 'van' ? 0.26 : 0.245;
+  const width =
+    spec.type === 'bus' ? 0.3 : spec.type === 'truck' ? 0.28 : spec.type === 'super' ? 0.27 : spec.type === 'suv' ? 0.255 : spec.type === 'van' ? 0.26 : 0.245;
   const geoms = makeWheelGeometries(radius, width, high);
   const wheelZs = [spec.wheelbase / 2, -spec.wheelbase / 2];
   const wheelXs = [spec.track / 2, -spec.track / 2];
@@ -484,9 +582,10 @@ function buildWheels(group, spec, high, ownedGeometries) {
   const entries = high
     ? [
         [geoms.tireGeo, M.rubber || new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.95 }), 'wheels_tire'],
-        [geoms.rimGeo, M.chrome || new THREE.MeshStandardMaterial({ color: 0xc9d1da, metalness: 1, roughness: 0.12 }), 'wheels_rim'],
+        [geoms.rimGeo, getRimMaterial(), 'wheels_rim'],
       ]
     : [[geoms.lowGeo, getLowWheelMaterial(), 'wheels']];
+
 
   const instanced = [];
   for (const [geo, material, name] of entries) {
@@ -536,7 +635,21 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
   const ownedGeometries = [];
 
   /* body shell */
-  push(buckets.paint, extrudeProfile(spec.body, W, high ? 0.06 : 0.04));
+  const bodyTop = Math.max(...spec.body.map((p) => p[1]));
+  const axleY = spec.wheelRadius;
+  const archR = spec.wheelRadius + 0.05;
+  const bodyGeo = sculptBody(
+    extrudeProfile(spec.body, W, high ? 0.075 : 0.045, [
+      { z: spec.wheelbase / 2, axleY, r: archR },
+      { z: -spec.wheelbase / 2, axleY, r: archR },
+    ]),
+    W,
+    L,
+    bodyTop,
+  );
+  push(buckets.paint, bodyGeo);
+  // The extrusion cap lands on ±width/2; side details sit just proud of it.
+  const bodyX = W / 2 + 0.002;
 
   /* lower body: rocker + aprons, leaving the wheel arches open */
   const wb = spec.wheelbase;
@@ -548,17 +661,25 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
   push(buckets.dark, box(W * 0.8, lowerH, wb - R * 2, 0, lowerY, 0)); // rocker
   push(buckets.paint, box(W * 0.9, 0.3, L / 2 - archFront, 0, 0.46, (L / 2 + archFront) / 2)); // front apron
   push(buckets.paint, box(W * 0.9, 0.3, -L / 2 - archRear, 0, 0.46, (-L / 2 + archRear) / 2)); // rear apron
-  // arch shadow wells
+  // Dark wheel-well liner plus a painted arch lip that stands proud of the
+  // body. The lip is what makes the wheel read as sitting *in* the car.
   for (const z of [wb / 2, -wb / 2]) {
-    for (const x of [W / 2 - 0.01, -W / 2 + 0.01]) {
-      push(buckets.dark, box(0.02, R * 1.5, R * 1.85, x, R * 0.85, z));
-      push(buckets.dark, box(0.14, R * 0.5, R * 1.8, x * 0.94, R * 1.18, z));
+    for (const sx of [1, -1]) {
+      // A dark liner set inboard of the tyre, visible through the cut arch.
+      push(buckets.dark, box(0.02, R * 2.0, R * 2.0, sx * (bodyX - 0.3), R, z));
+      push(buckets.dark, box(0.02, R * 0.3, R * 1.9, sx * (bodyX - 0.3), R * 1.94, z));
+      // The painted lip is what makes a wheel read as sitting inside the body.
+      // It is one small torus merged into the paint bucket, so low LOD gets it too.
+      const lip = new THREE.TorusGeometry(archR + 0.004, 0.028, 5, high ? 18 : 10, Math.PI);
+      lip.rotateY(Math.PI / 2);
+      lip.translate(sx * (W / 2 + 0.003), R, z);
+      push(buckets.paint, lip);
     }
   }
 
   /* bumpers, intakes, grille */
-  push(buckets.paint, box(W * 0.97, 0.28, 0.3, 0, 0.44, L / 2 - 0.12));
-  push(buckets.paint, box(W * 0.97, 0.28, 0.28, 0, 0.44, -L / 2 + 0.12));
+  push(buckets.paint, box(W, 0.28, 0.3, 0, 0.44, L / 2 - 0.12));
+  push(buckets.paint, box(W, 0.28, 0.28, 0, 0.44, -L / 2 + 0.12));
   push(buckets.dark, box(W * 0.94, 0.12, 0.34, 0, 0.3, L / 2 - 0.1));
   push(buckets.dark, box(W * 0.94, 0.12, 0.32, 0, 0.3, -L / 2 + 0.1));
   push(buckets.dark, box(W * 0.44, 0.18, 0.08, 0, H * 0.46, L / 2 - 0.01));
@@ -569,14 +690,16 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
     push(buckets.dark, box(W * 0.42, 0.02, 0.085, 0, H * 0.46, L / 2 - 0.02));
   }
 
-  /* greenhouse */
-  const cabin = extrudeProfile(spec.cabin, W * spec.cabinWidth, high ? 0.045 : 0.03);
-  push(buckets.paint, cabin);
+  /* greenhouse: thin side frames + roof, with real window openings */
+  const cabinBaseY = Math.min(...spec.cabin.map((p) => p[1]));
+  const cabinTopY = Math.max(...spec.cabin.map((p) => p[1]));
   const cw = (W * spec.cabinWidth) / 2;
   const p0 = spec.cabin[0];
   const p1 = spec.cabin[1];
-  const p2 = spec.cabin[3];
-  const p3 = spec.cabin[4];
+  // Bus/truck cabins are authored as 4-point profiles; cars have 5 points.
+  const fourPoint = spec.cabin.length < 5;
+  const p2 = fourPoint ? spec.cabin[2] : spec.cabin[3];
+  const p3 = fourPoint ? spec.cabin[3] : spec.cabin[4];
   const roofY = Math.max(p1[1], p2[1]);
 
   /* glass */
@@ -595,68 +718,159 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
   const wsAngle = -Math.atan2(wind.dx, Math.abs(wind.dy));
   push(
     buckets.glass,
-    new THREE.BoxGeometry(cw * 1.94, wsLen * 0.96, 0.03).rotateX(wsAngle).translate(0, (p2[1] + p3[1]) / 2, (p2[0] + p3[0]) / 2),
+    new THREE.BoxGeometry(cw * 1.68, wsLen * 0.96, 0.03).rotateX(wsAngle).translate(0, (p2[1] + p3[1]) / 2, (p2[0] + p3[0]) / 2),
   );
   const rear = { dx: p1[0] - p0[0], dy: p1[1] - p0[1] };
   const rwLen = Math.hypot(rear.dx, rear.dy);
   const rwAngle = Math.atan2(rear.dx, Math.abs(rear.dy));
   push(
     buckets.glass,
-    new THREE.BoxGeometry(cw * 1.9, rwLen * 0.94, 0.03).rotateX(rwAngle).translate(0, (p0[1] + p1[1]) / 2, (p0[0] + p1[0]) / 2),
+    new THREE.BoxGeometry(cw * 1.66, rwLen * 0.94, 0.03).rotateX(rwAngle).translate(0, (p0[1] + p1[1]) / 2, (p0[0] + p1[0]) / 2),
   );
 
   const beltY = belt + 0.055;
   const topY = roofY - 0.075;
   const midZ = (p1[0] + p2[0]) / 2;
   const sideX = cw + 0.004;
+  // Keep window openings inside the frame even on tall bus/truck cabins.
+  const windowBaseY = Math.max(beltY, Math.min(p0[1], p3[1]) + 0.05);
   const sideWindows = [];
   if (type === 'coupe' || type === 'super') {
     sideWindows.push([
-      [p0[0] + 0.16, beltY],
+      [p0[0] + 0.16, windowBaseY],
       [p1[0] + 0.02, topY],
       [p2[0] - 0.04, topY],
-      [p3[0] - 0.16, beltY],
+      [p3[0] - 0.16, windowBaseY],
     ]);
   } else if (type === 'van' || type === 'truck') {
     sideWindows.push([
-      [p2[0] + 0.1, beltY],
+      [p2[0] + 0.1, windowBaseY],
       [p2[0] + 0.06, topY],
       [p3[0] - 0.18, topY],
-      [p3[0] - 0.16, beltY],
+      [p3[0] - 0.16, windowBaseY],
     ]);
   } else {
     sideWindows.push([
-      [p0[0] + 0.16, beltY],
+      [p0[0] + 0.16, windowBaseY],
       [p1[0] + 0.05, topY],
       [midZ - 0.06, topY],
-      [midZ - 0.06, beltY],
+      [midZ - 0.06, windowBaseY],
     ]);
     sideWindows.push([
-      [midZ + 0.05, beltY],
+      [midZ + 0.05, windowBaseY],
       [midZ + 0.05, topY],
       [p2[0] - 0.06, topY],
-      [p3[0] - 0.16, beltY],
+      [p3[0] - 0.16, windowBaseY],
     ]);
   }
+  // Build the greenhouse as two thin frames with the side windows cut out, a
+  // roof panel, and glass. That lets the seats/dash show through instead of
+  // painting windows onto a solid block.
+  for (const sign of [1, -1]) {
+    const frame = extrudeProfile(spec.cabin, 0.05, 0.008, null, sideWindows);
+    const fp = frame.attributes.position;
+    const span = Math.max(0.05, cabinTopY - cabinBaseY);
+    for (let i = 0; i < fp.count; i++) {
+      const t = clamp01((fp.getY(i) - cabinBaseY) / span);
+      fp.setX(i, sign * cw * (1 - 0.13 * t) + fp.getX(i));
+    }
+    fp.needsUpdate = true;
+    frame.computeVertexNormals();
+    push(buckets.paint, frame);
+  }
+  const roofW = 2 * (cw * 0.87 + 0.025);
+  push(
+    buckets.paint,
+    box(roofW, 0.062, Math.max(0.1, p2[0] - p1[0]), 0, roofY - 0.018, (p1[0] + p2[0]) / 2),
+  );
+
   for (const pts of sideWindows) {
-    push(buckets.glass, sideQuad(pts, sideX));
-    push(buckets.glass, sideQuad(pts.slice().reverse(), -sideX));
+    // Match the greenhouse tumblehome so the glass sits inside the pillars.
+    for (const sign of [1, -1]) {
+      const g = new THREE.BufferGeometry();
+      const pos = [];
+      for (const [z, y] of pts) {
+        const t = clamp01((y - cabinBaseY) / Math.max(0.05, cabinTopY - cabinBaseY));
+        pos.push(sign * sideX * (1 - 0.13 * t), y, z);
+      }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(sign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]);
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      g.computeVertexNormals();
+      push(buckets.glass, g);
+    }
     // chrome window surround
     if (high) {
       const bz0 = pts[0][0];
       const bz1 = pts[3][0];
-      push(buckets.chrome, box(0.018, 0.018, Math.abs(bz1 - bz0), sideX + 0.005, beltY - 0.012, (bz0 + bz1) / 2));
+      push(buckets.chrome, box(0.018, 0.018, Math.abs(bz1 - bz0), sideX + 0.005, windowBaseY - 0.012, (bz0 + bz1) / 2));
     }
   }
-  // B-pillar blackout
-  if (high && type !== 'van' && type !== 'coupe' && type !== 'super') {
-    push(buckets.dark, box(cw * 2.02, topY - beltY, 0.075, 0, (topY + beltY) / 2, midZ));
+
+
+  // Glass gets a vertical tint gradient (near-black at the roof, blue-green at
+  // the beltline) instead of one flat transparent colour.
+  for (const g of buckets.glass) paintYGradient(g, 0x9dbcc2, 0x273d43);
+  glassMat.vertexColors = true;
+  glassMat.color.setHex(0xffffff);
+  glassMat.opacity = Math.min(glassMat.opacity ?? 0.5, 0.4);
+  // Low LOD has no seats, so give the glass a dark cabin mass to read against
+  // instead of a pure black hole.
+  if (!high && type !== 'bus' && type !== 'truck' && type !== 'van') {
+    push(
+      buckets.dark,
+      box(cw * 1.72, 0.3, Math.abs(p2[0] - p1[0]) * 0.82, 0, (beltY + roofY) / 2, midZ),
+    );
   }
 
   /* roof + trim */
   if (high) {
-    push(buckets.paint, box(cw * 1.7, 0.03, Math.abs(p2[0] - p1[0]) * 0.55, 0, roofY + 0.015, (p1[0] + p2[0]) / 2));
+    push(buckets.paint, box(cw * 1.5, 0.03, Math.abs(p2[0] - p1[0]) * 0.55, 0, roofY + 0.015, (p1[0] + p2[0]) / 2));
     push(buckets.dark, box(0.06, 0.04, 0.2, 0, roofY + 0.04, (p1[0] + p2[0]) / 2 - 0.1)); // shark fin
+  }
+
+  /* cabin interior: seats, dash, wheel and mirror read through the glass */
+  if (high && type !== 'van' && type !== 'truck' && type !== 'bus') {
+    const cabRear = p0[0] + 0.24;
+    const dashZ = p3[0] - 0.24;
+    const seatY = Math.min(bodyTop + 0.06, roofY - 0.28);
+    const backH = Math.max(0.14, Math.min(0.3, roofY - 0.06 - seatY));
+    const dashY = Math.max(bodyTop + 0.02, Math.min(1.04, p3[1] + 0.2));
+    for (const sz of [cabRear + 0.5, cabRear + 1.45]) {
+      for (const sx of [-0.28, 0.28]) {
+        push(buckets.trim, box(0.36, 0.12, 0.44, sx, seatY, sz));
+        push(buckets.trim, box(0.36, backH, 0.11, sx, seatY + backH / 2, sz - 0.22));
+        push(buckets.trim, box(0.2, 0.04, 0.1, sx, seatY + backH + 0.015, sz - 0.22));
+        push(buckets.trim, box(0.3, 0.05, 0.05, sx, seatY + 0.06, sz + 0.22));
+      }
+    }
+    // dashboard + centre console
+    push(buckets.trim, box(cw * 1.55, 0.14, 0.28, 0, dashY, dashZ));
+    push(buckets.trim, box(0.2, 0.16, 0.66, 0, dashY - 0.06, cabRear + 1.3));
+    push(buckets.trim, box(cw * 1.8, 0.02, Math.max(0.2, p2[0] - p1[0]), 0, roofY - 0.06, (p1[0] + p2[0]) / 2));
+    // steering wheel, slightly tilted like a real column
+    const steerY = Math.min(1.12, roofY - 0.24);
+    const wheelGeo = new THREE.TorusGeometry(0.14, 0.018, 6, 16).rotateX(-0.35).translate(-0.28, steerY, cabRear + 1.86);
+    push(buckets.dark, wheelGeo);
+    push(buckets.dark, box(0.03, 0.03, 0.18, -0.28, steerY - 0.04, cabRear + 1.96));
+    // rear-view mirror
+    push(buckets.dark, box(0.2, 0.05, 0.035, 0, roofY - 0.2, p2[0] + 0.03));
+  }
+
+  /* static brake discs + calipers behind the spokes */
+  if (high && type !== 'bus' && type !== 'truck') {
+    for (const z of [wb / 2, -wb / 2]) {
+      for (const sx of [1, -1]) {
+        push(
+          buckets.dark,
+          cylinder(R * 0.55, R * 0.55, 0.026, 12, sx * (spec.track / 2 - 0.02), R, z, 'x'),
+        );
+        push(
+          buckets.dark,
+          box(0.035, R * 0.24, R * 0.16, sx * (spec.track / 2 + 0.01), R * 0.72, z),
+        );
+      }
+    }
   }
 
   /* lights */
@@ -678,26 +892,43 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
   }
   push(buckets.lightRed, box(W * 0.66, 0.035, 0.05, 0, lightY + 0.02, -L / 2 + 0.015));
   if (high) {
+    // wipers parked at the base of the windshield
+    if (type !== 'bus' && type !== 'truck') {
+      push(buckets.dark, new THREE.BoxGeometry(0.44, 0.012, 0.022).rotateY(0.16).translate(-0.18, p3[1] + 0.02, p3[0] + 0.03));
+      push(buckets.dark, new THREE.BoxGeometry(0.38, 0.012, 0.022).rotateY(0.1).translate(0.24, p3[1] + 0.02, p3[0] + 0.03));
+    }
     push(buckets.lightAmber, box(0.2, 0.05, 0.04, -W / 2 + 0.08, lightY, L / 2 - 0.02));
     push(buckets.lightAmber, box(0.2, 0.05, 0.04, W / 2 - 0.08, lightY, L / 2 - 0.02));
+    // chrome bezels make the rear lamps read as units, not painted stripes
+    push(buckets.chrome, box(W * 0.66, 0.012, 0.02, 0, lightY + 0.085, -L / 2 + 0.03));
+    push(buckets.chrome, box(W * 0.66, 0.012, 0.02, 0, lightY - 0.045, -L / 2 + 0.03));
   }
 
-  /* details */
-  if (high) {
+  /* details: merged into existing buckets, so low LOD pays no extra draws */
+  {
     for (const sx of [-1, 1]) {
-      const x = sx * (W / 2 - 0.005);
-      // door shut lines
-      push(buckets.dark, box(0.012, 0.36, 0.014, x, 0.72, 0.62));
-      push(buckets.dark, box(0.012, 0.36, 0.014, x, 0.72, -0.55));
+      const x = sx * bodyX;
+      // door shut lines, following the body surface
+      push(buckets.dark, box(0.012, 0.44, 0.014, x, 0.72, 0.62));
+      push(buckets.dark, box(0.012, 0.44, 0.014, x, 0.72, -0.55));
       // handles
-      push(buckets.chrome, box(0.02, 0.045, 0.16, x + sx * 0.01, 0.9, 0.42));
-      push(buckets.chrome, box(0.02, 0.045, 0.16, x + sx * 0.01, 0.9, -0.75));
-      // mirror
-      push(buckets.paint, box(0.13, 0.085, 0.17, x + sx * 0.12, beltY + 0.14, p3[0] + 0.02));
-      if (type !== 'van') push(buckets.chrome, box(0.05, 0.02, 0.06, x + sx * 0.13, beltY + 0.1, p3[0] + 0.02));
-      // side crease
+      push(buckets.chrome, box(0.02, 0.045, 0.16, x + sx * 0.012, 0.9, 0.42));
+      push(buckets.chrome, box(0.02, 0.045, 0.16, x + sx * 0.012, 0.9, -0.75));
+      // mirror: painted shell, dark glass face, chrome arm
+      push(buckets.paint, box(0.14, 0.09, 0.18, x + sx * 0.1, beltY + 0.14, p3[0] + 0.02));
+      push(buckets.dark, box(0.01, 0.07, 0.14, x + sx * 0.165, beltY + 0.14, p3[0] + 0.02));
+      push(buckets.chrome, box(0.08, 0.022, 0.03, x + sx * 0.06, beltY + 0.1, p3[0] + 0.02));
+      // side crease + sill trim
       push(buckets.chrome, box(0.012, 0.018, L * 0.46, x, 0.86, -0.05));
+      push(buckets.chrome, box(0.014, 0.03, wb - R * 1.6, x, 0.34, 0));
+      // fuel cap
+      if (type !== 'van' && type !== 'bus' && type !== 'truck') {
+        push(buckets.chrome, cylinder(0.07, 0.07, 0.016, 10, sx * (bodyX + 0.004), 0.82, -1.15, 'x'));
+      }
     }
+    // bumper seams
+    push(buckets.dark, box(W * 0.98, 0.012, 0.02, 0, 0.58, L / 2 - 0.03));
+    push(buckets.dark, box(W * 0.98, 0.012, 0.02, 0, 0.58, -L / 2 + 0.03));
     // exhaust
     const exY = 0.33;
     push(buckets.chrome, cylinder(0.045, 0.045, 0.16, 8, W * 0.26, exY, -L / 2 + 0.02, 'z'));

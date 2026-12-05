@@ -148,6 +148,9 @@ function spherePart(r, x, y, z, color, boneIndex, scale = [1, 1, 1]) {
 
 const BONE_ORDER = ['hips', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR'];
 
+/** Hard ceiling for the detailed traffic fleet. Owned here, used by main. */
+export const TRAFFIC_CAP = 24;
+
 /**
  * Build a 1.74 m humanoid as a single SkinnedMesh with rigid per-part weights
  * and baked vertex colours. One draw call, animatable bones, no external rigs.
@@ -160,6 +163,18 @@ export function createPedMesh(variant = Math.floor(Math.random() * 100000), opts
   const pants = new THREE.Color(pick(PANTS_COLORS));
   const shoes = new THREE.Color(pick(SHOE_COLORS));
   const hair = new THREE.Color(pick(HAIR_COLORS));
+
+  // Deterministic archetypes: the crowd needs more than one body. Female
+  // silhouettes get narrower shoulders, a defined waist and wider hips;
+  // stocky male builds get a heavier chest and belly. Bone rest positions move
+  // with the silhouette so the rig still rotates around the right joints.
+  const female = rng() < 0.46;
+  const stocky = !female && rng() < 0.22;
+  const shoulderR = female ? 0.178 : stocky ? 0.218 : 0.208;
+  const waistR = female ? 0.14 : stocky ? 0.18 : 0.166;
+  const hipR = female ? 0.172 : 0.155;
+  const armX = female ? 0.19 : 0.215;
+  const thighX = female ? 0.096 : 0.107;
 
   const bones = [];
   const byName = {};
@@ -175,74 +190,181 @@ export function createPedMesh(variant = Math.floor(Math.random() * 100000), opts
   const hips = addBone('hips', null, 0, 0.92, 0);
   const spine = addBone('spine', hips, 0, 0.14, 0);
   const head = addBone('head', spine, 0, 0.36, 0);
-  const armL = addBone('armL', spine, -0.215, 0.3, 0);
+  const armL = addBone('armL', spine, -armX, 0.3, 0);
   const foreL = addBone('foreL', armL, 0, -0.29, 0);
-  const armR = addBone('armR', spine, 0.215, 0.3, 0);
+  const armR = addBone('armR', spine, armX, 0.3, 0);
   const foreR = addBone('foreR', armR, 0, -0.29, 0);
-  const thighL = addBone('thighL', hips, -0.105, -0.03, 0);
+  const thighL = addBone('thighL', hips, -thighX, -0.03, 0);
   const shinL = addBone('shinL', thighL, 0, -0.42, 0);
-  const thighR = addBone('thighR', hips, 0.105, -0.03, 0);
+  const thighR = addBone('thighR', hips, thighX, -0.03, 0);
   const shinR = addBone('shinR', thighR, 0, -0.42, 0);
   const index = (name) => BONE_ORDER.indexOf(name);
   if (bones.length !== BONE_ORDER.length) console.warn('[peds] bone count mismatch');
 
   const parts = [];
-  // pelvis / waist / chest: tapered cylinders give a real torso silhouette
-  // instead of three stacked boxes.
-  parts.push(taperedPart(0.155, 0.135, 0.2, 0, 0.98, 0, pants, index('hips'), [1.0, 1, 0.78]));
-  parts.push(taperedPart(0.175, 0.15, 0.26, 0, 1.2, 0, shirt, index('spine'), [1.0, 1, 0.72]));
-  parts.push(taperedPart(0.205, 0.175, 0.28, 0, 1.42, 0, shirt, index('spine'), [1.0, 1, 0.7]));
-  // rounded shoulders
-  parts.push(spherePart(0.075, -0.2, 1.46, 0, shirt, index('spine'), [1.0, 0.9, 0.9]));
-  parts.push(spherePart(0.075, 0.2, 1.46, 0, shirt, index('spine'), [1.0, 0.9, 0.9]));
-  // collar + belt: two cheap boxes that stop the torso reading as a slab
-  parts.push(boxPart(0.21, 0.07, 0.18, 0, 1.495, 0, shirt, index('spine')));
-  parts.push(boxPart(0.315, 0.045, 0.215, 0, 1.075, 0, new THREE.Color(0x22252a), index('hips')));
-  // neck + head + hair
-  parts.push(boxPart(0.1, 0.09, 0.1, 0, 1.54, 0, skin, index('head')));
-  parts.push(spherePart(0.112, 0, 1.635, 0, skin, index('head'), [0.92, 1.06, 0.96]));
-  parts.push(spherePart(0.115, 0, 1.668, -0.008, hair, index('head'), [1.0, 0.74, 1.02]));
-  if (rng() < 0.22) {
-    // cap
-    parts.push(boxPart(0.25, 0.055, 0.25, 0, 1.722, 0, shirt, index('head')));
-    parts.push(boxPart(0.24, 0.028, 0.14, 0, 1.7, 0.16, shirt, index('head')));
-  } else if (rng() < 0.18) {
-    // long hair
-    parts.push(boxPart(0.2, 0.22, 0.08, 0, 1.58, -0.1, hair, index('head')));
+  const shirtDark = shirt.clone().multiplyScalar(0.78);
+  const pantsDark = pants.clone().multiplyScalar(0.72);
+  const skinDark = skin.clone().multiplyScalar(0.76);
+  // pelvis / waist / chest: tapered sections with a real shoulder-to-waist
+  // line. Stocky and female builds move the radii, not the rig contract.
+  parts.push(taperedPart(hipR, hipR * 0.9, 0.2, 0, 0.98, 0, pants, index('hips'), [1.0, 1, 0.8]));
+  parts.push(taperedPart(waistR * 1.08, waistR, 0.26, 0, 1.2, 0, shirt, index('spine'), [1.0, 1, 0.73]));
+  parts.push(taperedPart(shoulderR, waistR * 1.14, 0.28, 0, 1.42, 0, shirt, index('spine'), [1.0, 1, 0.7]));
+  // The upper-arm capsules already meet the shoulder; extra shoulder spheres
+  // read as two balls stuck to the chest at close range.
+  // No extra chest/belly spheres: at 2 m they punched through the shirt as
+  // conspicuous balls. The tapered torso and hip/waist radii carry the build.
+  // collar: neckline band plus two angled flaps; belt sits on the hips
+  parts.push(boxPart(0.195, 0.052, 0.17, 0, 1.492, 0, shirt, index('spine')));
+  parts.push(boxPart(0.085, 0.052, 0.022, -0.048, 1.492, 0.1, shirtDark, index('spine'), [0, 0, 0.44]));
+  parts.push(boxPart(0.085, 0.052, 0.022, 0.048, 1.492, 0.1, shirtDark, index('spine'), [0, 0, -0.44]));
+  parts.push(boxPart(female ? 0.335 : 0.315, 0.045, 0.215, 0, 1.075, 0, new THREE.Color(0x22252a), index('hips')));
+  // button placket and pockets on some city shirts
+  if (rng() < 0.55) {
+    parts.push(boxPart(0.026, 0.255, 0.012, 0, 1.31, 0.148, shirtDark, index('spine')));
+    for (let i = 0; i < 3; i++) {
+      parts.push(boxPart(0.012, 0.012, 0.008, 0, 1.22 + i * 0.09, 0.155, new THREE.Color(0x2a241e), index('spine')));
+    }
   }
-  // arms: tapered capsules, hands rounded
+  if (rng() < 0.3) parts.push(boxPart(0.062, 0.055, 0.009, 0.105, 1.35, 0.145, shirtDark, index('spine')));
+  // neck + skull: a jaw, cheekbones, brow, nose and ears stop the head reading
+  // as a sphere with a cap. All boxes/icosahedra, so the triangle cost is tiny.
+  parts.push(taperedPart(0.052, 0.06, 0.1, 0, 1.535, 0, skin, index('head')));
+  parts.push(spherePart(0.112, 0, 1.635, 0, skin, index('head'), [0.9, 1.05, 0.95]));
+  parts.push(spherePart(0.104, 0, 1.574, 0.014, skin, index('head'), [0.84, 0.68, 0.92])); // jaw
+  parts.push(spherePart(0.032, 0, 1.548, 0.073, skin, index('head'), [0.95, 0.82, 0.72])); // chin
+  parts.push(spherePart(0.034, -0.06, 1.617, 0.085, skin, index('head'), [1, 0.72, 0.6]));
+  parts.push(spherePart(0.034, 0.06, 1.617, 0.085, skin, index('head'), [1, 0.72, 0.6]));
+  parts.push(spherePart(0.028, -0.102, 1.638, -0.002, skin, index('head'), [0.45, 1, 0.8])); // ears
+  parts.push(spherePart(0.028, 0.102, 1.638, -0.002, skin, index('head'), [0.45, 1, 0.8]));
+  parts.push(boxPart(0.138, 0.022, 0.032, 0, 1.678, 0.092, skin, index('head'), [-0.12, 0, 0])); // brow ridge
+  parts.push(boxPart(0.038, 0.008, 0.007, -0.038, 1.67, 0.104, hair, index('head')));
+  parts.push(boxPart(0.038, 0.008, 0.007, 0.038, 1.67, 0.104, hair, index('head')));
+  // eye sockets: sclera, iris, pupil; sunglasses cover them on some variants
+  parts.push(boxPart(0.033, 0.016, 0.008, -0.038, 1.655, 0.1, new THREE.Color(0xe8e0d4), index('head')));
+  parts.push(boxPart(0.033, 0.016, 0.008, 0.038, 1.655, 0.1, new THREE.Color(0xe8e0d4), index('head')));
+  parts.push(boxPart(0.013, 0.013, 0.007, -0.038, 1.655, 0.106, new THREE.Color(0x171310), index('head')));
+  parts.push(boxPart(0.013, 0.013, 0.007, 0.038, 1.655, 0.106, new THREE.Color(0x171310), index('head')));
+  // nose bridge, tip and nostrils
+  parts.push(boxPart(0.034, 0.062, 0.05, 0, 1.632, 0.112, skin, index('head'), [0.08, 0, 0]));
+  parts.push(spherePart(0.019, 0, 1.607, 0.133, skin, index('head'), [1, 0.9, 0.9]));
+  parts.push(spherePart(0.007, -0.013, 1.603, 0.128, skinDark, index('head')));
+  parts.push(spherePart(0.007, 0.013, 1.603, 0.128, skinDark, index('head')));
+  const lip = skin.clone().lerp(new THREE.Color(0x8c3f43), 0.5);
+  parts.push(boxPart(0.056, 0.009, 0.012, 0, 1.586, 0.106, lip, index('head')));
+  parts.push(boxPart(0.05, 0.011, 0.013, 0, 1.576, 0.105, lip, index('head')));
+  if (!female && rng() < 0.2) {
+    // cropped beard / moustache, baked into the same mesh
+    parts.push(boxPart(0.12, 0.022, 0.035, 0, 1.552, 0.09, hair, index('head')));
+    parts.push(boxPart(0.052, 0.012, 0.012, 0, 1.598, 0.108, hair, index('head')));
+  }
+  if (rng() < 0.26) {
+    parts.push(boxPart(0.17, 0.038, 0.02, 0, 1.665, 0.106, new THREE.Color(0x0b0d10), index('head')));
+    parts.push(boxPart(0.02, 0.02, 0.09, -0.086, 1.665, 0.062, new THREE.Color(0x0b0d10), index('head')));
+    parts.push(boxPart(0.02, 0.02, 0.09, 0.086, 1.665, 0.062, new THREE.Color(0x0b0d10), index('head')));
+  }
+
+  // Hair and headwear silhouettes. Hats win over hair; long/bun/wavy add mass
+  // behind the skull so the crowd is not a row of identical caps.
+  const hairStyle = Math.floor(rng() * 6);
+  const style = female && hairStyle < 2 ? 3 : hairStyle;
+  const headwear = rng();
+  // Hair sits high and back so it never becomes a helmet over the eyes.
+  const hairCap = () => parts.push(spherePart(0.116, 0, 1.685, -0.025, hair, index('head'), [1.0, style === 0 ? 0.58 : 0.64, 0.98]));
+  if (headwear < 0.2) {
+    const capColor = new THREE.Color(pick([0x1b2430, 0xf2ead8, 0xd45a44, 0x2f6f6a]));
+    hairCap();
+    parts.push(boxPart(0.235, 0.06, 0.235, 0, 1.72, 0, capColor, index('head')));
+    parts.push(boxPart(0.22, 0.016, 0.12, 0, 1.712, 0.125, capColor, index('head'), [-0.06, 0, 0]));
+    parts.push(spherePart(0.014, 0, 1.752, 0, capColor, index('head')));
+  } else if (headwear < 0.31) {
+    const capColor = new THREE.Color(pick([0xe8dcc0, 0x2b3a44, 0xd8b45a, 0x7d3b32]));
+    hairCap();
+    parts.push(taperedPart(0.1, 0.135, 0.1, 0, 1.715, 0, capColor, index('head')));
+    parts.push(taperedPart(0.146, 0.146, 0.016, 0, 1.672, 0, capColor, index('head')));
+  } else if (headwear < 0.39) {
+    const straw = new THREE.Color(0xe4c98f);
+    hairCap();
+    parts.push(taperedPart(0.172, 0.172, 0.014, 0, 1.684, 0, straw, index('head')));
+    parts.push(taperedPart(0.108, 0.12, 0.09, 0, 1.724, 0, straw, index('head')));
+    parts.push(taperedPart(0.118, 0.118, 0.02, 0, 1.692, 0, shirtDark, index('head')));
+  } else if (style !== 5) {
+    hairCap();
+    if (style === 1) {
+      parts.push(boxPart(0.018, 0.052, 0.03, -0.098, 1.63, 0.018, hair, index('head')));
+      parts.push(boxPart(0.018, 0.052, 0.03, 0.098, 1.63, 0.018, hair, index('head')));
+    } else if (style === 2) {
+      parts.push(spherePart(0.056, 0, 1.715, -0.115, hair, index('head'), [1, 0.9, 0.9]));
+    } else if (style === 3) {
+      parts.push(boxPart(0.19, 0.25, 0.065, 0, 1.565, -0.105, hair, index('head')));
+      parts.push(boxPart(0.045, 0.21, 0.055, -0.1, 1.605, -0.02, hair, index('head')));
+      parts.push(boxPart(0.045, 0.21, 0.055, 0.1, 1.605, -0.02, hair, index('head')));
+    } else if (style === 4) {
+      parts.push(spherePart(0.062, -0.09, 1.64, -0.055, hair, index('head'), [0.8, 1.15, 0.7]));
+      parts.push(spherePart(0.062, 0.09, 1.64, -0.055, hair, index('head'), [0.8, 1.15, 0.7]));
+      parts.push(spherePart(0.068, 0, 1.62, -0.105, hair, index('head'), [1.0, 0.95, 0.7]));
+    }
+  }
+  // arms: tapered capsules with a sleeve hem, a real palm/thumb and an
+  // occasional watch. Hands are the second thing the eye checks after faces.
   for (const side of [-1, 1]) {
     const armName = side < 0 ? 'armL' : 'armR';
     const foreName = side < 0 ? 'foreL' : 'foreR';
-    parts.push(capsulePart(0.048, 0.224, side * 0.215, 1.2, 0, shirt, index(armName)));
-    parts.push(capsulePart(0.04, 0.22, side * 0.215, 0.91, 0, skin, index(foreName)));
-    parts.push(spherePart(0.052, side * 0.215, 0.735, 0.008, skin, index(foreName), [0.82, 1.1, 0.7]));
+    const ax = side * armX;
+    parts.push(capsulePart(0.048, 0.224, ax, 1.2, 0, shirt, index(armName)));
+    parts.push(taperedPart(0.052, 0.05, 0.032, ax, 1.035, 0, shirtDark, index(armName)));
+    parts.push(capsulePart(0.04, 0.22, ax, 0.91, 0, skin, index(foreName)));
+    parts.push(spherePart(0.05, ax, 0.773, 0.008, skin, index(foreName), [0.72, 1.05, 0.58]));
+    parts.push(boxPart(0.045, 0.042, 0.028, ax, 0.734, 0.014, skin, index(foreName)));
+    parts.push(boxPart(0.018, 0.045, 0.024, ax - side * 0.028, 0.775, 0.02, skin, index(foreName), [0, 0, side * 0.5]));
+    if (rng() < 0.16) {
+      parts.push(boxPart(0.055, 0.018, 0.045, ax, 0.81, 0.005, new THREE.Color(0x25282c), index(foreName)));
+      parts.push(spherePart(0.014, ax, 0.812, 0.03, new THREE.Color(0xd8c27a), index(foreName)));
+    }
   }
-  // legs. Beach crowd gets shorts and bare shins; the city keeps long trousers.
+  // legs. Beach crowd gets shorts, bare shins and flip-flops; the city keeps
+  // long trousers, cuffs and shoes with a real sole.
   const beach = !!opts.beach;
   const trunks = new THREE.Color(pick(BEACH_SHIRT_COLORS));
+  const dress = beach && female && rng() < 0.4;
   for (const side of [-1, 1]) {
     const thighName = side < 0 ? 'thighL' : 'thighR';
     const shinName = side < 0 ? 'shinL' : 'shinR';
-    const upper = beach ? trunks : pants;
+    const tx = side * thighX;
+    const upper = beach && !dress ? trunks : beach ? skin : pants;
     const lower = beach ? skin : pants;
-    parts.push(capsulePart(0.069, 0.322, side * 0.105, 0.66, 0, upper, index(thighName)));
-    parts.push(capsulePart(0.058, 0.324, side * 0.105, 0.245, 0, lower, index(shinName)));
-    parts.push(boxPart(0.108, 0.085, 0.25, side * 0.105, 0.045, 0.055, beach ? skin : shoes, index(shinName)));
-    // Toe cap so shoes read as footwear, not blocks.
-    if (!beach) parts.push(boxPart(0.102, 0.05, 0.09, side * 0.105, 0.028, 0.185, shoes, index(shinName)));
+    parts.push(capsulePart(0.069, 0.322, tx, 0.66, 0, upper, index(thighName)));
+    parts.push(capsulePart(0.058, 0.34, tx, 0.235, 0, lower, index(shinName)));
+    // Ankle bridge: without it the foot can read as a detached shoe when the
+    // shin is occluded by the other leg.
+    parts.push(spherePart(0.052, tx, 0.095, 0.02, lower, index(shinName)));
+    if (beach && !dress) {
+      parts.push(taperedPart(0.074, 0.072, 0.028, tx, 0.455, 0, trunks, index(thighName)));
+    } else if (!beach) {
+      parts.push(taperedPart(0.062, 0.06, 0.03, tx, 0.11, 0, pantsDark, index(shinName)));
+    }
+    if (beach) {
+      parts.push(boxPart(0.105, 0.075, 0.24, tx, 0.045, 0.055, skin, index(shinName)));
+      if (rng() < 0.72) {
+        const sole = new THREE.Color(pick([0x2b2f36, 0x8ac4c9, 0xe8e2d3, 0xd45a44]));
+        parts.push(boxPart(0.115, 0.014, 0.26, tx, 0.008, 0.06, sole, index(shinName)));
+      }
+    } else {
+      parts.push(boxPart(0.108, 0.075, 0.25, tx, 0.045, 0.055, shoes, index(shinName)));
+      parts.push(boxPart(0.102, 0.045, 0.09, tx, 0.025, 0.185, shoes, index(shinName)));
+      parts.push(boxPart(0.114, 0.024, 0.265, tx, 0.012, 0.06, new THREE.Color(0xd8d2c4), index(shinName)));
+    }
   }
-  if (beach) parts.push(boxPart(0.325, 0.14, 0.225, 0, 0.99, 0, trunks, index('hips')));
-  // eyes + optional sunglasses: tiny, but they stop close-up faces reading blank
-  parts.push(boxPart(0.024, 0.014, 0.012, -0.038, 1.655, 0.099, new THREE.Color(0x141416), index('head')));
-  parts.push(boxPart(0.024, 0.014, 0.012, 0.038, 1.655, 0.099, new THREE.Color(0x141416), index('head')));
-  if (rng() < 0.26) {
-    parts.push(boxPart(0.17, 0.038, 0.02, 0, 1.665, 0.098, new THREE.Color(0x0b0d10), index('head')));
+  if (beach && !dress) parts.push(boxPart(0.325, 0.14, 0.225, 0, 0.99, 0, trunks, index('hips')));
+  if (dress) {
+    // Simple sundress: skirt weighted to the hips, hem clear of the knees.
+    parts.push(taperedPart(0.172, 0.235, 0.36, 0, 0.86, 0, shirt, index('hips'), [1, 1, 0.86]));
+    parts.push(taperedPart(0.176, 0.173, 0.032, 0, 1.05, 0, shirtDark, index('hips'), [1, 1, 0.84]));
   }
   // occasional chest stripe / resort print
   if (rng() < 0.22) {
     const accent = new THREE.Color(pick(SHIRT_COLORS));
-    parts.push(boxPart(0.335, 0.045, 0.012, 0, 1.28, 0.146, accent, index('spine')));
+    parts.push(boxPart(female ? 0.255 : 0.33, 0.045, 0.014, 0, 1.28, 0.15, accent, index('spine')));
   }
   // Surfers carry a board under one arm: baked into the skinned mesh, so the
   // whole look still costs a single draw call.
@@ -261,10 +383,13 @@ export function createPedMesh(variant = Math.floor(Math.random() * 100000), opts
   if (!opts.jog && rng() < 0.24) {
     parts.push(boxPart(0.26, 0.3, 0.09, 0, 1.24, -0.17, new THREE.Color(0x1a1d22), index('spine')));
   }
-  if (rng() < 0.4) {
-    // open jacket panels
-    parts.push(boxPart(0.1, 0.42, 0.25, -0.14, 1.25, 0, new THREE.Color(0x2a2f38), index('spine')));
-    parts.push(boxPart(0.1, 0.42, 0.25, 0.14, 1.25, 0, new THREE.Color(0x2a2f38), index('spine')));
+  if (rng() < 0.36) {
+    // Open overshirt: two thin front panels, not slabs hanging off the ribs.
+    const coat = new THREE.Color(rng() < 0.5 ? 0x2a2f38 : 0xd9cdb6);
+    parts.push(boxPart(0.105, 0.42, 0.03, -0.115, 1.27, 0.152, coat, index('spine'), [0, 0, 0.02]));
+    parts.push(boxPart(0.105, 0.42, 0.03, 0.115, 1.27, 0.152, coat, index('spine'), [0, 0, -0.02]));
+    parts.push(boxPart(0.07, 0.05, 0.02, -0.095, 1.46, 0.135, coat, index('spine'), [0, 0, 0.5]));
+    parts.push(boxPart(0.07, 0.05, 0.02, 0.095, 1.46, 0.135, coat, index('spine'), [0, 0, -0.5]));
   }
 
   const geo = mergeGeometries(parts, false);
@@ -285,13 +410,13 @@ export function createPedMesh(variant = Math.floor(Math.random() * 100000), opts
   mesh.userData.bones = byName;
   mesh.userData.boneList = bones;
   // Small height variation makes a crowd read as people, not clones.
-  const heightScale = 0.94 + rng() * 0.12;
+  const heightScale = (female ? 0.93 : 0.95) + rng() * (female ? 0.1 : 0.12);
   mesh.scale.setScalar(heightScale);
   mesh.userData.height = 1.74 * heightScale;
   mesh.userData.variant = variant;
   // A neutral idle pose, so the bind pose is never visible.
-  byName.foreL.rotation.x = -0.18;
-  byName.foreR.rotation.x = -0.18;
+  byName.foreL.rotation.x = -0.28;
+  byName.foreR.rotation.x = -0.28;
   byName.armL.rotation.z = 0.07;
   byName.armR.rotation.z = -0.07;
   return mesh;
@@ -329,9 +454,18 @@ function animatePed(ped, time) {
     b.armR.rotation.z = -0.22;
     b.foreL.rotation.x = -0.52;
     b.foreR.rotation.x = -0.42;
+    b.hips.rotation.y = 0;
+    b.spine.rotation.z = 0;
     b.hips.position.y = 0.92;
     return;
   }
+
+  // Clear pose leftovers before re-posing: dancing used to leave the hips
+  // permanently twisted after the music stopped.
+  b.hips.rotation.y = 0;
+  b.spine.rotation.z = 0;
+  b.head.rotation.x = 0.012;
+  b.head.rotation.y = 0;
 
   const moving = ped.speed > 0.15;
   const intensity = clamp(ped.speed / 1.4, 0, 2.4);
@@ -347,8 +481,9 @@ function animatePed(ped, time) {
     b.shinR.rotation.x = Math.max(0, Math.sin(ped.phase + 0.8)) * swing * 1.5;
     b.armL.rotation.x = -s * swing * 0.8;
     b.armR.rotation.x = s * swing * 0.8;
-    b.foreL.rotation.x = -0.25 - Math.max(0, -s) * 0.45;
-    b.foreR.rotation.x = -0.25 - Math.max(0, s) * 0.45;
+    b.foreL.rotation.x = -0.34 - Math.max(0, -s) * 0.5;
+    b.foreR.rotation.x = -0.34 - Math.max(0, s) * 0.5;
+    b.hips.rotation.y = s * 0.06;
     b.hips.position.y = 0.92 - Math.abs(c) * 0.018 * Math.min(1.6, intensity);
   } else {
     const breathe = Math.sin(time * 1.7 + ped.bobPhase) * 0.012;
@@ -358,8 +493,11 @@ function animatePed(ped, time) {
     b.shinR.rotation.x = 0.02;
     b.armL.rotation.x = breathe;
     b.armR.rotation.x = -breathe;
-    b.foreL.rotation.x = -0.2;
-    b.foreR.rotation.x = -0.2;
+    b.foreL.rotation.x = -0.34;
+    b.foreR.rotation.x = -0.34;
+    b.armL.rotation.z = 0.1;
+    b.armR.rotation.z = -0.1;
+    b.head.rotation.x = 0.015 + Math.sin(time * 0.9 + ped.phase) * 0.01;
     b.hips.position.y = 0.92 + breathe * 0.4;
   }
 
@@ -367,12 +505,14 @@ function animatePed(ped, time) {
   b.spine.rotation.y = moving ? s * 0.05 : 0;
 
   if (running) {
-    b.armL.rotation.x = -1.5 + s * 0.35;
-    b.armR.rotation.x = -1.5 - s * 0.35;
-    b.armL.rotation.z = 0.35;
-    b.armR.rotation.z = -0.35;
-    b.foreL.rotation.x = -1.15;
-    b.foreR.rotation.x = -1.15;
+    // Arms drive opposite the legs, elbows locked near 90 degrees — the old
+    // pose held both arms straight forward like a zombie.
+    b.armL.rotation.x = -0.9 - s * 0.62;
+    b.armR.rotation.x = -0.9 + s * 0.62;
+    b.armL.rotation.z = 0.32;
+    b.armR.rotation.z = -0.32;
+    b.foreL.rotation.x = -1.28;
+    b.foreR.rotation.x = -1.28;
   } else {
     b.armL.rotation.z = 0.07;
     b.armR.rotation.z = -0.07;
@@ -430,7 +570,7 @@ function animatePed(ped, time) {
 /* ------------------------------- traffic --------------------------------- */
 
 export class TrafficSystem {
-  constructor({ scene, graph, city, world, player, maxCars = 48 }) {
+  constructor({ scene, graph, city, world, player, maxCars = TRAFFIC_CAP }) {
     this.scene = scene || null;
     this.graph = graph;
     this.city = city || null;
@@ -442,7 +582,7 @@ export class TrafficSystem {
         bounds: city.bounds || null,
       }) || { colliders: [], groundHeightAt: () => 0, bounds: null };
     this.player = player || null;
-    this.maxCars = Math.max(4, maxCars | 0);
+    this.maxCars = Math.min(TRAFFIC_CAP, Math.max(4, maxCars | 0));
     this.density = 1;
     this.cars = [];
     this.time = Math.random() * 20;
@@ -857,7 +997,10 @@ export class TrafficSystem {
         color,
         world: this.world,
         isPlayer: false,
-        lod: 'low',
+        // Every car the player sees now uses the detailed body: interior,
+        // chrome, high wheels and transparent glass. Fewer cars, same rough
+        // draw budget as the old 43-car low-LOD stream.
+        lod: 'high',
       });
     } catch (err) {
       if (!this._warned) {

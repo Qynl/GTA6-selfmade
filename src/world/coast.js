@@ -788,8 +788,10 @@ function buildSurfboards(rng) {
       x = X0 + rng.range(14, 24);
       z = Z0 + 200 + ((i * 231.7) % (Z1 - Z0 - 400));
     }
-    dummy.position.set(x, beachY(x), z);
-    dummy.rotation.set(rng.range(-0.22, 0.22), rng.range(0, TAU), rng.range(-0.22, 0.22));
+    // Boards lie flat on the sand. Upright boards with no rack read as
+    // levitating red/blue capsules in photo mode.
+    dummy.position.set(x, beachY(x) + 0.07, z);
+    dummy.rotation.set(Math.PI / 2, rng.range(0, TAU), rng.range(-0.06, 0.06));
     dummy.scale.setScalar(rng.range(0.9, 1.1));
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
