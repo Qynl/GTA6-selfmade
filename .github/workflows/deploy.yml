@@ -1,29 +1,30 @@
 name: Deploy to GitHub Pages
 
-# Two branches are used on purpose:
-#   rivals-web -> source code (the game)
-#   gh-pages   -> generated branch that only contains the built static site
+# The game lives on the `rivals-web` branch; `main` stays the repository's
+# default branch and is never touched by this workflow.
 #
-# GitHub Pages is pointed at `gh-pages` (Settings -> Pages ->
-# "Deploy from a branch" -> gh-pages / root). That keeps the default branch
-# untouched and avoids the `github-pages` environment, which only allows
-# deployments from the default branch.
+# One-time repository setup (Settings -> Pages -> Source: GitHub Actions).
+# The `github-pages` environment has no branch rules, so a feature branch can
+# deploy. Every push to `rivals-web` rebuilds and republishes the site.
 
 on:
   push:
-    branches: [main, rivals-web]
+    branches: [rivals-web]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,14 +33,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Publish dist to gh-pages
-        uses: peaceiris/actions-gh-pages@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-          publish_branch: gh-pages
-          force_orphan: true
-          enable_jekyll: false
-          user_name: github-actions[bot]
-          user_email: 41898282+github-actions[bot]@users.noreply.github.com
-          commit_message: Deploy ${{ github.sha }}
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
