@@ -2,12 +2,15 @@
 
 **An original open-world tropical crime sandbox running in the browser.**
 
-Drive the Oceanfront strip under a tropical late-morning sun, swim out past the shore break, dive under a swell,
+Drive the Oceanfront strip under a tropical late-afternoon sun, swim out past the shore break, dive under a swell,
 carjack a car mid-drive, take a contract from your phone, outrun a five-star police response. The city, people,
 vehicles and radio are generated at runtime from two bundled photographic ground maps and procedural geometry.
+Four original illustrated poster panels carry the loading screen, bundled locally like the rest of the game.
 There is no server, no account and no runtime network request.
 
 ![Paradise Vice at golden hour](docs/rebrand-menu.png)
+
+![Paradise Vice loading screen](docs/loading-screen.png)
 
 > Paradise Vice is an independent original work. It is not affiliated with, endorsed by, or derived from
 > Grand Theft Auto, Rockstar Games or any existing game, city or brand. All names, brands, characters,
@@ -57,8 +60,11 @@ Your cash, rank, weapons and position are saved automatically in `localStorage`.
 
 ## What's in the box
 
-- **A real 1:1 city** — 14 × 16 blocks, 3.5 m lanes, 18 m roads, 4.5 m sidewalks, 0.15 m curbs,
-  art-deco oceanfront, 82 m glass towers, suburbs, docks, marina and a 6 km ocean.
+- **A real 1:1 city** — 17 × 20 blocks (2.7 km² of streets and coastline), 3.5 m lanes, 18 m roads,
+  4.5 m sidewalks, 0.15 m curbs, art-deco oceanfront, 82 m glass towers, suburbs, docks, marina and a
+  6 km ocean. Districts scale with the grid instead of stretching a fixed six-block template.
+- **An illustrated loading screen** — four original generated poster panels in a slow crossfade, with a real
+  progress readout, rotating tips and an original wordmark. The art ships in `public/loading/`.
 - **A coastline you can enter** — surveyed beach profile, layered turquoise-to-navy water with shoaling
   swell and moving surf, wet sand, lava rock, dune grass, palms, a pier with a turning Ferris wheel,
   boats, gulls and a hazy volcanic horizon. Wade in, swim with a breath meter, dive under the surface,
@@ -89,8 +95,8 @@ Your cash, rank, weapons and position are saved automatically in `localStorage`.
 
 | | |
 |---|---|
-| ![Boardwalk and beach](docs/paradise-day.png) | ![Sunlit sedan](docs/close-car.png) |
-| ![Pedestrian close-up](docs/close-peds.png) | ![Thrown beach ball](docs/ball-action.png) |
+| ![Boardwalk and beach](docs/paradise-day.png) | ![Sunlit sedans on Ocean Drive](docs/close-car.png) |
+| ![Player portrait](docs/close-player.png) | ![Beach party on the sand](docs/ball-action.png) |
 
 ---
 
@@ -119,13 +125,13 @@ The graphics settings (pause menu or phone) offer **Performance / Balanced / Hig
 | Preset | Pixel ratio | Shadows | Bloom | Point lights | Detailed traffic | Pedestrians | View distance |
 |---|---|---|---|---|---|---|---|
 | Performance | 1.0 | off | off | 4 | 10 | 26 | 420 m |
-| Balanced | 1.0 | 1024 | on | 6 | 16 | 80 | 680 m |
+| Balanced | 1.0 | 1536 | on | 6 | 16 | 80 | 680 m |
 | High | 1.25 | 2048 | on | 10 | 20 | 96 | 900 m |
 | Ultra | 1.5 | 4096 | on | 12 | 24 | 116 | 1300 m |
 
-Traffic is capped at 24 detailed cars. At Balanced the measured frame at the Oceanfront spawn is
-**255–397 draw calls / 2.16–2.41 M triangles at 1280 × 720**, depending on how much of the 16-car /
-80-pedestrian fleet is in frame (a typical spawn read is 326 / 2.41 M), including the shadow pass. The cloud host has a virtual adapter with no GPU, so its FPS is not a real-GPU result;
+Traffic is capped at 24 detailed cars. At Balanced the final measured frame at the Oceanfront
+spawn is **406 draw calls / 3.80 M triangles at 1280 × 720** with 16 cars, 80 pedestrians and
+near-only pedestrian shadow casters, including the shadow pass, on the 17 × 20 grid. The cloud host has a virtual adapter with no GPU, so its FPS is not a real-GPU result;
 draw calls, triangle counts and CPU time are. See [PERF.md](PERF.md) for the caveat and the exact
 scene.
 
@@ -163,8 +169,9 @@ npm run build
 npm run check
 ```
 
-`npm run check` validates the built shell, relative asset URLs, both ground maps, and the presence of
-the photo-mode, beach-ball, drop and cooler code paths without downloading a browser. There is no
+`npm run check` validates the built shell, relative asset URLs, both ground maps, the four loading
+panels, the six evidence images and the presence of the photo-mode, beach-ball, drop and cooler code
+paths without downloading a browser. There is no
 checked-in headless browser harness; the earlier Playwright scripts were removed because Playwright
 is not a project dependency. On a real GPU, check the live **F3** overlay and `?bench` for frame time.
 

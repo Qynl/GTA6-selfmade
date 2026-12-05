@@ -252,6 +252,10 @@ function foliageMaterial(color = 0x5a7a3a) {
     roughness: 0.88,
     metalness: 0,
     side: THREE.DoubleSide,
+    // Thin backlit blades went almost black and read as beach litter; a little
+    // self-fill keeps the tufts green from every sun angle.
+    emissive: new THREE.Color(0x1b2610),
+    emissiveIntensity: 0.28,
   });
 }
 
@@ -548,11 +552,11 @@ function buildRocks(rng) {
 
 function tuftGeometry() {
   const parts = [];
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * TAU + i * 0.7;
-    const len = 0.34 + (i % 3) * 0.16;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU + i * 0.7;
+    const len = 0.4 + (i % 3) * 0.18;
     const g = new THREE.BufferGeometry();
-    const w = 0.035;
+    const w = 0.055;
     const bend = 0.22 + (i % 2) * 0.12;
     g.setAttribute('position', new THREE.Float32BufferAttribute([
       -w, 0, 0,
@@ -569,8 +573,8 @@ function tuftGeometry() {
 
 function buildGrass(rng) {
   const geo = own(tuftGeometry());
-  const count = 420;
-  const mat = foliageMaterial(0x6d7c42);
+  const count = 320;
+  const mat = foliageMaterial(0x7f8f52);
   owned.push(mat);
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   mesh.name = 'DuneGrass';
@@ -1112,9 +1116,9 @@ function palmCrownGeometry(dark) {
   const count = dark ? 11 : 15;
   for (let i = 0; i < count; i++) {
     const yaw = (i / count) * TAU + (dark ? 0.32 : 0) + rng.range(-0.12, 0.12);
-    const len = dark ? rng.range(2.7, 3.7) : rng.range(3.5, 4.9);
-    const width = dark ? rng.range(0.66, 0.9) : rng.range(0.95, 1.25);
-    const droop = dark ? rng.range(0.85, 1.35) : rng.range(0.4, 0.95);
+    const len = dark ? rng.range(2.9, 4.0) : rng.range(3.8, 5.2);
+    const width = dark ? rng.range(0.78, 1.05) : rng.range(1.05, 1.4);
+    const droop = dark ? rng.range(0.85, 1.35) : rng.range(0.55, 1.15);
     const lift = dark ? -0.12 : rng.range(0.2, 0.55);
     parts.push(frondBlade(len, width, droop, lift, yaw, TRUNK_BEND, TRUNK_H));
   }
@@ -1133,7 +1137,7 @@ function palmNutsGeometry() {
 }
 
 function buildPalms(rng) {
-  const count = 13;
+  const count = 20;
   const trunks = new THREE.InstancedMesh(own(palmTrunkGeometry()), M.wood, count);
   const crowns = new THREE.InstancedMesh(own(palmCrownGeometry(false)), M.frond, count);
   const dark = new THREE.InstancedMesh(own(palmCrownGeometry(true)), M.frondDark, count);

@@ -31,7 +31,7 @@ export const VEHICLE_SPECS = {
     type: 'sedan',
     length: 4.7,
     width: 1.85,
-    height: 1.45,
+    height: 1.49,
     wheelbase: 2.8,
     track: 1.58,
     wheelRadius: 0.335,
@@ -46,7 +46,7 @@ export const VEHICLE_SPECS = {
       [-2.35, 0.58], [-2.34, 0.82], [-2.24, 0.96], [-1.9, 1.0], [-0.9, 1.01],
       [0.55, 1.01], [1.55, 0.99], [2.05, 0.93], [2.31, 0.82], [2.35, 0.58],
     ],
-    cabin: [[-1.68, 0.99], [-1.05, 1.42], [-0.55, 1.45], [0.32, 1.45], [1.05, 0.99]],
+    cabin: [[-1.68, 0.99], [-1.05, 1.46], [-0.55, 1.49], [0.32, 1.49], [1.05, 0.99]],
     palette: [0x1b2230, 0xe8e6df, 0x7d1f2a, 0x2f4f6a, 0x8b8f96, 0x0d0f12, 0x35564a],
   },
   coupe: {
@@ -563,7 +563,8 @@ function buildWheels(group, spec, high, ownedGeometries) {
     spec.type === 'bus' ? 0.3 : spec.type === 'truck' ? 0.28 : spec.type === 'super' ? 0.27 : spec.type === 'suv' ? 0.255 : spec.type === 'van' ? 0.26 : 0.245;
   const geoms = makeWheelGeometries(radius, width, high);
   const wheelZs = [spec.wheelbase / 2, -spec.wheelbase / 2];
-  const wheelXs = [spec.track / 2, -spec.track / 2];
+  const trackHalf = spec.track / 2 + (spec.type === 'bus' ? 0.02 : 0.045);
+  const wheelXs = [trackHalf, -trackHalf];
 
   const wheels = [];
   for (const z of wheelZs) {
@@ -637,7 +638,7 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
   /* body shell */
   const bodyTop = Math.max(...spec.body.map((p) => p[1]));
   const axleY = spec.wheelRadius;
-  const archR = spec.wheelRadius + 0.05;
+  const archR = spec.wheelRadius + 0.03;
   const bodyGeo = sculptBody(
     extrudeProfile(spec.body, W, high ? 0.075 : 0.045, [
       { z: spec.wheelbase / 2, axleY, r: archR },
@@ -749,6 +750,21 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
       [p3[0] - 0.18, topY],
       [p3[0] - 0.16, windowBaseY],
     ]);
+  } else if (type === 'bus') {
+    // Six bays with real pillars instead of one black slab side.
+    const n = 6;
+    const z0 = p0[0] + 0.22;
+    const z1 = p3[0] - 0.12;
+    for (let i = 0; i < n; i++) {
+      const za = z0 + ((z1 - z0) * i) / n + 0.09;
+      const zb = z0 + ((z1 - z0) * (i + 1)) / n - 0.09;
+      sideWindows.push([
+        [za, windowBaseY],
+        [za + 0.02, topY],
+        [zb - 0.02, topY],
+        [zb, windowBaseY],
+      ]);
+    }
   } else {
     sideWindows.push([
       [p0[0] + 0.16, windowBaseY],
@@ -777,6 +793,12 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
     fp.needsUpdate = true;
     frame.computeVertexNormals();
     push(buckets.paint, frame);
+  }
+  // Dark B-pillar: breaks the long glass band and makes the four-door read.
+  if (type === 'sedan' || type === 'suv' || type === 'taxi') {
+    for (const sign of [1, -1]) {
+      push(buckets.dark, box(0.018, Math.max(0.08, topY - windowBaseY), 0.065, sign * (sideX + 0.003), (topY + windowBaseY) / 2, midZ));
+    }
   }
   const roofW = 2 * (cw * 0.87 + 0.025);
   push(
@@ -908,12 +930,18 @@ export function buildVehicleMesh(type, colorHex, { lod = 'high' } = {}) {
   {
     for (const sx of [-1, 1]) {
       const x = sx * bodyX;
-      // door shut lines, following the body surface
+      // door shut lines, following the body surface. Four-door cars get the
+      // extra front/rear cuts and handles; coupes keep the two-door read.
       push(buckets.dark, box(0.012, 0.44, 0.014, x, 0.72, 0.62));
       push(buckets.dark, box(0.012, 0.44, 0.014, x, 0.72, -0.55));
-      // handles
       push(buckets.chrome, box(0.02, 0.045, 0.16, x + sx * 0.012, 0.9, 0.42));
       push(buckets.chrome, box(0.02, 0.045, 0.16, x + sx * 0.012, 0.9, -0.75));
+      if (type === 'sedan' || type === 'suv' || type === 'taxi') {
+        push(buckets.dark, box(0.012, 0.44, 0.014, x, 0.72, 1.18));
+        push(buckets.dark, box(0.012, 0.44, 0.014, x, 0.72, -1.18));
+        push(buckets.chrome, box(0.02, 0.045, 0.16, x + sx * 0.012, 0.9, 1.0));
+        push(buckets.chrome, box(0.02, 0.045, 0.16, x + sx * 0.012, 0.9, -1.02));
+      }
       // mirror: painted shell, dark glass face, chrome arm
       push(buckets.paint, box(0.14, 0.09, 0.18, x + sx * 0.1, beltY + 0.14, p3[0] + 0.02));
       push(buckets.dark, box(0.01, 0.07, 0.14, x + sx * 0.165, beltY + 0.14, p3[0] + 0.02));

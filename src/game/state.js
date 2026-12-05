@@ -134,6 +134,9 @@ function defaultState() {
     },
     garage: [],
     lastPos: { x: 0, z: 0, heading: 0 },
+    // Grid signature. Saves made before the map grew must not drop the player
+    // into what is now the middle of a city block.
+    mapId: '',
     tutorialSeen: false,
     createdAt: Date.now(),
   };
@@ -339,6 +342,7 @@ class GameState {
         stats: this.stats,
         garage: this.garage,
         lastPos: this.lastPos,
+        mapId: this.mapId,
         tutorialSeen: this.tutorialSeen,
         createdAt: this.createdAt,
       };

@@ -139,9 +139,11 @@ const SKY_FRAG = /* glsl */ `
       // between them. The old threshold let a grey ceiling cover the dome.
       // Golden hour should not be an overcast lid: thin the deck and carve a
       // clear gap around the sun so the disc and its water path can read.
-      float cover = smoothstep(0.78 - uCloud * 0.12, 0.965, c * 0.8 + detail * 0.2);
-      cover *= 1.0 - uGolden * 0.78;
-      cover *= mix(1.0, smoothstep(0.28, 0.66, sd), uGolden * 0.95);
+      float cover = smoothstep(0.60 - uCloud * 0.16, 0.87, c * 0.8 + detail * 0.2);
+      // Golden hour thins the deck, but it must not erase it: a cloudless
+      // sunset reads as a colour ramp, not as air.
+      cover *= 1.0 - uGolden * 0.42;
+      cover *= mix(1.0, smoothstep(0.16, 0.58, sd), uGolden * 0.55);
       // Trade-wind cumulus thin out toward the zenith so the marine blue stays
       // clean overhead while the horizon keeps its stacked cloud bank.
       float horizonFade = smoothstep(0.006, 0.1, y) * (1.0 - smoothstep(0.55, 0.98, y) * 0.55);
@@ -240,9 +242,9 @@ export function createSky(scene, renderer, { quality = 'high' } = {}) {
   sunLight.shadow.camera.bottom = -95;
   sunLight.shadow.bias = -0.00045;
   sunLight.shadow.normalBias = 0.32;
-  sunLight.shadow.radius = 3.0;
+  sunLight.shadow.radius = 4.2;
   // Sun shadows should stay blue and readable, not black holes at noon.
-  sunLight.shadow.intensity = 0.82;
+  sunLight.shadow.intensity = 0.62;
   sunLight.shadow.camera.updateProjectionMatrix();
   sunLight.position.set(120, 220, 90);
   scene.add(sunLight);
@@ -320,7 +322,7 @@ export function createSky(scene, renderer, { quality = 'high' } = {}) {
     // Sunrise 6.6 h, solar noon 12.6 h, sunset 18.6 h.
     const theta = ((state.hours - 6.6) / 24) * Math.PI * 2;
     const elev = Math.sin(theta);
-    const goldenW = clamp01(1 - Math.abs(elev - 0.04) / 0.3);
+    const goldenW = clamp01(1 - Math.abs(elev - 0.04) / 0.42);
     // The true arc swings inland in the evening, but the signature shot of this
     // coast needs the low sun over the Pacific. Bias the azimuth east as the sun
     // drops, so golden hour lights the water, rims the palms and throws long
@@ -332,7 +334,7 @@ export function createSky(scene, renderer, { quality = 'high' } = {}) {
     const day = smoothstep(-0.08, 0.18, elev);
     const night = 1 - smoothstep(-0.26, -0.015, elev);
     const lamp = 1 - smoothstep(0.02, 0.3, elev);
-    const golden = clamp01(1 - Math.abs(elev - 0.04) / 0.3) * (1 - night * 0.55);
+    const golden = clamp01(1 - Math.abs(elev - 0.04) / 0.42) * (1 - night * 0.55);
     const rain = clamp01(state.rain);
     state.nightFactor = night;
     state.lampFactor = lamp;
@@ -372,7 +374,7 @@ export function createSky(scene, renderer, { quality = 'high' } = {}) {
     // Big cumulus with blue between them, rather than an even grey ceiling.
     // A few trade-wind cumulus give the blue some scale; the old 0.1 base was
     // effectively a clear sky, but heavy cover greys the whole dome out.
-    uniforms.uCloud.value = 0.24 + rain * 0.7;
+    uniforms.uCloud.value = 0.44 + rain * 0.6;
 
     // Directional light doubles as the moon after dusk.
     const useMoon = elev < -0.045;
@@ -404,7 +406,9 @@ export function createSky(scene, renderer, { quality = 'high' } = {}) {
     // buildings should sink into blue air, not into dust.
     fog.color.copy(tmpHorizon).lerp(tmpZenith, 0.55);
     fog.color.multiplyScalar(lerp(0.70, 0.94, day) * (1.0 + golden * 0.05));
-    fog.density = 0.00092 - day * 0.0006 + rain * 0.0016;
+    // Real marine air: distant blocks and the pier sink into blue haze.
+    // The old 0.00032 daylight density left the horizon razor-crisp.
+    fog.density = 0.00125 - day * 0.00047 + rain * 0.0016;
     renderer.setClearColor(fog.color, 1);
 
     if (envRT) scene.environmentIntensity = 0.12 + day * 0.46 + night * 0.1;
@@ -484,7 +488,7 @@ export function createSky(scene, renderer, { quality = 'high' } = {}) {
       sunLight.shadow.map = null;
     }
     sunLight.shadow.mapSize.set(size, size);
-    sunLight.shadow.radius = size >= 2048 ? 3.0 : 2.2;
+    sunLight.shadow.radius = size >= 2048 ? 4.2 : 3.0;
     const ext = Math.min(120, settings.shadowDistance || 100);
     sunLight.shadow.camera.left = -ext;
     sunLight.shadow.camera.right = ext;

@@ -143,7 +143,7 @@ export function boxUV(geometry, tile = 4) {
 /* ------------------------------ core surfaces ----------------------------- */
 
 /** Bundled photographic detail map. Keeps the procedural normal/roughness. */
-function photoTexture(file, repeat = [8, 8], fallback = null) {
+function photoTexture(file, repeat = [8, 8], fallback = null, grade = null) {
   const base = (import.meta.env && import.meta.env.BASE_URL) || './';
   const onError = () => {
     // A missing image must not leave an untextured black/grey ground: fall back
@@ -153,7 +153,35 @@ function photoTexture(file, repeat = [8, 8], fallback = null) {
       t.needsUpdate = true;
     }
   };
-  const t = new THREE.TextureLoader().load(`${base}textures/${file}`, undefined, undefined, onError);
+  const t = new THREE.TextureLoader().load(
+    `${base}textures/${file}`,
+    (texture) => {
+      const image = texture?.image;
+      if (!grade || !image?.width) return;
+      // Grade the sand albedo on a canvas: the photographic shells are useful
+      // grain, but at 1 m they were reading as black litter. Lower contrast and
+      // lift the darks without throwing away the ripple detail.
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = pixels.data;
+      const k = grade.contrast ?? 1;
+      const lift = (grade.lift ?? 0) * 255;
+      for (let i = 0; i < d.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          d[i + c] = Math.max(0, Math.min(255, (d[i + c] - 128) * k + 128 + lift));
+        }
+      }
+      ctx.putImageData(pixels, 0, 0);
+      t.image = canvas;
+      t.needsUpdate = true;
+    },
+    undefined,
+    onError,
+  );
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat[0], repeat[1]);
@@ -180,9 +208,9 @@ const asph = surface(
 );
 // Photographic aggregate over the procedural base. 14 repeats keeps the larger
 // cracks from visibly stamping while the normal map still carries the grain.
-asph.map = photoTexture('asphalt.jpg', [20, 20], asph.map);
-asph.normalMap?.repeat.set(20, 20);
-asph.roughnessMap?.repeat.set(20, 20);
+asph.map = photoTexture('asphalt.jpg', [38, 38], asph.map);
+asph.normalMap?.repeat.set(38, 38);
+asph.roughnessMap?.repeat.set(38, 38);
 
 const concrete = surface(
   'concrete',
@@ -315,9 +343,9 @@ const sand = surface(
   { repeat: [34, 34], normalStrength: 2.0, rough: [0.86, 1.0] },
 );
 // Real coral sand albedo (shells, ripples, grain) over the procedural normals.
-sand.map = photoTexture('sand.jpg', [18, 18], sand.map);
-sand.normalMap?.repeat.set(18, 18);
-sand.roughnessMap?.repeat.set(18, 18);
+sand.map = photoTexture('sand.jpg', [34, 34], sand.map, { contrast: 0.8, lift: 0.025 });
+sand.normalMap?.repeat.set(34, 34);
+sand.roughnessMap?.repeat.set(34, 34);
 
 const tile = surface(
   'tile',

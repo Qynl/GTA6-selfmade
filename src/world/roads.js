@@ -15,8 +15,8 @@ import { makeRng, clamp } from '../core/mathx.js';
 
 export const CITY = {
   seed: 20261204,
-  cols: 14,
-  rows: 16,
+  cols: 17,
+  rows: 20,
   blockW: 84,
   blockD: 58,
   roadW: 18,
@@ -57,14 +57,25 @@ export function blockRect(i, j) {
  * bungalow suburbs west, docks south and a park belt north.
  */
 export function districtAt(i, j) {
+  // Keep the districts proportional when the grid grows: the oceanfront stays
+  // the eastern three columns, the glass core stays a compact downtown, and
+  // the southern rows remain docks and marina. A larger map should feel like
+  // more city, not like a stretched copy of the same six blocks.
+  const east = CITY.cols - 3;
+  const core0 = Math.round(CITY.cols * 0.35);
+  const core1 = core0 + 5;
+  const south = CITY.rows - 3;
+  const marina = CITY.rows - 4;
+  const beachJ1 = CITY.rows - 5;
+
   if (j === 5 && (i === 6 || i === 7)) return 'park';
-  if (i === 13) return 'beach';
-  if (i >= 11 && j >= 3 && j <= 11) return 'beach';
-  if (i >= 5 && i <= 10 && j >= 4 && j <= 11) return 'downtown';
-  if (j >= 13) return 'industrial';
+  if (i === CITY.cols - 5 && j === CITY.rows - 7) return 'park';
+  if (i >= east && j >= 3 && j <= beachJ1) return 'beach';
+  if (i >= core0 && i <= core1 && j >= 5 && j <= CITY.rows - 6) return 'downtown';
+  if (j >= south) return 'industrial';
   if (i <= 3) return 'suburb';
   if (j <= 2) return 'uptown';
-  if (j >= 12) return 'marina';
+  if (j >= marina) return 'marina';
   return 'midtown';
 }
 

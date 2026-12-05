@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Vehicle } from './vehiclePhysics.js';
+import { VEHICLE_SPECS } from './vehicleModels.js';
 import { clamp, dampAngle, angleDelta, makeRng, moveToward, TAU } from '../core/mathx.js';
 import { CITY } from '../world/roads.js';
 
@@ -148,6 +149,74 @@ function spherePart(r, x, y, z, color, boneIndex, scale = [1, 1, 1]) {
 
 const BONE_ORDER = ['hips', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR'];
 
+/* ---------------------------- traffic drivers ---------------------------- */
+
+const DRIVER_SHIRTS = [0x2a2f38, 0xd8d0c0, 0x3f5a3c, 0x7a3a2e];
+const DRIVER_SKINS = [0xc98d6b, 0x9a6444, 0x6a4128, 0xe0b090];
+const DRIVER_HAIR = [0x15100d, 0x2a1a12, 0x0d0b09, 0x3a2a1e];
+const DRIVER_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.02 });
+const _driverGeo = [];
+// Cab-over and coach cabins are not car cabins: their drivers sit at the front
+// of a tall box, not at a fraction of the body. Explicit seats avoid putting
+// the bus driver on the rear axle.
+const TALL_SEAT = {
+  van: { y: 1.72, z: 0.95 },
+  truck: { y: 2.05, z: 2.3 },
+  bus: { y: 2.18, z: 4.15 },
+};
+
+function tinted(geo, hex) {
+  const c = new THREE.Color(hex);
+  const n = geo.attributes.position.count;
+  const colors = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+/** Head, shoulders and arms of a seated driver, in one vertex-coloured mesh. */
+function buildDriverGeometry(variant) {
+  if (_driverGeo[variant]) return _driverGeo[variant];
+  const skin = DRIVER_SKINS[variant % DRIVER_SKINS.length];
+  const shirt = DRIVER_SHIRTS[variant % DRIVER_SHIRTS.length];
+  const hair = DRIVER_HAIR[variant % DRIVER_HAIR.length];
+  const parts = [];
+  const add = (g, hex) => parts.push(tinted(g, hex));
+
+  const torso = new THREE.CylinderGeometry(0.13, 0.17, 0.32, 10, 1);
+  torso.translate(0, -0.2, 0);
+  add(torso, shirt);
+  const shoulders = new THREE.SphereGeometry(0.155, 10, 7);
+  shoulders.scale(1.15, 0.55, 0.8);
+  shoulders.translate(0, -0.06, 0);
+  add(shoulders, shirt);
+  const neck = new THREE.CylinderGeometry(0.042, 0.05, 0.09, 8);
+  neck.translate(0, -0.02, 0);
+  add(neck, skin);
+  const head = new THREE.SphereGeometry(0.09, 12, 10);
+  head.scale(0.92, 1.05, 0.95);
+  add(head, skin);
+  const cap = new THREE.SphereGeometry(0.094, 12, 8, 0, TAU, 0, Math.PI * 0.52);
+  cap.translate(0, 0.008, -0.004);
+  add(cap, hair);
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.CapsuleGeometry(0.042, 0.24, 3, 8);
+    arm.rotateX(1.0);
+    arm.translate(sx * 0.16, -0.16, 0.12);
+    add(arm, shirt);
+  }
+
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  merged.computeBoundingSphere();
+  _driverGeo[variant] = merged;
+  return merged;
+}
+
 /** Hard ceiling for the detailed traffic fleet. Owned here, used by main. */
 export const TRAFFIC_CAP = 24;
 
@@ -274,8 +343,9 @@ export function createPedMesh(variant = Math.floor(Math.random() * 100000), opts
   if (headwear < 0.2) {
     const capColor = new THREE.Color(pick([0x1b2430, 0xf2ead8, 0xd45a44, 0x2f6f6a]));
     hairCap();
-    parts.push(boxPart(0.235, 0.06, 0.235, 0, 1.72, 0, capColor, index('head')));
-    parts.push(boxPart(0.22, 0.016, 0.12, 0, 1.712, 0.125, capColor, index('head'), [-0.06, 0, 0]));
+    // Domed baseball cap instead of a flat black mortarboard.
+    parts.push(spherePart(0.118, 0, 1.712, 0, capColor, index('head'), [1.0, 0.6, 1.0]));
+    parts.push(boxPart(0.215, 0.014, 0.12, 0, 1.704, 0.13, capColor, index('head'), [-0.06, 0, 0]));
     parts.push(spherePart(0.014, 0, 1.752, 0, capColor, index('head')));
   } else if (headwear < 0.31) {
     const capColor = new THREE.Color(pick([0xe8dcc0, 0x2b3a44, 0xd8b45a, 0x7d3b32]));
@@ -311,7 +381,7 @@ export function createPedMesh(variant = Math.floor(Math.random() * 100000), opts
     const armName = side < 0 ? 'armL' : 'armR';
     const foreName = side < 0 ? 'foreL' : 'foreR';
     const ax = side * armX;
-    parts.push(capsulePart(0.048, 0.224, ax, 1.2, 0, shirt, index(armName)));
+    parts.push(capsulePart(0.048, 0.224, ax, 1.24, 0, shirt, index(armName)));
     parts.push(taperedPart(0.052, 0.05, 0.032, ax, 1.035, 0, shirtDark, index(armName)));
     parts.push(capsulePart(0.04, 0.22, ax, 0.91, 0, skin, index(foreName)));
     parts.push(spherePart(0.05, ax, 0.773, 0.008, skin, index(foreName), [0.72, 1.05, 0.58]));
@@ -327,13 +397,19 @@ export function createPedMesh(variant = Math.floor(Math.random() * 100000), opts
   const beach = !!opts.beach;
   const trunks = new THREE.Color(pick(BEACH_SHIRT_COLORS));
   const dress = beach && female && rng() < 0.4;
+  // Seat/crotch fill: the pelvis used to end in a hard box with two leg pipes
+  // hanging below it. This closes the gap in front and three-quarter views.
+  const seatColor = beach ? (dress ? skin : trunks) : pants;
+  parts.push(taperedPart(0.145, 0.13, 0.15, 0, 0.9, 0, seatColor, index('hips'), [1.0, 1, 0.82]));
   for (const side of [-1, 1]) {
     const thighName = side < 0 ? 'thighL' : 'thighR';
     const shinName = side < 0 ? 'shinL' : 'shinR';
     const tx = side * thighX;
     const upper = beach && !dress ? trunks : beach ? skin : pants;
     const lower = beach ? skin : pants;
+    parts.push(spherePart(0.071, tx, 0.85, 0.005, upper, index(thighName), [1.0, 0.88, 0.95]));
     parts.push(capsulePart(0.069, 0.322, tx, 0.66, 0, upper, index(thighName)));
+    parts.push(spherePart(0.054, tx, 0.455, 0.005, lower, index(shinName), [1.0, 1.0, 0.95]));
     parts.push(capsulePart(0.058, 0.34, tx, 0.235, 0, lower, index(shinName)));
     // Ankle bridge: without it the foot can read as a detached shoe when the
     // shin is occluded by the other leg.
@@ -399,8 +475,10 @@ export function createPedMesh(variant = Math.floor(Math.random() * 100000), opts
 
   const mesh = new THREE.SkinnedMesh(geo, getPedMaterial());
   mesh.name = 'ped';
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
+  // People must sit in the same light as the street. Blob-only shadows made
+  // the crowd look pasted onto the sand at golden hour.
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   mesh.add(hips);
   mesh.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(bones);
@@ -833,6 +911,9 @@ export class TrafficSystem {
     if (i >= 0) this.cars.splice(i, 1);
     const v = car.vehicle;
     if (v) {
+      // The player takes the seat: the placeholder driver leaves with the
+      // original owner instead of sitting through the carjack.
+      if (v.driverMesh) v.driverMesh.visible = false;
       v.trafficControlled = false;
       // Hand over motion without resetting it: a moving steal must carry
       // momentum into player physics instead of stopping dead.
@@ -1024,6 +1105,25 @@ export class TrafficSystem {
         o.receiveShadow = false;
       }
     });
+    // A visible driver in the left seat. Without one the detailed cabin shows
+    // empty leather through the glass and every car looks remote-controlled.
+    // Seat height and station come from the same spec the cabin was built
+    // from; a single bbox fraction put tall-vehicle drivers at headliner height.
+    const spec = VEHICLE_SPECS[type] || VEHICLE_SPECS.sedan;
+    const bodyTop = Math.max(...spec.body.map((p) => p[1]));
+    const roofY = Math.max(...spec.cabin.map((p) => p[1]));
+    const seatY = Math.min(bodyTop + 0.06, roofY - 0.28);
+    const tall = TALL_SEAT[type];
+    const headY = tall ? tall.y : Math.min(seatY + 0.32, roofY - 0.14);
+    const seatZ = tall ? tall.z : spec.cabin[0][0] + 1.45;
+    const driver = new THREE.Mesh(buildDriverGeometry(this._nextId % 4).clone(), DRIVER_MAT);
+    driver.name = 'TrafficDriver';
+    driver.position.set(-spec.width * 0.19, headY, seatZ);
+    driver.castShadow = false;
+    driver.receiveShadow = false;
+    vehicle.mesh.add(driver);
+    vehicle.driverMesh = driver;
+
     vehicle.trafficControlled = true;
     vehicle.kinematic = true;
     if (typeof vehicle.setKinematic === 'function') vehicle.setKinematic(true);
@@ -2214,6 +2314,12 @@ export class PedSystem {
   }
 
   _updatePed(ped, dt, playerPos, view) {
+    // Near pedestrians ground themselves with a real directional shadow; far
+    // ones keep the cheap blob so the shadow pass does not pay for the crowd.
+    if (ped.mesh && playerPos) {
+      const near = (ped.x - playerPos.x) ** 2 + (ped.z - playerPos.z) ** 2 < 34 * 34;
+      if (ped.mesh.castShadow !== near) ped.mesh.castShadow = near;
+    }
     if (ped.state === 'dead') {
       ped.deadT += dt;
       const t = Math.min(1, ped.deadT / 0.55);

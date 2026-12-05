@@ -1177,9 +1177,15 @@ export function createCity(scene, { quality = 'high' } = {}) {
     return out;
   }
 
-  function collidesAt(x, z, radius = 0.4) {
+  function collidesAt(x, z, radius = 0.4, y0 = null, y1 = null) {
     const near = colliderGrid.query(x, z, radius + 2, queryBuf);
     for (const c of near) {
+      // Optional height band keeps photo orbits out of props they are above.
+      if (y0 !== null && y1 !== null) {
+        const top = c.y1 ?? 3.4;
+        const base = c.y0 ?? 0;
+        if (y1 < base - 0.2 || y0 > top + 0.25) continue;
+      }
       const cos = Math.cos(-(c.rot || 0));
       const sin = Math.sin(-(c.rot || 0));
       const dx = x - c.x;

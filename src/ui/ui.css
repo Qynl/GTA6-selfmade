@@ -1108,7 +1108,8 @@
   font-family: var(--display);
   font-size: 27px;
   letter-spacing: 0.04em;
-  color: rgba(233, 242, 255, 0.52);
+  color: rgba(233, 242, 255, 0.8);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.62);
   transform: skewX(-4deg);
   transition: color 0.18s ease, transform 0.18s ease;
   text-align: left;
@@ -1145,7 +1146,8 @@
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--mc-faint);
+  color: rgba(233, 242, 255, 0.58);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
   transform: skewX(4deg);
 }
 

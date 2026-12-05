@@ -5,18 +5,21 @@ laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is 
 
 ## Current test scene
 
-- Oceanfront spawn / beach, 11:00, looking along the coast.
+- Oceanfront spawn / beach, 18:00 late afternoon, looking along the coast.
+- 17 × 20 block grid (2.7 km²) with proportional districts.
 - 1280 × 720 drawing buffer, pixel ratio 1.0, preset **Balanced**.
 - 80 pedestrians, **16 detailed traffic cars** (the Balanced density after the detailed-fleet cap).
-- Shadows 1024, bloom on, 6 point lights, full-resolution AO, FXAA.
+- Visible seated drivers in every traffic car; real pedestrian shadows only within 34 m, blob
+  shadows beyond that, so the shadow pass scales with the near crowd.
+- Shadows 1536, bloom on, 6 point lights, full-resolution AO, FXAA.
 - Ground: bundled 1024² sand and asphalt albedo over procedural normal/roughness maps.
 
 ## Current result
 
 | Metric | Value |
 |---|---|
-| Draw calls (incl. shadow pass) | **255–397**, typical spawn **326** |
-| Triangles submitted | **2.16–2.41 M**, typical spawn **2.41 M** |
+| Draw calls (incl. shadow pass) | **406**, measured with the full Balanced crowd |
+| Triangles submitted | **3.80 M**, measured with the full Balanced crowd |
 | Shader programs | ~97 after the vehicle/material pass |
 | Traffic | 16 cars, high-LOD bodies |
 | Pedestrians | 80 |
@@ -41,7 +44,7 @@ sand/asphalt materials. They do not add draw calls.
 | Preset | Pixel ratio | Shadows | Bloom | Point lights | Traffic | Peds | View |
 |---|---|---|---|---|---|---|---|
 | Performance | 1.0 | off | off | 4 | 10 | 26 | 420 m |
-| Balanced | 1.0 | 1024 | on | 6 | 16 | 80 | 680 m |
+| Balanced | 1.0 | 1536 | on | 6 | 16 | 80 | 680 m |
 | High | 1.25 | 2048 | on | 10 | 20 | 96 | 900 m |
 | Ultra | 1.5 | 4096 | on | 12 | 24 | 116 | 1300 m |
 

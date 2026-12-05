@@ -473,8 +473,18 @@ function buildApartment(block, out, lot, opts) {
   addBox(out, 'roof', w + 0.45, 0.3, d + 0.45, cx, h, cz, 0, UV_TILE.roof);
   addCollider(out, cx, cz, w / 2, d / 2, h);
 
-  // balconies on the street face
+  // A shallow ledge and a pair of AC boxes per floor give the flat facade
+  // real shadow depth from the street instead of a painted window grid.
   const frontZ = cz + d / 2;
+  for (let f = 1; f < floors; f++) {
+    const by = f * floorH;
+    addBox(out, 'concrete', w * 0.94, 0.11, 0.22, cx, by + 2.92, frontZ + 0.11, 0, UV_TILE.concrete);
+    for (const side of [-1, 1]) {
+      addBox(out, 'metal', 0.58, 0.42, 0.3, cx + side * w * 0.27, by + 1.42, frontZ + 0.18);
+    }
+  }
+
+  // balconies on the street face
   for (let f = 1; f < floors; f += 2) {
     const by = f * floorH;
     addBox(out, 'concrete', w * 0.56, 0.18, 1.1, cx, by, frontZ + 0.55, 0, UV_TILE.concrete);

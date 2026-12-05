@@ -24,11 +24,14 @@ import { PoliceSystem } from './game/police.js';
 import { MissionSystem } from './game/missions.js';
 import { clamp, rand, dist2 } from './core/mathx.js';
 import { attachProfiler } from './core/perf.js';
+import { startLoadingScreen, stopLoadingScreen } from './ui/loading.js';
 
 const canvas = document.getElementById('scene');
 const bootEl = document.getElementById('boot');
 const bootFill = document.getElementById('boot-fill');
 const bootStatus = document.getElementById('boot-status');
+const bootPct = document.getElementById('boot-pct');
+const bootWorld = document.getElementById('boot-world');
 const webglError = document.getElementById('webgl-error');
 
 const HOSPITAL = { x: SPAWN.x - 6, z: SPAWN.z + 4, heading: SPAWN.heading };
@@ -70,8 +73,12 @@ const _camDir = new THREE.Vector3();
 /* ------------------------------- boot helpers ------------------------------ */
 
 function progress(p, text) {
-  if (bootFill) bootFill.style.width = `${clamp(p, 0, 100)}%`;
+  const value = clamp(p, 0, 100);
+  if (bootFill) bootFill.style.width = `${value}%`;
+  if (bootPct) bootPct.textContent = `${Math.round(value)}%`;
   if (bootStatus && text) bootStatus.textContent = text;
+  const bar = bootFill?.parentElement;
+  if (bar) bar.setAttribute('aria-valuenow', String(Math.round(value)));
 }
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -94,6 +101,10 @@ async function boot() {
     if (bootStatus) bootStatus.textContent = 'WebGL 2 unavailable';
     return;
   }
+
+  const bootStarted = performance.now();
+  startLoadingScreen();
+  if (bootWorld) bootWorld.textContent = `World ${CITY.cols} \u00d7 ${CITY.rows} blocks`;
 
   state.load();
   progress(6, 'Starting engine');
@@ -133,7 +144,10 @@ async function boot() {
   await nextFrame();
 
   player = new Player({ scene: engine.scene, city, camera: engine.camera, state });
-  const start = state.lastPos && state.lastPos.x !== 0
+  const worldId = `${CITY.cols}x${CITY.rows}`;
+  // A save made on a different grid is not a valid position any more: honour
+  // the profile but put the player back on the Oceanfront.
+  const start = state.mapId === worldId && state.lastPos && state.lastPos.x !== 0
     ? { x: state.lastPos.x, z: state.lastPos.z, heading: state.lastPos.heading || 0 }
     : SPAWN;
   let safe = start;
@@ -142,6 +156,9 @@ async function boot() {
     safe = { x: open.x, z: open.z, heading: SPAWN.heading };
   }
   player.teleport(safe.x, safe.z, safe.heading || SPAWN.heading);
+  state.mapId = worldId;
+  state.lastPos = { x: safe.x, z: safe.z, heading: safe.heading || SPAWN.heading };
+  state.save();
   engine.camera.position.set(safe.x + 6, 4, safe.z - 8);
   engine.camera.lookAt(safe.x, 1.6, safe.z);
 
@@ -292,6 +309,10 @@ async function boot() {
     get sandboxBall() {
       return sandboxBall;
     },
+    // Photo-mode orbit, exposed for documentation captures and QA.
+    get photo() {
+      return photo;
+    },
     setMode,
   };
   // New public name; the old QA handle stays as an alias so existing tooling
@@ -302,6 +323,10 @@ async function boot() {
   await nextFrame();
   await nextFrame();
   progress(100, 'Ready');
+  // Let the title art land even on a machine that builds the city instantly.
+  const remaining = 1900 - (performance.now() - bootStarted);
+  if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+  stopLoadingScreen();
   if (bootEl) {
     bootEl.classList.add('fade-out');
     setTimeout(() => {
@@ -508,26 +533,27 @@ function addBeachLandmark() {
  * real-street cues in the reference set.
  */
 function addUtilityPoles() {
-  const count = 16;
-  const poleGeo = new THREE.CylinderGeometry(0.13, 0.18, 9.4, 6);
+  const count = 13;
+  const poleGeo = new THREE.CylinderGeometry(0.13, 0.18, 8.8, 6);
   const wood = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95 });
   const poles = new THREE.InstancedMesh(poleGeo, wood, count);
   const arms = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 0.12, 0.14), wood, count);
   poles.castShadow = true;
   arms.castShadow = true;
   const dummy = new THREE.Object3D();
-  // Inland side of the promenade, not in the player's face at spawn.
-  const xs = CITY.maxX - 2.4;
+  // Inland sidewalk, across Ocean Drive: the wires still read against the
+  // sky, but the poles no longer stand in the player's face at spawn.
+  const xs = CITY.maxX - 21.5;
   const zs = [];
   for (let i = 0; i < count; i++) {
-    const z = -330 + i * 44;
+    const z = -330 + i * 54;
     zs.push(z);
-    dummy.position.set(xs, 4.83, z);
+    dummy.position.set(xs, 4.53, z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     poles.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(xs, 8.62, z);
+    dummy.position.set(xs, 8.08, z);
     dummy.updateMatrix();
     arms.setMatrixAt(i, dummy.matrix);
   }
@@ -546,8 +572,8 @@ function addUtilityPoles() {
         const t1 = (s + 1) / segs;
         const sag0 = Math.sin(t0 * Math.PI) * 0.55;
         const sag1 = Math.sin(t1 * Math.PI) * 0.55;
-        points.push(xs + off, 8.6 - sag0, z0 + (z1 - z0) * t0);
-        points.push(xs + off, 8.6 - sag1, z0 + (z1 - z0) * t1);
+        points.push(xs + off, 8.06 - sag0, z0 + (z1 - z0) * t0);
+        points.push(xs + off, 8.06 - sag1, z0 + (z1 - z0) * t1);
       }
     }
   }
@@ -600,6 +626,8 @@ function setMode(next) {
 
   if (next === 'photo' && player) {
     // Freeze the world and orbit the hero. Camera-only: no HUD, no verbs.
+    // A photo taken straight from the menu must still show the hero.
+    player.mesh.visible = true;
     // Open in a front three-quarter portrait. Starting directly behind the
     // player put the camera inside whatever prop sat behind them (umbrella,
     // party ball), filling the near plane with a giant canopy.
@@ -955,18 +983,19 @@ function handleVehicleInput() {
 
 /** Slow, cinematic establishing shot of the Oceanfront behind the main menu. */
 function photoBlocked(x, z, y) {
-  for (const c of city?.colliders || []) {
-    if (y < (c.y0 ?? 0) - 0.2 || y > (c.y1 ?? 3.4) + 0.25) continue;
-    const dx = x - c.x;
-    const dz = z - c.z;
-    const rot = -(c.rot || 0);
-    const cs = Math.cos(rot);
-    const sn = Math.sin(rot);
-    const lx = dx * cs - dz * sn;
-    const lz = dx * sn + dz * cs;
-    if (Math.abs(lx) < c.hw + 0.3 && Math.abs(lz) < c.hd + 0.3) return true;
+  // Height-aware query in the city's spatial grid: no full collider scan and
+  // no false shortening when the orbit is above a bench, hedge or low wall.
+  return !!city?.collidesAt?.(x, z, 0.34, y - 0.15, y + 0.15);
+}
+
+function photoSightClear(sx, sy, sz, cx, cy, cz) {
+  // The endpoint can clear a thin wall while the line from the player passes
+  // through it. Seven grid samples catch that without the old full scan.
+  for (let i = 1; i <= 7; i++) {
+    const t = i / 8;
+    if (photoBlocked(sx + (cx - sx) * t, sz + (cz - sz) * t, sy + (cy - sy) * t)) return false;
   }
-  return false;
+  return true;
 }
 
 function updatePhotoCamera() {
@@ -979,16 +1008,26 @@ function updatePhotoCamera() {
   const p = player.position;
   // Pull the camera in until it clears a building, umbrella or other collider.
   let dist = photo.dist;
-  for (; dist > 1.2; dist -= 0.25) {
+  for (; dist > 1.2; dist -= 0.4) {
     const r = Math.cos(photo.pitch) * dist;
-    if (!photoBlocked(p.x + Math.sin(photo.yaw) * r, p.z + Math.cos(photo.yaw) * r, p.y + 1.62 + Math.sin(photo.pitch) * dist)) break;
+    const cx = p.x + Math.sin(photo.yaw) * r;
+    const cz = p.z + Math.cos(photo.yaw) * r;
+    const cy = p.y + 1.62 + Math.sin(photo.pitch) * dist;
+    if (!photoBlocked(cx, cz, cy) && photoSightClear(p.x, p.y + 1.45, p.z, cx, cy, cz)) break;
+  }
+  if (dist <= 1.2) {
+    const r = Math.cos(photo.pitch) * 1.2;
+    const cx = p.x + Math.sin(photo.yaw) * r;
+    const cz = p.z + Math.cos(photo.yaw) * r;
+    const cy = p.y + 1.62 + Math.sin(photo.pitch) * 1.2;
+    if (photoBlocked(cx, cz, cy) || !photoSightClear(p.x, p.y + 1.45, p.z, cx, cy, cz)) dist = 0.8;
   }
   const r = Math.cos(photo.pitch) * dist;
-  engine.camera.position.set(
-    p.x + Math.sin(photo.yaw) * r,
+  const camY = Math.max(
+    (city?.groundHeightAt?.(p.x + Math.sin(photo.yaw) * r, p.z + Math.cos(photo.yaw) * r) ?? 0) + 0.35,
     p.y + 1.62 + Math.sin(photo.pitch) * dist,
-    p.z + Math.cos(photo.yaw) * r,
   );
+  engine.camera.position.set(p.x + Math.sin(photo.yaw) * r, camY, p.z + Math.cos(photo.yaw) * r);
   engine.camera.lookAt(p.x, p.y + 1.2, p.z);
 }
 
@@ -1164,17 +1203,36 @@ function gameUpdate(dt) {
       engine.postfx?.setDamage?.(clamp(1 - state.health / state.maxHealth, 0, 1) * 0.35);
     }
 
+    // Tyre slip is lateral velocity relative to the car's nose; the audio
+    // synth already has a screech loop, it just was never fed.
+    let slip = 0;
+    if (player.vehicle?.velocity) {
+      const f = player.vehicle.forward || { x: Math.sin(player.heading), z: Math.cos(player.heading) };
+      const lateral = Math.abs(player.vehicle.velocity.x * f.z - player.vehicle.velocity.z * f.x);
+      slip = clamp(lateral / 5.5, 0, 1);
+    }
+    const impact = player.vehicle?.consumeImpact?.() || 0;
+    if (impact > 2.2) {
+      audio.play?.(impact > 9 ? 'crash_heavy' : 'crash_light', {
+        position: player.position,
+        volume: clamp(impact / 14, 0.3, 1),
+      });
+    }
+    const oceanProximity = clamp(1 - Math.abs(player.position.x - (CITY.maxX + 10)) / 110, 0, 1);
     audio.update(dt, {
       inVehicle: !!player.vehicle,
       speed: player.vehicle ? (player.vehicle.getSpeedKph?.() || 0) / 3.6 : player.speed,
       rpm: player.vehicle?.rpm || 0,
       gear: player.vehicle?.gear || 1,
       throttle: player.vehicle?.input?.throttle || 0,
+      slip,
       surface: player.position.x > CITY.maxX ? 'sand' : 'concrete',
       position: player.position,
       cameraPos: engine.camera.position,
       wanted: state.wanted,
       night: engine.sky?.nightFactor || 0,
+      rain: engine.sky?.rain || 0,
+      oceanProximity,
       paused: engine.paused,
     });
     audio.setListener(engine.camera);
@@ -1408,7 +1466,10 @@ const api = {
       sfx: state.settings.sfxVolume,
       music: state.settings.musicVolume,
     });
-    engine.sky?.setTimeOfDay?.(11.0);
+    // Late afternoon: the low Pacific sun throws long shadows down Ocean
+    // Drive and warms the art-deco facades, while the water still reads
+    // turquoise. Noon looked flat and shadowless from the promenade.
+    engine.sky?.setTimeOfDay?.(18.0);
     setMode('playing');
     setTimeout(() => {
       if (mode === 'playing' && !input.locked) {

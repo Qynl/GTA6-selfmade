@@ -33,11 +33,218 @@ function box(w, h, d, material) {
   return m;
 }
 
+let playerFaceTexture = null;
+
+/**
+ * Painted face for the protagonist. A textured head beats a dozen tiny eye and
+ * mouth solids at portrait range: real eye shapes with irises and lashes, a
+ * sculpted lip line, cheek warmth and jaw stubble, all inside one map.
+ *
+ * The map is laid out for THREE.SphereGeometry: u = 0.25 is the front (+Z),
+ * so the face is centred at x = 0.25 * width. Eye and mouth heights come from
+ * the sphere's latitude, not from linear metres.
+ */
+function makeFaceTexture() {
+  if (playerFaceTexture) return playerFaceTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 1024;
+  const g = canvas.getContext('2d');
+  // Draw in the original 1024x512 coordinate space at twice the resolution.
+  g.scale(2, 2);
+  const CX = 256;
+
+  // Base skin, lit from above like the late-morning sun in game.
+  const base = g.createLinearGradient(0, 90, 0, 470);
+  base.addColorStop(0, '#d29a76');
+  base.addColorStop(0.55, '#c98d6b');
+  base.addColorStop(1, '#b97c5a');
+  g.fillStyle = base;
+  g.fillRect(0, 0, canvas.width, canvas.height);
+
+  const soft = (x, y, r, rgba) => {
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, rgba);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+
+  // Forehead and cheek plane, then the shadow that turns a sphere into a face.
+  soft(CX, 246, 168, 'rgba(235,173,132,0.4)');
+  soft(188, 292, 62, 'rgba(198,96,72,0.2)');
+  soft(324, 292, 62, 'rgba(198,96,72,0.2)');
+  soft(112, 300, 78, 'rgba(122,64,42,0.26)');
+  soft(400, 300, 78, 'rgba(122,64,42,0.26)');
+  soft(CX, 176, 92, 'rgba(116,62,40,0.1)');
+
+  // Eyebrows: tapered, slightly asymmetric, with a soft arch.
+  const brow = (side) => {
+    const x = side < 0 ? 188 : 324;
+    const inner = x + side * 23;
+    const outer = x - side * 25;
+    g.beginPath();
+    g.moveTo(outer, 210);
+    g.quadraticCurveTo(x - side * 2, 190, inner, 196);
+    g.quadraticCurveTo(x - side * 1, 203, outer, 216);
+    g.closePath();
+    g.fillStyle = 'rgba(34,20,12,0.97)';
+    g.fill();
+  };
+  brow(-1);
+  brow(1);
+
+  // Socket shading.
+  soft(188, 223, 38, 'rgba(112,58,38,0.24)');
+  soft(324, 223, 38, 'rgba(112,58,38,0.24)');
+
+  const eye = (side) => {
+    const x = side < 0 ? 188 : 324;
+    const y = 222;
+    const flip = side < 0 ? -1 : 1;
+    g.save();
+    g.beginPath();
+    g.moveTo(x - 24 * flip, y + 1);
+    g.quadraticCurveTo(x - 13 * flip, y - 15, x + 9 * flip, y - 9);
+    g.quadraticCurveTo(x + 24 * flip, y - 4, x + 22 * flip, y + 3);
+    g.quadraticCurveTo(x + 10 * flip, y + 12, x - 10 * flip, y + 11);
+    g.quadraticCurveTo(x - 21 * flip, y + 9, x - 24 * flip, y + 1);
+    g.closePath();
+    g.fillStyle = '#efe4d5';
+    g.fill();
+    g.clip();
+    // Iris, pupil, wet catchlight.
+    g.fillStyle = '#5b3a22';
+    g.beginPath();
+    g.arc(x + 3 * flip, y + 1, 10.5, 0, TAU);
+    g.fill();
+    g.strokeStyle = 'rgba(35,21,12,0.7)';
+    g.lineWidth = 2;
+    g.stroke();
+    g.fillStyle = '#120d0a';
+    g.beginPath();
+    g.arc(x + 3 * flip, y + 1, 4.6, 0, TAU);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath();
+    g.arc(x - 2 * flip, y - 3, 2.2, 0, TAU);
+    g.fill();
+    g.restore();
+    // Upper lash line and a soft crease.
+    g.beginPath();
+    g.moveTo(x - 24 * flip, y + 1);
+    g.quadraticCurveTo(x - 13 * flip, y - 15, x + 9 * flip, y - 9);
+    g.quadraticCurveTo(x + 24 * flip, y - 4, x + 22 * flip, y + 3);
+    g.strokeStyle = 'rgba(38,23,15,0.9)';
+    g.lineWidth = 3.4;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(x - 18 * flip, y - 16);
+    g.quadraticCurveTo(x + 4 * flip, y - 24, x + 20 * flip, y - 12);
+    g.strokeStyle = 'rgba(122,67,45,0.38)';
+    g.lineWidth = 2;
+    g.stroke();
+    // Lower lid highlight.
+    g.beginPath();
+    g.moveTo(x - 16 * flip, y + 10);
+    g.quadraticCurveTo(x - 2 * flip, y + 15, x + 16 * flip, y + 6);
+    g.strokeStyle = 'rgba(248,216,190,0.3)';
+    g.lineWidth = 1.6;
+    g.stroke();
+  };
+  eye(-1);
+  eye(1);
+
+  // Nose: bridge shadow, tip lift, nostrils, the shadow underneath.
+  const bridge = g.createLinearGradient(238, 240, 262, 292);
+  bridge.addColorStop(0, 'rgba(112,56,36,0)');
+  bridge.addColorStop(0.6, 'rgba(112,56,36,0.24)');
+  bridge.addColorStop(1, 'rgba(112,56,36,0)');
+  g.fillStyle = bridge;
+  g.fillRect(232, 236, 36, 60);
+  soft(260, 282, 20, 'rgba(240,190,150,0.42)');
+  g.fillStyle = 'rgba(104,52,35,0.5)';
+  for (const sx of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(256 + sx * 12, 299, 4.6, 3.1, sx * 0.18, 0, TAU);
+    g.fill();
+  }
+  soft(256, 307, 26, 'rgba(104,52,35,0.26)');
+
+  // Lips: cupid's bow upper, full lower, dark seam, wet highlight.
+  g.beginPath();
+  g.moveTo(210, 346);
+  g.quadraticCurveTo(232, 333, 246, 340);
+  g.quadraticCurveTo(252, 344, 256, 340);
+  g.quadraticCurveTo(260, 344, 266, 340);
+  g.quadraticCurveTo(280, 333, 302, 346);
+  g.quadraticCurveTo(278, 353, 256, 352);
+  g.quadraticCurveTo(234, 353, 210, 346);
+  g.closePath();
+  g.fillStyle = '#94504a';
+  g.fill();
+  g.beginPath();
+  g.moveTo(212, 348);
+  g.quadraticCurveTo(234, 372, 256, 370);
+  g.quadraticCurveTo(280, 372, 300, 348);
+  g.quadraticCurveTo(256, 366, 212, 348);
+  g.closePath();
+  g.fillStyle = '#b56b5d';
+  g.fill();
+  g.beginPath();
+  g.moveTo(212, 347);
+  g.quadraticCurveTo(256, 353, 300, 347);
+  g.strokeStyle = 'rgba(75,37,32,0.9)';
+  g.lineWidth = 2.2;
+  g.stroke();
+  soft(256, 357, 22, 'rgba(232,164,148,0.36)');
+
+  // Chin plane, jaw shade and a small asymmetric mark for a lived-in face.
+  soft(256, 392, 46, 'rgba(238,181,142,0.2)');
+  soft(166, 372, 58, 'rgba(118,60,40,0.22)');
+  soft(346, 372, 58, 'rgba(118,60,40,0.22)');
+  g.fillStyle = 'rgba(90,48,32,0.5)';
+  g.beginPath();
+  g.arc(313, 304, 2.1, 0, TAU);
+  g.fill();
+
+  // Pore and stubble speckle. Deterministic so the same face loads every time.
+  let seed = 0x51f15e;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 900; i++) {
+    const x = 146 + rnd() * 220;
+    const y = 318 + rnd() * 104;
+    if (x > 206 && x < 306 && y > 330 && y < 376) continue; // keep lips clean
+    g.fillStyle = `rgba(58,36,24,${0.04 + rnd() * 0.12})`;
+    g.beginPath();
+    g.arc(x, y, 0.6 + rnd() * 0.9, 0, TAU);
+    g.fill();
+  }
+  for (let i = 0; i < 260; i++) {
+    const x = 150 + rnd() * 212;
+    const y = 180 + rnd() * 120;
+    g.fillStyle = `rgba(255,226,200,${0.02 + rnd() * 0.05})`;
+    g.beginPath();
+    g.arc(x, y, 0.5 + rnd() * 0.8, 0, TAU);
+    g.fill();
+  }
+
+  playerFaceTexture = new THREE.CanvasTexture(canvas);
+  playerFaceTexture.colorSpace = THREE.SRGBColorSpace;
+  playerFaceTexture.anisotropy = 8;
+  playerFaceTexture.wrapS = THREE.ClampToEdgeWrapping;
+  playerFaceTexture.wrapT = THREE.ClampToEdgeWrapping;
+  return playerFaceTexture;
+}
+
 /**
  * Build the protagonist. Origin at the feet, +Z forward, 1.78 m tall.
  * Returns the group plus every joint the animation code needs.
  */
-export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.shirt } = {}) {
+export function buildCharacter({ skin = M.skinLight, jacket = M.jacket, shirt = M.shirt } = {}) {
   const root = new THREE.Group();
   root.name = 'PlayerCharacter';
 
@@ -52,6 +259,10 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
   const pelvis = box(0.31, 0.2, 0.21, M.pants);
   pelvis.position.y = 0.02;
   hips.add(pelvis);
+  // Crotch/seat volume: without it the thighs read as two poles under a box.
+  const seat = box(0.16, 0.14, 0.17, M.pants);
+  seat.position.set(0, -0.09, 0.005);
+  hips.add(seat);
 
   const torso = new THREE.Group();
   torso.position.y = 0.1;
@@ -63,14 +274,17 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
   torso.add(chest);
 
   // open jacket front + shirt
-  const shirtPanel = box(0.13, 0.3, 0.03, shirt);
-  shirtPanel.position.set(0, 0.26, 0.115);
+  // A rounded undershirt strip instead of a white rectangle: at portrait
+  // range the flat slab read as a bib taped to the jacket.
+  const shirtPanel = capsule(0.06, 0.2, shirt);
+  shirtPanel.scale.set(0.72, 1.02, 0.32);
+  shirtPanel.position.set(0, 0.27, 0.092);
   torso.add(shirtPanel);
 
   // Coral sash across the chest: a strong silhouette read at gameplay distance
   // and the only warm accent on an otherwise cool outfit.
-  const sash = box(0.055, 0.52, 0.022, M.blossom);
-  sash.position.set(0.015, 0.27, 0.128);
+  const sash = box(0.038, 0.52, 0.014, M.blossom);
+  sash.position.set(0.012, 0.27, 0.122);
   sash.rotation.z = 0.62;
   torso.add(sash);
 
@@ -86,50 +300,64 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
   hips.add(hem);
 
   // A raised, popped collar adds a lot of silhouette for four boxes.
-  const collarL = box(0.075, 0.14, 0.07, jacket);
-  collarL.position.set(-0.082, 0.485, 0.075);
+  const collarL = box(0.07, 0.105, 0.062, jacket);
+  collarL.position.set(-0.08, 0.478, 0.072);
   collarL.rotation.z = 0.3;
   collarL.rotation.x = -0.18;
   const collarR = collarL.clone();
   collarR.position.x = 0.082;
   collarR.rotation.z = -0.3;
-  const collarBack = box(0.235, 0.1, 0.055, jacket);
+  const collarBack = box(0.22, 0.078, 0.05, jacket);
   collarBack.position.set(0, 0.5, -0.075);
   collarBack.rotation.x = 0.22;
   torso.add(collarL, collarR, collarBack);
 
-  // Rounded deltoids, embedded in the upper arm instead of protruding like
-  // shoulder pads. The old horizontal capsules read as toy armour at 2 m.
-  for (const side of [-1, 1]) {
-    const delt = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), jacket);
-    delt.scale.set(1.0, 0.9, 0.92);
-    delt.position.set(side * 0.185, 0.43, 0);
-    delt.castShadow = true;
-    torso.add(delt);
-  }
-
   const neck = new THREE.Group();
   neck.position.y = 0.52;
   torso.add(neck);
-  const neckMesh = capsule(0.05, 0.05, skin);
-  neckMesh.position.y = 0.03;
+  const neckMesh = capsule(0.05, 0.055, skin);
+  neckMesh.position.y = 0.038;
   neck.add(neckMesh);
 
   const head = new THREE.Group();
-  head.position.y = 0.13;
+  head.position.y = 0.118;
   neck.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), skin);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.108, 18, 14), skin);
   skull.scale.set(0.94, 1.06, 1.0);
   skull.castShadow = true;
   head.add(skull);
-  const jaw = box(0.1, 0.07, 0.09, skin);
-  jaw.position.set(0, -0.07, 0.025);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 9), skin);
+  jaw.scale.set(0.9, 0.72, 0.74);
+  jaw.position.set(0, -0.064, 0.018);
   head.add(jaw);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.122, 16, 12, 0, TAU, 0, Math.PI * 0.62), M.hair);
-  hair.scale.set(0.96, 1.0, 1.02);
-  hair.position.y = 0.014;
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: makeFaceTexture(),
+    roughness: 0.64,
+    metalness: 0.0,
+  });
+  // The cap must stop above the brow line: at 0.46π it covered the painted
+  // eyes and the hero read as blank-faced at portrait range.
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12, 0, TAU, 0, Math.PI * 0.31), M.hair);
+  hair.scale.set(0.96, 0.8, 1.02);
+  hair.position.y = 0.035;
   head.add(hair);
-  // ears + nose + mouth: tiny, but they stop the head reading as a ball.
+  // The back and sides of the skull need hair too: third-person play looks at
+  // the back of this head for the whole session.
+  const backHair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.116, 16, 12, Math.PI, Math.PI, 0, Math.PI * 0.68),
+    M.hair,
+  );
+  backHair.scale.set(0.97, 0.98, 1.02);
+  backHair.position.y = 0.012;
+  head.add(backHair);
+  // Temple hair frames the face; without it the short cap read as a swim cap.
+  for (const side of [-1, 1]) {
+    const temple = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), M.hair);
+    temple.scale.set(0.55, 1.2, 0.92);
+    temple.position.set(side * 0.086, 0.03, 0.006);
+    head.add(temple);
+  }
+  // Ears keep the profile human; the face itself is painted on the skull map.
   for (const side of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), skin);
     ear.scale.set(0.7, 1.0, 0.8);
@@ -139,18 +367,16 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
     sideburn.position.set(side * 0.1, 0.035, 0.036);
     head.add(sideburn);
   }
-  const nose = box(0.03, 0.048, 0.035, skin);
-  nose.position.set(0, -0.018, 0.118);
-  head.add(nose);
-  const mouth = box(0.05, 0.009, 0.01, new THREE.MeshStandardMaterial({ color: 0x5a2a26, roughness: 0.8 }));
-  mouth.position.set(0, -0.056, 0.112);
-  head.add(mouth);
-  // brow / sunglasses: a matte visor reads at gameplay distance without
-  // catching the sun as two glowing orange eyes in close-up portraits.
-  const visorMat = new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.62, metalness: 0.05 });
-  const visor = box(0.19, 0.035, 0.02, visorMat);
-  visor.position.set(0, 0.015, 0.108);
-  head.add(visor);
+  // Rounded nose: a wedge in profile, a lit tip from the front.
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 8), skin);
+  noseTip.scale.set(0.9, 1.15, 1.05);
+  noseTip.position.set(0, -0.014, 0.114);
+  head.add(noseTip);
+  const noseBridge = box(0.024, 0.045, 0.026, skin);
+  noseBridge.position.set(0, 0.012, 0.108);
+  head.add(noseBridge);
+  // A painted head needs a matte material: no metal, no clearcoat.
+  skull.material = faceMat;
 
   /* --------------------------------- arms --------------------------------- */
 
@@ -158,12 +384,13 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
   for (const side of [-1, 1]) {
     const key = side < 0 ? 'left' : 'right';
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.19, 0.43, 0);
+    shoulder.position.set(side * 0.178, 0.42, 0);
     torso.add(shoulder);
-    const upper = capsule(0.055, 0.2, jacket);
-    // Taper: wider at the deltoid, narrower at the elbow.
-    upper.scale.set(1.12, 1, 1.02);
-    upper.position.y = -0.13;
+    // The upper capsule meets the torso directly; ball-shaped sleeve caps read
+    // as armour pauldrons in a 2 m portrait.
+    const upper = capsule(0.057, 0.2, jacket);
+    upper.scale.set(1.08, 1, 1.02);
+    upper.position.y = -0.115;
     shoulder.add(upper);
     // rolled sleeve cuff
     const cuff = capsule(0.058, 0.03, jacket);
@@ -172,13 +399,20 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
     const elbow = new THREE.Group();
     elbow.position.y = -0.27;
     shoulder.add(elbow);
-    const fore = capsule(0.047, 0.18, skin);
+    const fore = capsule(0.046, 0.18, skin);
     fore.position.y = -0.115;
     elbow.add(fore);
+    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.049, 8, 6), skin);
+    elbowJoint.position.y = 0.008;
+    elbow.add(elbowJoint);
+    const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.041, 8, 6), skin);
+    wrist.position.y = -0.21;
+    elbow.add(wrist);
     const hand = new THREE.Group();
     hand.position.y = -0.235;
     elbow.add(hand);
-    const palm = box(0.072, 0.09, 0.052, skin);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.047, 10, 8), skin);
+    palm.scale.set(0.82, 1.02, 0.62);
     palm.position.y = -0.03;
     hand.add(palm);
     const thumb = box(0.026, 0.058, 0.03, skin);
@@ -208,39 +442,39 @@ export function buildCharacter({ skin = M.skinMid, jacket = M.jacket, shirt = M.
     const knee = new THREE.Group();
     knee.position.y = -0.44;
     hip.add(knee);
+    const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), M.pants);
+    kneeJoint.scale.set(1.0, 0.72, 1.0);
+    kneeJoint.position.y = 0.006;
+    knee.add(kneeJoint);
     const shin = capsule(0.061, 0.26, M.pants);
     shin.position.y = -0.185;
     knee.add(shin);
     const ankle = new THREE.Group();
     ankle.position.y = -0.4;
     knee.add(ankle);
-    const shoe = box(0.11, 0.085, 0.25, M.shoes);
-    shoe.position.set(0, -0.02, 0.05);
+    const shoe = box(0.11, 0.082, 0.25, M.shoes);
+    shoe.position.set(0, -0.012, 0.05);
     ankle.add(shoe);
-    // Toe cap: without it the foot reads as a brick at gameplay distance.
+    // Toe cap and a real sole/heel keep the foot from reading as a brick.
     const toe = box(0.102, 0.055, 0.09, M.shoes);
-    toe.position.set(0, -0.035, 0.185);
+    toe.position.set(0, -0.028, 0.185);
     ankle.add(toe);
+    const sole = box(0.114, 0.022, 0.26, M.shoes);
+    sole.position.set(0, -0.053, 0.055);
+    ankle.add(sole);
+    const heel = box(0.105, 0.035, 0.07, M.shoes);
+    heel.position.set(0, -0.035, -0.045);
+    ankle.add(heel);
     legs[key] = { hip, knee, ankle, side };
   }
 
-  root.traverse((o) => {
-    if (o.isMesh) {
-      // Only the big volumes cast: 30 tiny hand/face meshes in the shadow
-      // pass cost more than they show.
-      o.castShadow = (o.geometry.boundingSphere?.radius ?? 0) > 0.16;
-      o.receiveShadow = true;
-    }
-  });
-
-  // Only the larger body parts cast into the shadow map. Every one of the 33
-  // pieces used to submit a draw in the shadow pass; the silhouette reads the
-  // same with the torso, head and limbs, for half the calls.
+  // One traversal, after computing the spheres: only larger body parts cast
+  // into the shadow map, so hands and face detail do not pay for shadow draws.
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.geometry.computeBoundingSphere();
-    const radius = o.geometry.boundingSphere?.radius || 0;
-    o.castShadow = radius > 0.1;
+    o.castShadow = (o.geometry.boundingSphere?.radius || 0) > 0.1;
+    o.receiveShadow = true;
   });
 
   return { group: root, rig, hips, torso, neck, head, arms, legs };
@@ -1023,7 +1257,9 @@ export class Player {
       const s = side < 0 ? -1 : 1;
       let shoulderRot = swing * s * (0.5 * walkAmt + sprintAmt * 0.35);
       let elbowRot = -0.18 - Math.max(0, swing * s) * 0.5 * walkAmt;
-      let shoulderZ = s * (0.08 + 0.05 * walkAmt);
+      // Negative: hang the arms slightly inward so the silhouette is not two
+      // tubes held away from the body.
+      let shoulderZ = -s * (0.055 + 0.04 * walkAmt);
       if (this.aiming) {
         if (side > 0) {
           shoulderRot = -1.5 + (this._recoil || 0) * 0.28;
