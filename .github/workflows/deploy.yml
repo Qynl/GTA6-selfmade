@@ -1,11 +1,7 @@
 name: Deploy to GitHub Pages
 
-# The game lives on the `rivals-web` branch; `main` stays the repository's
-# default branch and is never touched by this workflow.
-#
-# One-time repository setup: Settings -> Pages -> Source: GitHub Actions.
-# The `github-pages` environment has no branch rules, so a feature branch can
-# deploy. Every push to `rivals-web` rebuilds and republishes the site.
+# Deploys the game from the `rivals-web` branch using GitHub's Pages actions.
+# One-time setup: Settings -> Pages -> Source: GitHub Actions (see README).
 
 on:
   push:
@@ -22,7 +18,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pages: read
+      pages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

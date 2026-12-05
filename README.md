@@ -13,7 +13,9 @@ account: it is a static Vite site that runs from GitHub Pages.
 
 ## Play
 
-Open the Pages URL, click **ENTER THE RANGE**, and the pointer locks.
+Open https://qynl.github.io/GTA6-selfmade/ (once Pages is enabled — see
+[Deploy to GitHub Pages](#deploy-to-github-pages)), click **ENTER THE RANGE**,
+and the pointer locks.
 
 | Input | Action |
 | --- | --- |
@@ -75,34 +77,26 @@ npm run preview    # serve the production build
 
 ## Deploy to GitHub Pages
 
-The game lives on the `rivals-web` branch; `main` stays the repository's
-default branch and is never touched by the deploy. The workflow in
-`.github/workflows/deploy.yml` builds the game and publishes it with GitHub's
-official Pages actions on every push to `rivals-web`, or when run by hand from
-the Actions tab.
+The game lives on `rivals-web`. The workflow in `.github/workflows/deploy.yml`
+builds it and publishes it with GitHub's Pages actions on every push to that
+branch. `main` is the repository's untouched default branch and `gh-pages` is
+an old build snapshot nothing uses; you never touch either.
 
-| Branch | Contents |
-| --- | --- |
-| `main` | unchanged repository default branch (a stub) |
-| `rivals-web` | the game's source — the branch that gets built and deployed |
-| `gh-pages` | an old generated build snapshot; not used by the workflow — leave it alone |
+**One-time setup**
 
-One-time setup in the repository:
-
-1. Open **Settings → Pages** (`https://github.com/<owner>/<repo>/settings/pages`).
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-   **Do not choose “Deploy from a branch”.** `main` is an empty stub and
-   `rivals-web` holds TypeScript that must be compiled first; serving either
-   branch raw gives a broken page (and the `gh-pages` snapshot does not update).
+1. Open **Settings → Pages**:
+   https://github.com/Qynl/GTA6-selfmade/settings/pages
+2. Set **Build and deployment → Source** to **GitHub Actions**.
+   Do not pick “Deploy from a branch”: `main` has no site and `rivals-web` is
+   uncompiled TypeScript, so the page would come up blank.
 3. The **Deploy to GitHub Pages** run already listed in the Actions tab failed
-   at its **Setup Pages** step with a 404. That is the expected “Pages is not
-   enabled yet” error. After step 2, open **Actions → Deploy to GitHub Pages →
-   Re-run all jobs**.
-4. When the run is green, open `https://<owner>.github.io/<repo>/`.
+   at its **Setup Pages** step with a 404, only because Pages did not exist yet.
+   Open **Actions → Deploy to GitHub Pages → Re-run all jobs**.
+4. When the run is green, play at https://qynl.github.io/GTA6-selfmade/.
 
-No merge into `main`, no environment rules and no secrets are needed: the
-`github-pages` environment has no branch restriction, so the feature branch can
-publish directly. Every later push to `rivals-web` redeploys the site.
+No merge, no environment rules and no secrets are needed: the `github-pages`
+environment has no branch restriction, so `rivals-web` publishes directly, and
+later pushes redeploy automatically.
 
-The app has no backend, no environment variables and no downloaded assets, so a
-static Pages deployment is all it needs.
+The app has no backend and no downloaded assets, so this static deployment is
+all it needs.
