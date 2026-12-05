@@ -75,15 +75,28 @@ npm run preview    # serve the production build
 
 ## Deploy to GitHub Pages
 
-1. Merge `rivals-web` into the repository's default branch (`main`) and push.
-2. Repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. The `Deploy to GitHub Pages` workflow builds and publishes `dist` on every
-   push to `main` or `rivals-web` (or run it manually from the Actions tab).
+The repository uses two branches on purpose:
 
-GitHub's `github-pages` environment only accepts deployments from the default
-branch by default. To publish straight from `rivals-web`, open **Settings →
-Environments → github-pages → Deployment branches** and add `rivals-web` there
-first.
+| Branch | Contents |
+| --- | --- |
+| `rivals-web` | source code (this branch) |
+| `gh-pages` | generated static site — the build output only |
+
+`.github/workflows/deploy.yml` runs `npm ci && npm run build` on every push to
+`rivals-web` (or `main`, or a manual **Run workflow**) and force-publishes
+`dist/` to `gh-pages` as an orphan commit. Nothing else is committed there.
+
+One-time setup in the repository:
+
+1. **Settings → Pages → Build and deployment → Source: Deploy from a branch**
+2. Branch **`gh-pages`**, folder **`/ (root)`**, then **Save**
+3. Open `https://<owner>.github.io/<repo>/` once the workflow run is green.
+
+No merge into `main` is required: Pages serves the `gh-pages` branch directly,
+so the `github-pages` deployment environment (which only accepts deployments
+from the default branch) is never involved and the game can stay a feature
+branch. If the Source dropdown defaults to **GitHub Actions**, switch it to
+**Deploy from a branch** first.
 
 The app has no backend, no environment variables and no downloaded assets, so a
 static Pages deployment is all it needs.
