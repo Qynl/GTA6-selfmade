@@ -78,32 +78,31 @@ npm run preview    # serve the production build
 The game lives on the `rivals-web` branch; `main` stays the repository's
 default branch and is never touched by the deploy. The workflow in
 `.github/workflows/deploy.yml` builds the game and publishes it with GitHub's
-official Pages actions on every push to `rivals-web` (and on **Run workflow**).
+official Pages actions on every push to `rivals-web`, or when run by hand from
+the Actions tab.
 
 | Branch | Contents |
 | --- | --- |
-| `main` | unchanged repository default branch |
-| `rivals-web` | the game's source, and what gets deployed |
-| `gh-pages` | the same build as plain files — an offline fallback, optional |
+| `main` | unchanged repository default branch (a stub) |
+| `rivals-web` | the game's source — the branch that gets built and deployed |
+| `gh-pages` | an old generated build snapshot; not used by the workflow — leave it alone |
 
 One-time setup in the repository:
 
-1. **Settings → Pages → Build and deployment → Source: GitHub Actions**
-   (`https://github.com/<owner>/<repo>/settings/pages`)
-2. **Actions → Deploy to GitHub Pages → Re-run all jobs** if the run that is
-   already listed failed on its deploy step — that failure only means Pages was
-   not switched on yet. Later pushes redeploy automatically.
-3. Open `https://<owner>.github.io/<repo>/`.
+1. Open **Settings → Pages** (`https://github.com/<owner>/<repo>/settings/pages`).
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+   **Do not choose “Deploy from a branch”.** `main` is an empty stub and
+   `rivals-web` holds TypeScript that must be compiled first; serving either
+   branch raw gives a broken page (and the `gh-pages` snapshot does not update).
+3. The **Deploy to GitHub Pages** run already listed in the Actions tab failed
+   at its **Setup Pages** step with a 404. That is the expected “Pages is not
+   enabled yet” error. After step 2, open **Actions → Deploy to GitHub Pages →
+   Re-run all jobs**.
+4. When the run is green, open `https://<owner>.github.io/<repo>/`.
 
 No merge into `main`, no environment rules and no secrets are needed: the
 `github-pages` environment has no branch restriction, so the feature branch can
-publish directly. The site is rebuilt on every push, so it always matches
-`rivals-web`.
-
-If you would rather skip Actions entirely, the `gh-pages` branch already holds
-the identical build: choose **Source: Deploy from a branch → `gh-pages` /
-(root)**. That serves the same site but does not refresh itself on later
-pushes.
+publish directly. Every later push to `rivals-web` redeploys the site.
 
 The app has no backend, no environment variables and no downloaded assets, so a
 static Pages deployment is all it needs.
