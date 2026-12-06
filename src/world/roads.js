@@ -12,7 +12,8 @@
  * the origin so world coordinates stay intuitive. Ocean lies east of the city.
  */
 import { makeRng, clamp } from '../core/mathx.js';
-import { HEADLAND_ROAD, ISLAND_ROAD, CAUSEWAY } from './headland.js';
+import { assembleCapeRoute, CAPE_WALK_LOOPS } from './capeRoad.js';
+import { createLane } from './lane.js';
 
 export const CITY = {
   seed: 20261204,
@@ -108,32 +109,6 @@ export function districtAtWorld(x, z) {
 
 /* ------------------------------- road graph ------------------------------ */
 
-class Lane {
-  constructor(axis, dir, offset, a, b, index) {
-    this.id = index;
-    this.axis = axis;
-    this.dir = dir;
-    this.offset = offset;
-    this.from = a;
-    this.to = b;
-    this.length = axis === 'x' ? Math.abs(b.x - a.x) : Math.abs(b.z - a.z);
-    this.speedLimit = dir === 1 && axis === 'x' ? 13.4 : 11.2; // ~48 / 40 km/h
-    this.next = [];
-    if (axis === 'x') {
-      this.ax = a.x;
-      this.az = a.z + offset;
-      this.bx = b.x;
-      this.bz = b.z + offset;
-    } else {
-      this.ax = a.x + offset;
-      this.az = a.z;
-      this.bx = b.x + offset;
-      this.bz = b.z;
-    }
-    this.heading = Math.atan2(this.bx - this.ax, this.bz - this.az);
-  }
-}
-
 export class RoadGraph {
   constructor() {
     this.rng = makeRng(CITY.seed);
@@ -186,7 +161,14 @@ export class RoadGraph {
               if (!wantedSign) continue;
               const from = dir === 1 ? n1 : n2;
               const to = dir === 1 ? n2 : n1;
-              const lane = new Lane(axis, dir, off, from, to, this.lanes.length);
+              const lane = createLane({
+                id: this.lanes.length,
+                axis,
+                dir,
+                offset: off,
+                from,
+                to,
+              });
               lane.fromNode = from.id;
               lane.toNode = to.id;
               this.lanes.push(lane);
@@ -257,19 +239,9 @@ export class RoadGraph {
       ],
     });
 
-    // The cape's lookout and villa pads are the new land's public space; give
-    // them walk loops so pedestrians use the same path/ground logic as the
-    // city instead of leaving the headland as empty scenery. Points stay
-    // inside the flattened pad radius, so walkers never climb a cut face.
-    for (const [cx, cz, r, district] of [
-      [790, -1085, 10, 'cape'],
-      // A short shoulder loop on the lookout bend: residents wait at the edge
-      // of the asphalt while traffic climbs past, instead of living only on
-      // the detached villa pads.
-      [790, -1140, 5.5, 'cape'],
-      [850, -950, 7, 'cape'],
-      [1490, -1300, 8, 'island'],
-    ]) {
+    // Cape public space belongs to the cape descriptor. This loop only turns
+    // its exported pads into the shared sidewalk schema.
+    for (const { x: cx, z: cz, radius: r, district } of CAPE_WALK_LOOPS) {
       this.sidewalkLoops.push({
         i: -1,
         j: -1,
@@ -326,99 +298,34 @@ export class RoadGraph {
    * player collision rules for the whole map.
    */
   buildCapeTraffic() {
-    const groups = [
-      { key: 'head', road: HEADLAND_ROAD, district: 'cape', offset: 2.15, limit: 8.8 },
-      { key: 'bridge', road: CAUSEWAY, district: 'causeway', offset: 2.35, limit: 10.2 },
-      { key: 'island', road: ISLAND_ROAD, district: 'island', offset: 1.95, limit: 7.6 },
-    ];
+    // The descriptor owns chain order, both turnarounds and route wiring. The
+    // graph only appends the shared-factory lanes and keeps the runtime route
+    // handle its traffic controller and assertion consume.
+    const plan = assembleCapeRoute(this.lanes.length);
+    this.lanes.push(...plan.lanes);
+    this.capeRoute = plan.route;
+    this.capeLanes = plan.route.length;
+  }
 
-    const makeLane = (ax, az, bx, bz, district, limit, dir) => {
-      const length = Math.hypot(bx - ax, bz - az);
-      const lane = {
-        id: this.lanes.length,
-        axis: 'cape',
-        dir,
-        offset: 0,
-        district,
-        cape: true,
-        length,
-        speedLimit: limit,
-        ax,
-        az,
-        bx,
-        bz,
-        heading: Math.atan2(bx - ax, bz - az),
-        next: [],
-        fromNode: null,
-        toNode: null,
-      };
-      this.lanes.push(lane);
-      return lane;
-    };
-
-    const build = (g) => {
-      const pts = g.road.points;
-      const segs = [];
-      let i = 0;
-      while (i < pts.length - 1) {
-        // 7.5 m stations follow the switchbacks without cutting the hairpins;
-        // at 8.8 m/s a station is under a second, so the existing lookahead
-        // steering still works on the short segments.
-        let j = i + 1;
-        while (j < pts.length - 1 && Math.hypot(pts[j].x - pts[i].x, pts[j].z - pts[i].z) < 7.5) j++;
-        const a = pts[i];
-        const b = pts[j];
-        const dx = b.x - a.x;
-        const dz = b.z - a.z;
-        const len = Math.hypot(dx, dz);
-        if (len > 1.2) segs.push({ a, b, rx: -dz / len, rz: dx / len, len });
-        i = j;
-      }
-      const fwd = segs.map((s) => makeLane(
-        s.a.x + s.rx * g.offset, s.a.z + s.rz * g.offset,
-        s.b.x + s.rx * g.offset, s.b.z + s.rz * g.offset,
-        g.district, g.limit, 1,
-      ));
-      const ret = segs.slice().reverse().map((s) => makeLane(
-        s.b.x - s.rx * g.offset, s.b.z - s.rz * g.offset,
-        s.a.x - s.rx * g.offset, s.a.z - s.rz * g.offset,
-        g.district, g.limit, -1,
-      ));
-      return { fwd, ret };
-    };
-
-    const parts = Object.fromEntries(groups.map((g) => [g.key, build(g)]));
-    const head = parts.head;
-    const bridge = parts.bridge;
-    const island = parts.island;
-    const fwdAll = [...head.fwd, ...bridge.fwd, ...island.fwd];
-    const retAll = [...island.ret, ...bridge.ret, ...head.ret];
-
-    // Dead ends need a physical turnaround; without it a car reaching the
-    // island or the city edge resets to t=0 and teleports. These short, slow
-    // connectors are still ordinary lanes, so they are culled and spawned the
-    // same way as every other station.
-    const islandEnd = fwdAll[fwdAll.length - 1];
-    const islandBack = retAll[0];
-    const bottomEnd = retAll[retAll.length - 1];
-    const bottomStart = fwdAll[0];
-    const turnIsland = makeLane(
-      islandEnd.bx, islandEnd.bz, islandBack.ax, islandBack.az,
-      'island', 4.0, 1,
-    );
-    const turnBottom = makeLane(
-      bottomEnd.bx, bottomEnd.bz, bottomStart.ax, bottomStart.az,
-      'cape', 4.0, 1,
-    );
-    // These are transitions, not places a car should pop into existence.
-    turnIsland.turn = true;
-    turnBottom.turn = true;
-
-    const route = [...fwdAll, turnIsland, ...retAll, turnBottom];
+  /** Verify the cape is one connected cycle with traffic in both directions. */
+  assertCapeRoute() {
+    const route = this.capeRoute || [];
+    const ids = new Set(route.map((lane) => lane.id));
+    const forward = route.filter((lane) => lane.dir === 1 && !lane.turn).length;
+    const back = route.filter((lane) => lane.dir === -1 && !lane.turn).length;
+    let connected = route.length > 0;
+    const seen = new Set();
+    let cursor = route[0];
     for (let i = 0; i < route.length; i++) {
-      route[i].next = [route[(i + 1) % route.length].id];
+      if (!cursor || seen.has(cursor.id) || cursor.next.length !== 1 || !ids.has(cursor.next[0])) {
+        connected = false;
+        break;
+      }
+      seen.add(cursor.id);
+      cursor = this.lanes[cursor.next[0]];
     }
-    this.capeLanes = route.length;
+    if (cursor !== route[0]) connected = false;
+    return { ok: connected && forward > 0 && back > 0 && seen.size === route.length, lanes: route.length, forward, back, connected };
   }
 
   lanePoint(laneId, t) {

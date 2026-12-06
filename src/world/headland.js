@@ -1,126 +1,25 @@
-/**
- * Cape Halcyon — the second landmass.
- *
- * The original 17 x 20 city sits on a flat table at y ~ 0. This module adds a
- * real coastal mountain north of it: a 70 m headland with terraced slopes, a
- * switchback coast road cut into the face, a small spur that reaches into the
- * bay, a causeway bridge and a low island with its own beach and ridge.
- *
- * One height field owns the whole place. The terrain mesh, the road ribbon,
- * the player, every vehicle, pedestrians, police, missions and the map all read
- * the same functions, so nothing can float or sink independently of the
- * ground. The road is graded to a sane maximum slope and the terrain is carved
- * to meet it, which is why the climb reads as a road cut rather than a ribbon
- * hovering over a hill.
- */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { M } from '../core/materials.js';
 import { makeRng } from '../core/mathx.js';
+import {
+  CAPE_ROAD,
+  REGION,
+  ISL,
+  HEAD_BOUNDS,
+  ISL_BOUNDS,
+  headRaw,
+  islandRaw,
+  inBounds,
+  smoothstep,
+  lerp,
+} from './capeRoad.js';
+export { REGION };
+const ROAD_SURFACE = CAPE_ROAD.elevation.clearance;
 
 const TAU = Math.PI * 2;
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smoothstep = (a, b, x) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-const lerp = (a, b, t) => a + (b - a) * t;
-
-/* --------------------------------- layout -------------------------------- */
-
-export const REGION = {
-  minX: 260,
-  maxX: 1820,
-  minZ: -1700,
-  maxZ: -730,
-  seaLevel: 0.0,
-  headland: { x: 760, z: -1080, radius: 440, height: 70 },
-  island: { x: 1540, z: -1290, radius: 235, hillRadius: 185, height: 32, name: 'ISLA VERANO' },
-  capeName: 'CAPE HALCYON',
-};
-
-const HC = REGION.headland;
-const SPUR = { x: 1050, z: -1210, radius: 150, height: 20 };
-const ISL = REGION.island;
-// One surface height shared by the ground query and every road ribbon. The old
-// +0.06 carve and +0.08 bridge query sat 4–6 cm under the visible asphalt.
-const ROAD_SURFACE = 0.12;
-
-const HEAD_BOUNDS = { x0: 270, x1: 1190, z0: -1710, z1: -870 };
-const ISL_BOUNDS = { x0: 1260, x1: 1830, z0: -1630, z1: -970 };
-
-const inBounds = (b, x, z) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1;
-
-/* ------------------------------- height field ---------------------------- */
-
-function terrace(h, step) {
-  if (h < 4) return h;
-  const k = Math.floor(h / step);
-  const f = h / step - k;
-  return (k + smoothstep(0.25, 0.75, f)) * step;
-}
-
-/** One conical hill with a terraced upper face and a drowned apron. */
-function hillHeight(h, x, z) {
-  const d = Math.hypot(x - h.x, (z - h.z) * 1.03);
-  let y = h.height * Math.pow(smoothstep(0, 1, (h.radius - d) / h.radius), 1.18);
-  y = lerp(y, terrace(y, 8), clamp01((y - 3) / 8));
-  if (d > h.radius) y -= 3 * smoothstep(h.radius, h.radius + 55, d);
-  return y;
-}
-
-function headRaw(x, z) {
-  if (z > -860) return 0.05;
-  // The city sits at the foot of the mountain: fade the first 170 m of the
-  // hill so the north edge of the grid is a coastal apron, not a wall.
-  const join = 1 - smoothstep(-1040, -880, z);
-  let y = hillHeight(HC, x, z) * join;
-  y = Math.max(y, hillHeight(SPUR, x, z));
-  return Math.max(y, -3);
-}
-
-function islandRaw(x, z) {
-  const d = Math.hypot(x - ISL.x, z - ISL.z);
-  if (d > ISL.radius + 45) return -3;
-  let y = ISL.height * Math.pow(smoothstep(0, 1, (ISL.hillRadius - d) / ISL.hillRadius), 1.2);
-  y = lerp(y, terrace(y, 6), clamp01((y - 3) / 8));
-  const shelf = 0.35 * (1 - smoothstep(ISL.hillRadius, ISL.radius, d));
-  y = Math.max(y, shelf);
-  if (d > ISL.radius - 6) y = lerp(y, -3, smoothstep(ISL.radius - 6, ISL.radius + 30, d));
-  return y;
-}
-
-function rawElevation(x, z) {
-  const island = inBounds(ISL_BOUNDS, x, z);
-  const head = inBounds(HEAD_BOUNDS, x, z);
-  if (island && !head) return islandRaw(x, z);
-  if (head) return headRaw(x, z);
-  return -3;
-}
 
 /* ------------------------------- road paths ------------------------------ */
-
-function catmull(pts, per = 14) {
-  const out = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    for (let k = 0; k < per; k++) {
-      const t = k / per;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      out.push({
-        x: 0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
-        z: 0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
-        y: 0,
-      });
-    }
-  }
-  out.push({ x: pts[pts.length - 1][0], z: pts[pts.length - 1][1], y: 0 });
-  return out;
-}
 
 function nearestOnPath(path, x, z) {
   const b = path.bounds;
@@ -149,83 +48,11 @@ function nearestOnPath(path, x, z) {
   return { dist: best, y: bestY };
 }
 
-/** Keep a road profile drivable: no segment steeper than maxGrade. */
-function limitGrade(points, maxGrade, passes) {
-  for (let pass = 0; pass < passes; pass++) {
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1];
-      const b = points[i];
-      const ds = Math.hypot(b.x - a.x, b.z - a.z) || 0.01;
-      const maxDy = maxGrade * ds;
-      const dy = b.y - a.y;
-      if (Math.abs(dy) <= maxDy) continue;
-      const excess = dy - Math.sign(dy) * maxDy;
-      if (i - 1 === 0) b.y -= excess;
-      else if (i === points.length - 1) a.y += excess;
-      else {
-        b.y -= excess * 0.5;
-        a.y += excess * 0.5;
-      }
-    }
-  }
-}
+const HEAD_PATH = CAPE_ROAD.paths.head;
+const ISLAND_PATH = CAPE_ROAD.paths.island;
+const BRIDGE_PATH = CAPE_ROAD.paths.causeway;
+const BRIDGE_WIDTH = BRIDGE_PATH.width;
 
-function makeLandPath(ctrl, { width, maxGrade, island = false }) {
-  const points = catmull(ctrl, 14);
-  for (const p of points) p.y = island ? islandRaw(p.x, p.z) : headRaw(p.x, p.z);
-  // Three broad smoothing passes remove terrain noise, then the grade limiter
-  // turns the profile into a road a car can actually hold.
-  for (let pass = 0; pass < 5; pass++) {
-    const ys = points.map((p) => p.y);
-    for (let i = 1; i < points.length - 1; i++) points[i].y = (ys[i - 1] + ys[i] * 2 + ys[i + 1]) / 4;
-  }
-  limitGrade(points, maxGrade, 80);
-  let length = 0;
-  for (let i = 1; i < points.length; i++) length += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
-  const bounds = {
-    x0: Math.min(...points.map((p) => p.x)),
-    x1: Math.max(...points.map((p) => p.x)),
-    z0: Math.min(...points.map((p) => p.z)),
-    z1: Math.max(...points.map((p) => p.z)),
-  };
-  return { points, width, length, bounds, island };
-}
-
-const HEAD_CTRL = [
-  [867, -758], [867, -830], [860, -885], [820, -910], [735, -920], [675, -945],
-  [700, -975], [790, -990], [885, -1005], [935, -1035], [900, -1070], [820, -1085],
-  [755, -1110], [760, -1150], [820, -1165], [890, -1175], [950, -1195], [1010, -1208],
-  [1060, -1214], [1085, -1216],
-];
-const ISLE_CTRL = [
-  [1450, -1268], [1478, -1298], [1510, -1325], [1548, -1348], [1580, -1352], [1598, -1325],
-];
-const BRIDGE_CTRL = [
-  [1085, -1216], [1150, -1225], [1220, -1238], [1290, -1250], [1355, -1260], [1420, -1267], [1450, -1268],
-];
-
-const HEAD_PATH = makeLandPath(HEAD_CTRL, { width: 9.2, maxGrade: 0.12 });
-const ISLAND_PATH = makeLandPath(ISLE_CTRL, { width: 8.2, maxGrade: 0.1, island: true });
-
-const bridgePoints = catmull(BRIDGE_CTRL, 14);
-const BRIDGE_WIDTH = 10.4;
-const bridgeStartY = HEAD_PATH.points[HEAD_PATH.points.length - 1].y;
-const bridgeEndY = ISLAND_PATH.points[0].y;
-for (let i = 0; i < bridgePoints.length; i++) {
-  const t = i / (bridgePoints.length - 1);
-  bridgePoints[i].y = lerp(bridgeStartY, bridgeEndY, t) + Math.sin(Math.PI * t) * 2.4;
-}
-const BRIDGE_PATH = {
-  points: bridgePoints,
-  width: BRIDGE_WIDTH,
-  length: Math.hypot(1450 - 1085, -1268 + 1216),
-  bounds: { x0: 1085, x1: 1450, z0: -1268, z1: -1216 },
-  bridge: true,
-};
-
-export const HEADLAND_ROAD = HEAD_PATH;
-export const ISLAND_ROAD = ISLAND_PATH;
-export const CAUSEWAY = BRIDGE_PATH;
 
 /* -------------------------------- building pads -------------------------- */
 

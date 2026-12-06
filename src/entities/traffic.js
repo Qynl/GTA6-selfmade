@@ -21,6 +21,7 @@ import { Vehicle } from './vehiclePhysics.js';
 import { VEHICLE_SPECS } from './vehicleModels.js';
 import { clamp, dampAngle, angleDelta, makeRng, moveToward, TAU } from '../core/mathx.js';
 import { CITY } from '../world/roads.js';
+import { isCapeActive } from '../world/capeRoad.js';
 
 const CAR_COLORS = [
   0xe8e6df, 0x0f1114, 0x9aa3ad, 0x8c1f2a, 0x1d3f6e, 0x2f5c46, 0xd9c9a8,
@@ -690,6 +691,8 @@ export class TrafficSystem {
     this._warned = false;
     this._tmp = { x: 0, z: 0 };
     this._laneCache = null;
+    // Reused every frame; Vehicle physics reads the published slice.
+    this._dynamicColliderPool = [];
     this._types = [
       { type: 'sedan', weight: 0.33 },
       { type: 'coupe', weight: 0.19 },
@@ -1057,11 +1060,20 @@ export class TrafficSystem {
   _updateDynamicColliders() {
     const dyn = this.world?.dynamicColliders;
     if (!dyn) return;
-    dyn.length = 0;
+    const pool = this._dynamicColliderPool;
+    let n = 0;
     for (const car of this.cars) {
       if (!car || car.claimed) continue;
-      dyn.push({ x: car.x, z: car.z, r: 1.2, vehicle: car.vehicle });
+      const c = pool[n] || (pool[n] = { x: 0, z: 0, r: 1.2, vehicle: null });
+      c.x = car.x;
+      c.z = car.z;
+      c.r = 1.2;
+      c.vehicle = car.vehicle;
+      dyn[n] = c;
+      n++;
     }
+    dyn.length = n;
+    for (let i = n; i < pool.length; i++) pool[i].vehicle = null;
   }
 
   /* ------------------------------ internals ----------------------------- */
@@ -1576,10 +1588,22 @@ export class PedSystem {
    * Give the cape a resident crowd when the player reaches it. The normal
    * ambient spawner is centred on the player and capped for the city; by the
    * time a player climbs the headland it can be full of Oceanfront walkers.
-   * These eight residents walk the lookout / villa pad loops (which follow the
-   * same ground field as every other ped). The caller refills them after the
-   * 175 m pedestrian cull, so a return trip is not an empty set.
+   * The ped system owns both the count and the one-shot refill, so callers
+   * only report that the cape is active; they never inspect ped bookkeeping.
    */
+  syncCapeLife() {
+    // Activation geometry belongs beside the cape descriptor, not in main.js.
+    const pos = this.player?.position;
+    if (!pos || !isCapeActive(pos.x, pos.z)) return 0;
+    let capeCrowd = 0;
+    for (const ped of this.peds) {
+      if (ped.loop && (ped.loop.district === 'cape' || ped.loop.district === 'island')) capeCrowd++;
+    }
+    if (capeCrowd === 0) this._capeSeeded = false;
+    if (this._capeSeeded) return 0;
+    return this.seedCape();
+  }
+
   seedCape() {
     if (this._capeSeeded) return 0;
     const loops = (this.graph?.sidewalkLoops || []).filter(
@@ -2426,21 +2450,13 @@ export class PedSystem {
 
     // A player on foot gets a real bump from a moving car, not just the
     // traffic AI's braking cone. The vehicle case is handled by the shared
-    // dynamic collider list; this is the pedestrian case.
+    // dynamic collider list; this delegates the pedestrian response to the
+    // player, which owns its position and health.
     const player = this.player;
     if (player && !player.inVehicle && !player.dead && player.position) {
       for (const car of traffic.cars) {
         if (!car || car.claimed || Math.abs(car.speed) < 3) continue;
-        const dx = car.x - player.position.x;
-        const dz = car.z - player.position.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 > 1.9 * 1.9 || d2 < 1e-5) continue;
-        const d = Math.sqrt(d2);
-        const push = 1.9 - d;
-        player.position.x -= (dx / d) * push * 0.75;
-        player.position.z -= (dz / d) * push * 0.75;
-        player.state?.damage?.(Math.min(24, Math.abs(car.speed) * 1.4));
-        break;
+        if (player.applyTrafficHit?.(car)) break;
       }
     }
   }

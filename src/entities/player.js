@@ -583,6 +583,26 @@ export class Player {
     this.mesh.visible = v;
   }
 
+  /**
+   * Physical response to a moving traffic car while on foot. The player owns
+   * its position and health, so the traffic/ped system calls this rather than
+   * mutating either directly.
+   */
+  applyTrafficHit(car) {
+    if (!car || this.inVehicle || this.dead || !this.position) return false;
+    const dx = car.x - this.position.x;
+    const dz = car.z - this.position.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > 1.9 * 1.9 || d2 < 1e-5) return false;
+    if (Math.abs(car.speed || 0) < 3) return false;
+    const d = Math.sqrt(d2);
+    const push = 1.9 - d;
+    this.position.x -= (dx / d) * push * 0.75;
+    this.position.z -= (dz / d) * push * 0.75;
+    this.state?.damage?.(Math.min(24, Math.abs(car.speed) * 1.4));
+    return true;
+  }
+
   addShake(amount) {
     this.camShake = Math.min(1, this.camShake + amount);
   }

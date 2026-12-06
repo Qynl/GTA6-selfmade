@@ -1157,23 +1157,8 @@ function gameUpdate(dt) {
       combat.update(dt);
     }
     traffic.update(dt);
-    // Seed the cape's residents when the player first reaches the headland;
-    // the city crowd has usually claimed the ambient ped cap by then.
-    if (peds) {
-      const nearCape = Math.hypot(player.position.x - 790, player.position.z + 1085) < 165
-        || Math.hypot(player.position.x - 1490, player.position.z + 1300) < 165;
-      if (nearCape) {
-        let capeCrowd = 0;
-        for (const ped of peds.peds) {
-          if (ped.loop && (ped.loop.district === 'cape' || ped.loop.district === 'island')) capeCrowd++;
-        }
-        // Peds beyond 175 m are disposed. Reset the one-shot when the whole
-        // crowd has gone, then seed the resident loop (lookout, shoulder and
-        // villa) once per visit; ambient walkers top it up afterwards.
-        if (capeCrowd === 0) peds._capeSeeded = false;
-        if (!peds._capeSeeded) peds.seedCape();
-      }
-    }
+    // Activation geometry and cape crowd bookkeeping live in the ped API.
+    if (peds) peds.syncCapeLife();
     peds.update(dt);
     effects.update(dt);
     city.update(dt, time, {

@@ -681,7 +681,7 @@ export class Vehicle {
     // lane car gets four independent suspension heights, solved against the
     // same height field the wheels are standing on; body attitude stays soft
     // but every tyre centre lands at ground + radius.
-    if (this.kinematic && this.model?.wheels) {
+    if (this.model?.wheels) {
       this.mesh.updateMatrixWorld(true);
       const vertical = Math.max(0.3, Math.cos(this._slopePitch) * Math.cos(this._slopeRoll));
       const p = WHEEL_CONTACT;
@@ -690,7 +690,7 @@ export class Vehicle {
         const steer = w.steerGroup;
         if (steer.userData.baseY === undefined) steer.userData.baseY = steer.position.y;
         steer.position.y = steer.userData.baseY;
-        for (let pass = 0; pass < 2; pass++) {
+        for (let pass = 0; pass < 3; pass++) {
           steer.updateMatrixWorld(true);
           w.mesh.getWorldPosition(p);
           const target = gh(p.x, p.z) + w.radius;

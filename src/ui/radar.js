@@ -7,13 +7,11 @@
  * No DOM work at import time.
  */
 import { CITY, blockRect, districtAt, roadX, roadZ } from '../world/roads.js';
-import {
-  REGION,
-  HEADLAND_ROAD,
-  ISLAND_ROAD,
-  CAUSEWAY,
-  regionHeightAt,
-} from '../world/headland.js';
+import { CAPE_ROAD, REGION } from '../world/capeRoad.js';
+import { regionHeightAt } from '../world/headland.js';
+const HEAD_ROAD = CAPE_ROAD.paths.head;
+const ISLAND_ROAD = CAPE_ROAD.paths.island;
+const CAUSEWAY = CAPE_ROAD.paths.causeway;
 
 const TAU = Math.PI * 2;
 
@@ -110,7 +108,7 @@ export function getCityMap() {
     ctx.stroke();
     ctx.restore();
   };
-  strokePath(HEADLAND_ROAD, 5, '#8b939c');
+  strokePath(HEAD_ROAD, 5, '#8b939c');
   strokePath(ISLAND_ROAD, 4, '#8b939c');
   strokePath(CAUSEWAY, 8, '#59636c');
   strokePath(CAUSEWAY, 1.2, 'rgba(255,255,255,0.45)', [7, 8]);
@@ -236,7 +234,7 @@ export function getCityMap() {
 
   // The approach cuts through the old north apron, which is painted after the
   // first road pass; redraw the two landmark routes on top of the city.
-  strokePath(HEADLAND_ROAD, 5, '#8b939c');
+  strokePath(HEAD_ROAD, 5, '#8b939c');
   strokePath(CAUSEWAY, 8, '#59636c');
   strokePath(CAUSEWAY, 1.2, 'rgba(255,255,255,0.45)', [7, 8]);
 
