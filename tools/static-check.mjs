@@ -29,6 +29,7 @@ for (const file of [
   'docs/halcyon-causeway.png',
   'docs/close-driver.png',
   'docs/cape-map.png',
+  'docs/cape-traffic.png',
 ]) {
   if (!existsSync(join(root, file))) fail(`README evidence missing ${file}`);
   else if (!readme.includes(file)) fail(`README does not reference ${file}`);

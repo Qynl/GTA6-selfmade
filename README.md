@@ -67,10 +67,13 @@ Your cash, rank, weapons and position are saved automatically in `localStorage`.
   with a grade-limited coastal road climbing through cut terraces to villas, a lookout and a
   lighthouse. A causeway bridge crosses to Isla Verano, a 32 m island with its own beach and hill road.
   Rendering, player grounding, vehicle pitch/roll, pedestrian placement, police/contracts, radar and
-  save respawn all read the same analytic height field. The lookout and villa pads have their own
-  walk loops: eight residents seed on the first approach, ambient walkers join them, and the crowd
-  refills when the player returns after the 175 m pedestrian cull. The 17 × 20 grid is untouched;
-  pre-cape saves respawn on the Oceanfront instead of a now-invalid north-grid point.
+  save respawn all read the same analytic height field. The climb is in the city lane graph: 356
+  short lane stations follow the coast-road centreline both ways, cars keep right-hand offsets and
+  sample the road surface for height, and a slow turnaround closes the loop at each dead end. The
+  lookout, shoulder and villa pads have their own walk loops: eight residents seed on the first
+  approach, ambient walkers join them, and the crowd refills when the player returns after the
+  175 m pedestrian cull. The 17 × 20 grid is untouched; pre-cape saves respawn on the Oceanfront
+  instead of a now-invalid north-grid point.
 - **An illustrated loading screen** — four original generated poster panels in a slow crossfade, with a real
   progress readout, rotating tips and an original wordmark. The art ships in `public/loading/`.
 - **A coastline you can enter** — surveyed beach profile, layered turquoise-to-navy water with shoaling
@@ -110,6 +113,7 @@ Your cash, rank, weapons and position are saved automatically in `localStorage`.
 |---|---|
 | ![The coastal road climbing Cape Halcyon](docs/cape-approach.png) | ![The causeway to Isla Verano under a cloud deck](docs/halcyon-causeway.png) |
 | ![A seated traffic driver through the car glass](docs/close-driver.png) | ![Cape Halcyon, the causeway and Isla Verano labelled on the elevation map](docs/cape-map.png) |
+| ![Cape Halcyon residents and two-way AI traffic beneath the cloud deck](docs/cape-traffic.png) | |
 
 ---
 
@@ -142,14 +146,17 @@ The graphics settings (pause menu or phone) offer **Performance / Balanced / Hig
 | High | 1.25 | 2048 | on | 10 | 20 | 96 | 900 m |
 | Ultra | 1.5 | 4096 | on | 12 | 24 | 116 | 1300 m |
 
-Traffic is capped at 24 detailed cars. At Balanced the final measured frame at the Oceanfront
-spawn is **307 draw calls / 3.63 M triangles at 1280 × 720** with 16 cars, 80 pedestrians and
-near-only pedestrian shadow casters, including the shadow pass. Like-for-like at 16 cars / 30 peds
-the cape pass measured **369 draws / 3.59 M triangles before → 305 / 3.62 M after**: draws down 17 %,
-triangles up 0.9 %. Cape villas, palms and terrace detail cull beyond 650 m at Balanced; the terrain,
-climbing roads and causeway stay visible. The cloud host has a virtual adapter with no GPU, so its
-FPS is not a real-GPU result; draw calls, triangle counts and CPU time are. See [PERF.md](PERF.md)
-for the caveat and the exact scene.
+Traffic is capped at 24 detailed cars. At Balanced the final measured full frame at the Oceanfront
+spawn is **386 draw calls / 3.98 M triangles at 1280 × 720** with 16 cars, 80 pedestrians and
+near-only pedestrian shadow casters, including the shadow pass. At the matched 16-car / 32-ped
+crowd the same full frame is **344 draws / 3.807 M**; against the pre-cape **369 / 3.587 M** that is
+**-6.8 % draws and +6.1 % triangles**: the lower-draw fleet and cape detail LOD pay for the added
+headland terrain. On the cape, 8 AI cars and 33 pedestrians measure **133 draws / 2.117 M**; the
+traffic itself adds **16 draws / 12 K triangles** over the same frame with the fleet cleared. Cape
+villas, palms and terrace detail cull beyond 650 m at Balanced; the terrain, climbing roads,
+causeway and live traffic stay visible. The cloud host has a virtual adapter with no GPU, so its FPS
+is not a real-GPU result; draw calls, triangle counts and CPU time are. See [PERF.md](PERF.md) for
+the caveat and exact camera recipe.
 
 Pedestrians cull at 95 m. The static city is merged into one mesh per material (39 draws instead of
 1049), every shop sign is baked into a single atlas (1 draw instead of 168), and parked cars are

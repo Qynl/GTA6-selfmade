@@ -12,6 +12,7 @@
  * the origin so world coordinates stay intuitive. Ocean lies east of the city.
  */
 import { makeRng, clamp } from '../core/mathx.js';
+import { HEADLAND_ROAD, ISLAND_ROAD, CAUSEWAY } from './headland.js';
 
 export const CITY = {
   seed: 20261204,
@@ -240,6 +241,8 @@ export class RoadGraph {
       }
     }
 
+    this.buildCapeTraffic();
+
     // A long promenade loop on the sand side of the Oceanfront boardwalk, so
     // pedestrians and crowds walk the beach instead of only the city blocks.
     this.sidewalkLoops.push({
@@ -260,6 +263,10 @@ export class RoadGraph {
     // inside the flattened pad radius, so walkers never climb a cut face.
     for (const [cx, cz, r, district] of [
       [790, -1085, 10, 'cape'],
+      // A short shoulder loop on the lookout bend: residents wait at the edge
+      // of the asphalt while traffic climbs past, instead of living only on
+      // the detached villa pads.
+      [790, -1140, 5.5, 'cape'],
       [850, -950, 7, 'cape'],
       [1490, -1300, 8, 'island'],
     ]) {
@@ -304,6 +311,114 @@ export class RoadGraph {
         );
       }
     }
+  }
+
+  /**
+   * Put the cape's real coast road into the same lane graph as the city.
+   *
+   * The road is sampled from the height-field centerline into short straight
+   * lane stations. Each station keeps the centerline tangent and a right-hand
+   * lane offset; two ordered chains give uphill and downhill traffic, joined
+   * by slow turnaround stations at the two dead ends. Nothing here knows about
+   * rendering or elevation: the shared traffic controller reads the station,
+   * the world ground query supplies y, and the vehicle visual samples the
+   * slope. That keeps one traffic system, one spawn/cull policy and one set of
+   * player collision rules for the whole map.
+   */
+  buildCapeTraffic() {
+    const groups = [
+      { key: 'head', road: HEADLAND_ROAD, district: 'cape', offset: 2.15, limit: 8.8 },
+      { key: 'bridge', road: CAUSEWAY, district: 'causeway', offset: 2.35, limit: 10.2 },
+      { key: 'island', road: ISLAND_ROAD, district: 'island', offset: 1.95, limit: 7.6 },
+    ];
+
+    const makeLane = (ax, az, bx, bz, district, limit, dir) => {
+      const length = Math.hypot(bx - ax, bz - az);
+      const lane = {
+        id: this.lanes.length,
+        axis: 'cape',
+        dir,
+        offset: 0,
+        district,
+        cape: true,
+        length,
+        speedLimit: limit,
+        ax,
+        az,
+        bx,
+        bz,
+        heading: Math.atan2(bx - ax, bz - az),
+        next: [],
+        fromNode: null,
+        toNode: null,
+      };
+      this.lanes.push(lane);
+      return lane;
+    };
+
+    const build = (g) => {
+      const pts = g.road.points;
+      const segs = [];
+      let i = 0;
+      while (i < pts.length - 1) {
+        // 7.5 m stations follow the switchbacks without cutting the hairpins;
+        // at 8.8 m/s a station is under a second, so the existing lookahead
+        // steering still works on the short segments.
+        let j = i + 1;
+        while (j < pts.length - 1 && Math.hypot(pts[j].x - pts[i].x, pts[j].z - pts[i].z) < 7.5) j++;
+        const a = pts[i];
+        const b = pts[j];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz);
+        if (len > 1.2) segs.push({ a, b, rx: -dz / len, rz: dx / len, len });
+        i = j;
+      }
+      const fwd = segs.map((s) => makeLane(
+        s.a.x + s.rx * g.offset, s.a.z + s.rz * g.offset,
+        s.b.x + s.rx * g.offset, s.b.z + s.rz * g.offset,
+        g.district, g.limit, 1,
+      ));
+      const ret = segs.slice().reverse().map((s) => makeLane(
+        s.b.x - s.rx * g.offset, s.b.z - s.rz * g.offset,
+        s.a.x - s.rx * g.offset, s.a.z - s.rz * g.offset,
+        g.district, g.limit, -1,
+      ));
+      return { fwd, ret };
+    };
+
+    const parts = Object.fromEntries(groups.map((g) => [g.key, build(g)]));
+    const head = parts.head;
+    const bridge = parts.bridge;
+    const island = parts.island;
+    const fwdAll = [...head.fwd, ...bridge.fwd, ...island.fwd];
+    const retAll = [...island.ret, ...bridge.ret, ...head.ret];
+
+    // Dead ends need a physical turnaround; without it a car reaching the
+    // island or the city edge resets to t=0 and teleports. These short, slow
+    // connectors are still ordinary lanes, so they are culled and spawned the
+    // same way as every other station.
+    const islandEnd = fwdAll[fwdAll.length - 1];
+    const islandBack = retAll[0];
+    const bottomEnd = retAll[retAll.length - 1];
+    const bottomStart = fwdAll[0];
+    const turnIsland = makeLane(
+      islandEnd.bx, islandEnd.bz, islandBack.ax, islandBack.az,
+      'island', 4.0, 1,
+    );
+    const turnBottom = makeLane(
+      bottomEnd.bx, bottomEnd.bz, bottomStart.ax, bottomStart.az,
+      'cape', 4.0, 1,
+    );
+    // These are transitions, not places a car should pop into existence.
+    turnIsland.turn = true;
+    turnBottom.turn = true;
+
+    const route = [...fwdAll, turnIsland, ...retAll, turnBottom];
+    for (let i = 0; i < route.length; i++) {
+      route[i].next = [route[(i + 1) % route.length].id];
+    }
+    this.capeLanes = route.length;
   }
 
   lanePoint(laneId, t) {

@@ -169,6 +169,9 @@ async function boot() {
     colliders: city.colliders,
     groundHeightAt: city.groundHeightAt,
     bounds: city.bounds,
+    // Traffic publishes its bodies here every frame; Vehicle._step already
+    // solves the player against this list.
+    dynamicColliders: [],
   };
 
   traffic = new TrafficSystem({
@@ -1164,9 +1167,11 @@ function gameUpdate(dt) {
         for (const ped of peds.peds) {
           if (ped.loop && (ped.loop.district === 'cape' || ped.loop.district === 'island')) capeCrowd++;
         }
-        // Peds beyond 175 m are disposed, so refill when the player comes
-        // back to the headland rather than leaving it permanently empty.
-        if (capeCrowd < 4) peds.seedCape();
+        // Peds beyond 175 m are disposed. Reset the one-shot when the whole
+        // crowd has gone, then seed the resident loop (lookout, shoulder and
+        // villa) once per visit; ambient walkers top it up afterwards.
+        if (capeCrowd === 0) peds._capeSeeded = false;
+        if (!peds._capeSeeded) peds.seedCape();
       }
     }
     peds.update(dt);

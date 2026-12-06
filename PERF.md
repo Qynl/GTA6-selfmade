@@ -1,6 +1,6 @@
 # Paradise Vice — performance record
 
-Measured 2026-12-05 on the cloud build host. **This host has no hardware GPU**, so it cannot prove
+Measured 2026-12-06 on the cloud build host. **This host has no hardware GPU**, so it cannot prove
 laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is not.
 
 ## Current test scene
@@ -10,6 +10,15 @@ laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is 
   beyond the north shore; the same analytic height field drives render, grounding, traffic and radar.
 - 1280 × 720 drawing buffer, pixel ratio 1.0, preset **Balanced**.
 - 80 pedestrians, **16 detailed traffic cars** (the Balanced density after the detailed-fleet cap).
+- AI traffic follows the cape coast road through 356 short lane stations in both directions; cars
+  are spawned and culled by the shared 250 m distance policy, not a cape-only system.
+- Camera rig stays fixed for the city pair: player at the Oceanfront spawn (879.4, -190, heading
+  π-0.12), camera 6 m behind and 4 m above, looking 14 m ahead, FOV 62; 16 cars are placed with
+  `seedStreet` (radius 150, gap 12) and pedestrians with `spawnAround`; counts are read after one
+  `composer.render()` from a reset `renderer.info`. Cape pair uses the shoulder camera at
+  (760, 83, -1105) looking at (802, 63, -1153), FOV 56.
+- Cape traffic scene: 33 pedestrians and 8 cape cars on the same shoulder camera; the no-traffic
+  control uses the same camera and crowd.
 - Visible seated drivers in every traffic car; real pedestrian shadows only within 34 m, blob
   shadows beyond that, so the shadow pass scales with the near crowd.
 - Shadows 1536, bloom on, 6 point lights, full-resolution AO, FXAA.
@@ -21,8 +30,11 @@ laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is 
 
 | Metric | Value |
 |---|---|
-| Draw calls (incl. shadow pass) | **307**, measured with the full Balanced crowd |
-| Triangles submitted | **3.63 M**, measured with the full Balanced crowd |
+| Draw calls (incl. shadow pass) | **386**, measured with the full Balanced crowd |
+| Triangles submitted | **3.98 M**, measured with the full Balanced crowd |
+| Matched 16 cars / 32 peds | **344 draws / 3.807 M triangles** |
+| Cape 8 cars / 33 peds | **133 draws / 2.117 M triangles** |
+| Cape, no traffic | **117 draws / 2.105 M triangles** |
 | Shader programs | ~97 after the vehicle/material pass |
 | Traffic | 16 cars, high-LOD bodies |
 | Pedestrians | 80 |
@@ -32,20 +44,24 @@ The reported WebGL renderer on the build host is a virtualised adapter (`ANGLE`,
 rasterisation). A frame can take seconds there; that is a property of the host, not a laptop GPU.
 Do not treat any FPS number from this machine as a 60 fps proof.
 
-## Same-scene before / after the cape pass
+## Same-scene before / after the cape and traffic pass
 
-Measured at 16 cars / 30 pedestrians, 1280 × 720, Balanced, 18:00, Oceanfront spawn, including the
-shadow pass. The 30-ped crowd keeps both builds comparable while the full Balanced 80-ped crowd is
-the headline number above.
+Measured at 16 cars / 32 pedestrians, 1280 × 720, Balanced, 18:00, Oceanfront spawn, full frame
+including the shadow pass. The 32-ped crowd keeps both builds comparable while the full Balanced
+80-ped crowd is the headline number above.
 
-| Metric | Before cape | After cape | Change |
+| Metric | Before cape | After cape + traffic | Change |
 |---|---|---|---|
-| Draw calls | 369 | **305** | −17 % |
-| Triangles | 3.587 M | **3.619 M** | +0.9 % |
-| Cape lookout, all detail visible | — | 272 draws / 3.54 M tris | under the spawn frame |
+| Draw calls | 369 | **344** | -6.8 % |
+| Triangles | 3.587 M | **3.807 M** | +6.1 % |
+| Cape 8 cars / 33 peds | 117 draws / 2.105 M tris | **133 draws / 2.117 M tris** | +16 draws / +12 K tris |
 
-The added landmass costs ~32 k triangles at the spawn and its detail LOD removes the extra draw
-calls, so the new terrain pays for itself instead of expanding the frame budget.
+The matched city scene trades 25 draws away for 220 K extra triangles; the draw saving comes from
+the 16-car high-detail fleet and the cape detail LOD, while the added headland terrain accounts for
+the triangle increase. The cape cars themselves cost 16 draws and 12 K triangles in the shoulder
+frame. The new pass adds no drawable object at the Oceanfront spawn, so the city fleet remains 16
+cars at the same density. Exact car and pedestrian placement changes the result by a few draws; the
+camera rig above is the reproducible recipe.
 
 ## Why the budget moved
 

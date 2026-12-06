@@ -862,7 +862,10 @@ export class TrafficSystem {
     }
     const list = [];
     for (const lane of this.graph.lanes) {
-      if (!lane || lane.length < 20) continue;
+      // The cape's 7.5 m stations are deliberately short to follow the
+      // switchbacks; the city threshold would hide the whole climb from the
+      // spawner.
+      if (!lane || (lane.length < 20 && !lane.cape) || lane.turn) continue;
       const dx = lane.bx - lane.ax;
       const dz = lane.bz - lane.az;
       const len2 = dx * dx + dz * dz;
@@ -1042,6 +1045,23 @@ export class TrafficSystem {
         this._disposeCar(car);
       }
     }
+    this._updateDynamicColliders();
+  }
+
+  /**
+   * Publish the traffic fleet to the shared vehicle world. Player physics
+   * already solves against world.dynamicColliders, so a car on the cape is a
+   * real collider with the same radius as a city cab, not a ghost that a
+   * player can drive through on the climb.
+   */
+  _updateDynamicColliders() {
+    const dyn = this.world?.dynamicColliders;
+    if (!dyn) return;
+    dyn.length = 0;
+    for (const car of this.cars) {
+      if (!car || car.claimed) continue;
+      dyn.push({ x: car.x, z: car.z, r: 1.2, vehicle: car.vehicle });
+    }
   }
 
   /* ------------------------------ internals ----------------------------- */
@@ -1158,7 +1178,7 @@ export class TrafficSystem {
       t,
       x,
       z,
-      y: 0,
+      y: this.world?.groundHeightAt ? this.world.groundHeightAt(x, z) : 0,
       heading,
       speed: Math.max(0, lane.speedLimit * speedFactor),
       desired: lane.speedLimit,
@@ -1189,7 +1209,7 @@ export class TrafficSystem {
     for (let attempt = 0; attempt < 42; attempt++) {
       const entry = pool[Math.floor(Math.random() * pool.length)];
       const lane = entry.lane;
-      if (!lane || lane.length < 30) continue;
+      if (!lane || lane.turn || (lane.length < 30 && !lane.cape)) continue;
       const t = 0.12 + Math.random() * 0.76;
       const x = lane.ax + (lane.bx - lane.ax) * t;
       const z = lane.az + (lane.bz - lane.az) * t;
@@ -1231,7 +1251,7 @@ export class TrafficSystem {
     for (let attempt = 0; attempt < 26; attempt++) {
       const station = this._sampleLaneStation(aroundX, aroundZ, minDist, maxDist);
       const lane = station.lane;
-      if (!lane || lane.length < 20) continue;
+      if (!lane || lane.turn || (lane.length < 20 && !lane.cape)) continue;
       const t = station.t;
       const x = lane.ax + (lane.bx - lane.ax) * t;
       const z = lane.az + (lane.bz - lane.az) * t;
@@ -1294,6 +1314,10 @@ export class TrafficSystem {
     // visually parked at its spawn point while its logic drove away.
     v.mesh.position.set(car.x, car.y, car.z);
     v.mesh.rotation.y = car.heading;
+    // Traffic is kinematic, so its update returns before the player vehicle's
+    // slope visual would run. Align the body here, or every car climbs with
+    // flat suspension and its uphill wheels hang in the air.
+    if (typeof v.alignToGround === 'function') v.alignToGround(dt || 1 / 60);
     if (dt > 0 && v.kinematic && typeof v.update === 'function') v.update(dt);
   }
 
@@ -1377,6 +1401,7 @@ export class TrafficSystem {
     const fwdX = Math.sin(car.heading);
     const fwdZ = Math.cos(car.heading);
     let gapAhead = Infinity;
+    let hardGap = Infinity;
     const enteringNext = !!nextLane && remaining < 20;
     for (const other of this.cars) {
       if (other === car || other.claimed) continue;
@@ -1392,11 +1417,18 @@ export class TrafficSystem {
       const lateral = Math.abs(dx * fwdZ - dz * fwdX);
       if (lateral > (sameLane ? 2.4 : 3.1)) continue;
       gapAhead = Math.min(gapAhead, ahead);
+      if (sameLane && ahead > -0.6) hardGap = Math.min(hardGap, Math.sqrt(d2));
     }
     if (gapAhead < 32) {
       const speedCap = Math.max(0, (gapAhead - 7.2) * 0.75);
       target = Math.min(target, speedCap);
       car.stuckReason = car.stuckReason || 'traffic';
+    }
+    // A soft cap still lets a car nose into the car ahead when the lane bends
+    // or hands over at a switchback. Below one car length, stop completely.
+    if (hardGap < 5.5) {
+      target = 0;
+      car.stuckReason = 'traffic';
     }
 
     // brake for the player, on foot or in a vehicle
@@ -1484,6 +1516,7 @@ export class PedSystem {
     this._loopCache = null;
     this._shadow = null;
     this._shadowDummy = new THREE.Object3D();
+    this._capeSeeded = false;
   }
 
   /** One instanced draw for every pedestrian's contact shadow. */
@@ -1548,10 +1581,12 @@ export class PedSystem {
    * 175 m pedestrian cull, so a return trip is not an empty set.
    */
   seedCape() {
+    if (this._capeSeeded) return 0;
     const loops = (this.graph?.sidewalkLoops || []).filter(
       (l) => l && (l.district === 'cape' || l.district === 'island') && l.points?.length >= 4,
     );
     if (!loops.length) return 0;
+    this._capeSeeded = true;
     // Only use pads within 220 m of the player: the ped system disposes of
     // anyone beyond 175 m, so seeding the far island from the lookout would
     // create and immediately delete them.
@@ -2385,6 +2420,26 @@ export class PedSystem {
           x: Math.sin(car.heading),
           z: Math.cos(car.heading),
         });
+        break;
+      }
+    }
+
+    // A player on foot gets a real bump from a moving car, not just the
+    // traffic AI's braking cone. The vehicle case is handled by the shared
+    // dynamic collider list; this is the pedestrian case.
+    const player = this.player;
+    if (player && !player.inVehicle && !player.dead && player.position) {
+      for (const car of traffic.cars) {
+        if (!car || car.claimed || Math.abs(car.speed) < 3) continue;
+        const dx = car.x - player.position.x;
+        const dz = car.z - player.position.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > 1.9 * 1.9 || d2 < 1e-5) continue;
+        const d = Math.sqrt(d2);
+        const push = 1.9 - d;
+        player.position.x -= (dx / d) * push * 0.75;
+        player.position.z -= (dz / d) * push * 0.75;
+        player.state?.damage?.(Math.min(24, Math.abs(car.speed) * 1.4));
         break;
       }
     }

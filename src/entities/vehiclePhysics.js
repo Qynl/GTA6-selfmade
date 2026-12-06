@@ -24,6 +24,7 @@ const STEP = 1 / 60;
 const MAX_STEPS = 4;
 const GEAR_FRACTIONS = [0.19, 0.34, 0.49, 0.65, 0.82, 1.0];
 const COLLISION_CELL = 24;
+const WHEEL_CONTACT = new THREE.Vector3();
 
 /** Collider spatial hashes are shared by every vehicle using the same array. */
 const HASH_CACHE = new WeakMap();
@@ -146,6 +147,16 @@ export class Vehicle {
       this.velocity.set(0, 0, 0);
       this.speed = 0;
       this.groundY = this.position.y;
+      // The AI suspended each wheel independently against the hill. Hand the
+      // car back with its stock ride height, or those hill offsets freeze on
+      // flat ground and a carjacked cape car rolls on three wheels.
+      this.resetWheelSuspension();
+      this._slopePitch = 0;
+      this._slopeRoll = 0;
+      if (this.mesh) {
+        this.mesh.rotation.x = 0;
+        this.mesh.rotation.z = 0;
+      }
       this._acc = 0;
       this._prevLong = 0;
       this._longAccel = 0;
@@ -617,35 +628,85 @@ export class Vehicle {
     }
   }
 
+  /** Restore the stock wheel-arch ride height, cancelling AI suspension travel. */
+  resetWheelSuspension() {
+    if (!this.model?.wheels) return;
+    for (const w of this.model.wheels) {
+      const steer = w?.steerGroup;
+      if (steer && steer.userData.baseY !== undefined) steer.position.y = steer.userData.baseY;
+    }
+    this.mesh?.updateMatrixWorld(true);
+  }
+
+  /**
+   * Pitch and roll the whole car against the height field. Shared by player
+   * driving and by AI traffic: a kinematic cape car must still sit on the
+   * grade instead of floating flat over a 10 % climb.
+   */
+  alignToGround(dt = 1 / 60) {
+    if (!this.mesh || !this.world?.groundHeightAt) return;
+    const s = this.spec;
+    const heading = this.mesh.rotation.y;
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    const rx = Math.cos(heading);
+    const rz = -Math.sin(heading);
+    const wb = Math.max(2.2, s.wheelbase || s.length * 0.55);
+    const track = Math.max(1.3, s.width * 0.82);
+    const gh = this.world.groundHeightAt;
+    const cx = this.mesh.position.x;
+    const cz = this.mesh.position.z;
+    const hFront = gh(cx + fx * wb * 0.5, cz + fz * wb * 0.5);
+    const hRear = gh(cx - fx * wb * 0.5, cz - fz * wb * 0.5);
+    const hRight = gh(cx + rx * track * 0.5, cz + rz * track * 0.5);
+    const hLeft = gh(cx - rx * track * 0.5, cz - rz * track * 0.5);
+    const pitch = Math.atan2(hFront - hRear, wb);
+    const roll = Math.atan2(hRight - hLeft, track);
+    // A kinematic AI car is driven by a lane station every frame; a 7 Hz
+    // suspension filter lags a 10 % switchback by up to 0.3 m at the wheels.
+    // Traffic follows the sampled road plane immediately; the player keeps the
+    // softer filter so kerbs and impacts still have suspension travel.
+    if (this.kinematic) {
+      this._slopePitch = pitch;
+      this._slopeRoll = roll;
+    } else {
+      this._slopePitch = damp(this._slopePitch || 0, pitch, 7, dt);
+      this._slopeRoll = damp(this._slopeRoll || 0, roll, 7, dt);
+    }
+    // Positive X rotation lowers +Z, so a nose-up grade needs a negative X.
+    this.mesh.rotation.x = -this._slopePitch;
+    this.mesh.rotation.z = this._slopeRoll;
+
+    // A single body plane cannot follow a cambered switchback exactly. The
+    // lane car gets four independent suspension heights, solved against the
+    // same height field the wheels are standing on; body attitude stays soft
+    // but every tyre centre lands at ground + radius.
+    if (this.kinematic && this.model?.wheels) {
+      this.mesh.updateMatrixWorld(true);
+      const vertical = Math.max(0.3, Math.cos(this._slopePitch) * Math.cos(this._slopeRoll));
+      const p = WHEEL_CONTACT;
+      for (const w of this.model.wheels) {
+        if (!w?.steerGroup || !w.mesh) continue;
+        const steer = w.steerGroup;
+        if (steer.userData.baseY === undefined) steer.userData.baseY = steer.position.y;
+        steer.position.y = steer.userData.baseY;
+        for (let pass = 0; pass < 2; pass++) {
+          steer.updateMatrixWorld(true);
+          w.mesh.getWorldPosition(p);
+          const target = gh(p.x, p.z) + w.radius;
+          const delta = (target - p.y) / vertical;
+          steer.position.y += delta;
+        }
+      }
+      this.mesh.updateMatrixWorld(true);
+    }
+  }
+
   _visual(dt) {
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.heading;
 
-    // Cape Halcyon is not flat. Sample the ground under both axles and both
-    // sides, then pitch and roll the whole car so the tyres sit on the grade
-    // instead of the body floating over it. The city's curbs are tiny, so the
-    // same code costs nothing there.
-    if (!this.kinematic && this.world.groundHeightAt) {
-      const s = this.spec;
-      const fx = Math.sin(this.heading);
-      const fz = Math.cos(this.heading);
-      const rx = Math.cos(this.heading);
-      const rz = -Math.sin(this.heading);
-      const wb = Math.max(2.2, s.wheelbase || s.length * 0.55);
-      const track = Math.max(1.3, s.width * 0.82);
-      const gh = this.world.groundHeightAt;
-      const hFront = gh(this.position.x + fx * wb * 0.5, this.position.z + fz * wb * 0.5);
-      const hRear = gh(this.position.x - fx * wb * 0.5, this.position.z - fz * wb * 0.5);
-      const hRight = gh(this.position.x + rx * track * 0.5, this.position.z + rz * track * 0.5);
-      const hLeft = gh(this.position.x - rx * track * 0.5, this.position.z - rz * track * 0.5);
-      const pitch = Math.atan2(hFront - hRear, wb);
-      const roll = Math.atan2(hRight - hLeft, track);
-      this._slopePitch = damp(this._slopePitch || 0, pitch, 7, dt);
-      this._slopeRoll = damp(this._slopeRoll || 0, roll, 7, dt);
-      // Positive X rotation lowers +Z, so a nose-up grade needs a negative X.
-      this.mesh.rotation.x = -this._slopePitch;
-      this.mesh.rotation.z = this._slopeRoll;
-    }
+    this.alignToGround(dt);
 
     this._spinWheels(dt);
 
