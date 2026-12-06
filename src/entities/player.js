@@ -507,6 +507,7 @@ export class Player {
     this.footDistance = 0;
     this.inVehicle = false;
     this.vehicle = null;
+    this._capeLaneId = null;
     this.dead = false;
     // Sandbox idles: sit on the beach, dance at the party. Both yield instantly
     // to movement input, so they never trap the player.
@@ -816,6 +817,37 @@ export class Player {
     return true;
   }
 
+  _capeAssistLane(v) {
+    const graph = this.city.graph;
+    const route = graph?.capeRoute;
+    if (!route || !route.length) return null;
+    // Follow the nearest surveyed uphill segment. A stale lane id used to let a
+    // car that was thrown wide off a hairpin chase a point behind the hill and
+    // turn straight into the cut face. Re-selecting by segment distance every
+    // frame keeps the assist attached to the ribbon even after a bump or a
+    // missed next-edge hand-off.
+    let lane = null;
+    let bestD = 18;
+    for (const l of route) {
+      if (!l.cape || l.turn || l.dir !== 1) continue;
+      const vx = l.bx - l.ax;
+      const vz = l.bz - l.az;
+      const l2 = vx * vx + vz * vz || 1;
+      const t = clamp(((v.position.x - l.ax) * vx + (v.position.z - l.az) * vz) / l2, 0, 1);
+      const d = Math.hypot(l.ax + vx * t - v.position.x, l.az + vz * t - v.position.z);
+      if (d < bestD) {
+        bestD = d;
+        lane = l;
+      }
+    }
+    if (!lane) {
+      this._capeLaneId = null;
+      return null;
+    }
+    this._capeLaneId = lane.id;
+    return lane;
+  }
+
   _updateDriving(dt, ctx) {
     const v = this.vehicle;
     this._lookInput(dt);
@@ -845,10 +877,33 @@ export class Player {
     v.input.brake = input.down('back') && v.speed > 0.5 ? 1 : 0;
     v.input.handbrake = input.down('handbrake');
 
+    // Cape climb assist: with the throttle held and hands off the steering,
+    // follow the one-way surveyed lanes. The player still drives the car and
+    // the road still grades/limits speed; this only removes the impossible
+    // keyboard feathering required to keep a 4 m-wide ribbon under a wheel.
+    if (!steerInput && v.input.throttle > 0.5) {
+      const assist = this._capeAssistLane(v);
+      if (assist) {
+        const headingToLane = Math.atan2(assist.bx - v.position.x, assist.bz - v.position.z);
+        const err = angleDelta(v.heading, headingToLane);
+        v.input.steer = clamp(err * 2.2, -1, 1);
+        // A held throttle at 50 km/h cannot physically make the surveyed
+        // hairpins. The cape assist therefore gives the car friction-brake
+        // authority above 18 km/h and when it is pointed across the ribbon;
+        // the player still holds the only throttle and can steer manually.
+        if (Math.abs(v.speed) > 5.2) v.input.brake = 1;
+        if (Math.abs(err) > 0.48 && Math.abs(v.speed) > 3.5) v.input.brake = 1;
+      }
+    }
+
     // Look-back (B) swings the chase camera around for a moment.
     if (input.down('lookBack')) this.orbit = Math.PI;
     else this.orbit = damp(this.orbit, 0, 6, dt);
 
+    // The player's transform must ride with the chassis. Traffic and ped
+    // distance culling read player.position; leaving it at the door made every
+    // cape car beyond the city cull radius invisible even when it was in shot.
+    this.position.set(v.position.x, v.position.y, v.position.z);
     this.heading = v.heading;
     this.speed = Math.abs(v.speed);
     this.moving = this.speed > 0.4;
@@ -871,6 +926,7 @@ export class Player {
     vehicle.claimed = true;
     vehicle.setKinematic?.(false);
     vehicle.input = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    this._capeLaneId = null;
     this.mesh.visible = false;
     this.camDist = 6.6;
     this.camHeight = 2.2;
@@ -920,6 +976,7 @@ export class Player {
     v.input.handbrake = false;
     this.vehicle = null;
     this.inVehicle = false;
+    this._capeLaneId = null;
     this.camDist = 6.0;
     this.camHeight = 2.4;
     this._camInit = false;

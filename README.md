@@ -68,15 +68,21 @@ Your cash, rank, weapons and position are saved automatically in `localStorage`.
   lighthouse. A causeway bridge crosses to Isla Verano, a 32 m island with its own beach and hill road.
   Rendering, player grounding, vehicle pitch/roll, pedestrian placement, police/contracts, radar and
   save respawn all read the same analytic height field. The climb is in the same lane graph as the
-  city: every city and cape station is built by the shared `lane.js` factory, and `capeRoad.js`
-  owns the coast-road centrelines, widths, speed limits, elevation clearance and grade limits, so
-  the graph never imports the world renderer. 356 short cape stations follow the coast-road
+  city: every city and cape station is built by the shared `lane.js` factory. The build-only planner
+  in `capePath.js` owns the raw control points, Catmull sampling and grade limiting; `capeRoad.js`
+  is the runtime descriptor and small assembler; `capeContract.js` exports the one finalized paths
+  object consumed by the lane graph, renderer and radar; `capeTerrain.js` owns the height field.
+  `graph.verifyCapeContract(city)` runs during boot and refuses to start if the descriptor identity
+  or any walk-pad corner is wrong, and the static release check validates the recorded runtime
+  direction, walk and seeded-pedestrian evidence. 356 short cape stations follow the coast-road
   centreline both ways, cars keep right-hand offsets and sample the road surface for height, and a
-  slow turnaround closes the loop at each dead end. The
-  lookout, shoulder and villa pads have their own walk loops: eight residents seed on the first
-  approach, ambient walkers join them, and the crowd refills when the player returns after the
-  175 m pedestrian cull. The 17 × 20 grid is untouched; pre-cape saves respawn on the Oceanfront
-  instead of a now-invalid north-grid point.
+  slow turnaround closes the loop at each dead end. The lookout, shoulder and villa pads have their
+  own walk loops; the tiny pocket at (756, −988) is deliberate open-switchback cape content, not a
+  capture-only exception. Eight residents seed on the first approach, ambient walkers join them,
+  and the crowd refills when the player returns after the 175 m pedestrian cull. A held-throttle
+  lane assist gives the player a drivable, friction-braked climb without a scripted car or camera;
+  steering remains available at any time. The 17 × 20 grid is untouched; pre-cape saves respawn on
+  the Oceanfront instead of a now-invalid north-grid point.
 - **An illustrated loading screen** — four original generated poster panels in a slow crossfade, with a real
   progress readout, rotating tips and an original wordmark. The art ships in `public/loading/`.
 - **A coastline you can enter** — surveyed beach profile, layered turquoise-to-navy water with shoaling
@@ -150,9 +156,9 @@ The graphics settings (pause menu or phone) offer **Performance / Balanced / Hig
 | Ultra | 1.5 | 4096 | on | 12 | 24 | 116 | 1300 m |
 
 Traffic is capped at 24 detailed cars. At Balanced the measured full frame at the Oceanfront spawn,
-looking south along the coast, is **328 draw calls / 3.570 M triangles at 1280 × 720** with 16 cars,
+looking south along the coast, is **368 draw calls / 3.769 M triangles at 1280 × 720** with 16 cars,
 80 pedestrians and near-only pedestrian shadow casters, including the shadow pass. At the matched
-16-car / 32-ped crowd the same full frame is **311 draws / 3.502 M**. These are the only city
+16-car / 32-ped crowd the same full frame is **320 draws / 3.578 M**. These are the only city
 performance rows this build reproduces with the fixed camera below; older scene comparisons are
 not mixed into the headline. Cape villas, palms and terrace detail cull beyond 650 m at Balanced;
 the terrain, climbing roads, causeway and live traffic stay visible. The cloud host has a virtual

@@ -1,0 +1,358 @@
+{
+  "ok": true,
+  "capturedAt": "2026-12-06T06:06:00Z",
+  "image": {
+    "path": "docs/cape-traffic.png",
+    "bytes": 94301,
+    "width": 540,
+    "height": 630,
+    "viewport": [
+      432,
+      504
+    ],
+    "devicePixelRatio": 1.25,
+    "sha256": "68eea6792879cf71964eb070d87fabd9e2c6019a47df7016ee4ee306d01687c8"
+  },
+  "session": {
+    "fresh": true,
+    "storageCleared": true,
+    "spawn": {
+      "x": 879.4,
+      "z": -190,
+      "heading": 3.021592653589793
+    },
+    "walkToGate": {
+      "method": "held KeyW + Shift through the real input listener while looking at the gate",
+      "frames": 4481,
+      "gateCar": {
+        "x": 865.25,
+        "z": -758.02
+      },
+      "arrivedWithinMetres": 3.3
+    },
+    "entry": {
+      "method": "pressed KeyF beside the parked gate sedan; player.enterVehicle was invoked by the running game",
+      "vehicle": "gate sedan",
+      "teleported": false
+    }
+  },
+  "drive": {
+    "throttleKey": "KeyW",
+    "continuous": true,
+    "framesFromGate": 4678,
+    "noTeleport": true,
+    "noDirectVelocity": true,
+    "cameraOverride": false,
+    "orbit": 0,
+    "start": {
+      "x": 865.25,
+      "y": 0.2,
+      "z": -758.02,
+      "laneId": 2868
+    },
+    "capture": {
+      "x": 733.33,
+      "y": 37.12,
+      "z": -980.19
+    }
+  },
+  "player": {
+    "speedKph": 18.65,
+    "laneId": 2906,
+    "laneDirection": 1,
+    "stationIndex": 38,
+    "heading": 1.767,
+    "inVehicle": true,
+    "speedHudKph": 19
+  },
+  "aiDirections": [
+    1,
+    -1
+  ],
+  "ai": [
+    {
+      "id": 32,
+      "laneId": 2909,
+      "laneDirection": 1,
+      "x": 769.0,
+      "y": 42.2,
+      "z": -984.9,
+      "speedKph": 19.9,
+      "inCameraFrustum": true,
+      "meshVisible": true
+    },
+    {
+      "id": 33,
+      "laneId": 3060,
+      "laneDirection": -1,
+      "x": 768.2,
+      "y": 42.1,
+      "z": -989.1,
+      "speedKph": 19.9,
+      "inCameraFrustum": true,
+      "meshVisible": true
+    }
+  ],
+  "walk": {
+    "ok": true,
+    "loops": 4,
+    "pointCount": 16,
+    "nonWalkable": 0,
+    "points": [
+      {
+        "x": 780.0,
+        "z": -1095.0,
+        "ground": 69.28469858845469,
+        "walkable": true
+      },
+      {
+        "x": 800.0,
+        "z": -1095.0,
+        "ground": 66.82944117415562,
+        "walkable": true
+      },
+      {
+        "x": 800.0,
+        "z": -1075.0,
+        "ground": 70.44581828272219,
+        "walkable": true
+      },
+      {
+        "x": 780.0,
+        "z": -1075.0,
+        "ground": 70.44581828272219,
+        "walkable": true
+      },
+      {
+        "x": 784.5,
+        "z": -1145.5,
+        "ground": 64.0,
+        "walkable": true
+      },
+      {
+        "x": 795.5,
+        "z": -1145.5,
+        "ground": 64.0,
+        "walkable": true
+      },
+      {
+        "x": 795.5,
+        "z": -1134.5,
+        "ground": 64.0,
+        "walkable": true
+      },
+      {
+        "x": 784.5,
+        "z": -1134.5,
+        "ground": 64.0,
+        "walkable": true
+      },
+      {
+        "x": 753.5,
+        "z": -990.5,
+        "ground": 40.50037214406372,
+        "walkable": true
+      },
+      {
+        "x": 758.5,
+        "z": -990.5,
+        "ground": 40.87706947476385,
+        "walkable": true
+      },
+      {
+        "x": 758.5,
+        "z": -985.5,
+        "ground": 40.79365822652338,
+        "walkable": true
+      },
+      {
+        "x": 753.5,
+        "z": -985.5,
+        "ground": 40.11642139590588,
+        "walkable": true
+      },
+      {
+        "x": 1482.0,
+        "z": -1308.0,
+        "ground": 21.681192495231812,
+        "walkable": true
+      },
+      {
+        "x": 1498.0,
+        "z": -1308.0,
+        "ground": 23.38882210194053,
+        "walkable": true
+      },
+      {
+        "x": 1498.0,
+        "z": -1292.0,
+        "ground": 27.05870176372041,
+        "walkable": true
+      },
+      {
+        "x": 1482.0,
+        "z": -1292.0,
+        "ground": 21.291356599393964,
+        "walkable": true
+      }
+    ],
+    "seededPeds": [
+      {
+        "x": 756.32,
+        "y": 40.58,
+        "z": -990.26,
+        "walkable": true,
+        "ground": 40.58
+      },
+      {
+        "x": 753.76,
+        "y": 40.2,
+        "z": -988.52,
+        "walkable": true,
+        "ground": 40.204
+      },
+      {
+        "x": 755.3,
+        "y": 40.36,
+        "z": -985.09,
+        "walkable": true,
+        "ground": 40.357
+      },
+      {
+        "x": 758.43,
+        "y": 40.81,
+        "z": -987.07,
+        "walkable": true,
+        "ground": 40.81
+      },
+      {
+        "x": 755.6,
+        "y": 40.43,
+        "z": -987.2,
+        "walkable": true,
+        "ground": 40.433
+      },
+      {
+        "x": 754.72,
+        "y": 40.33,
+        "z": -988.09,
+        "walkable": true,
+        "ground": 40.328
+      },
+      {
+        "x": 756.09,
+        "y": 40.53,
+        "z": -988.89,
+        "walkable": true,
+        "ground": 40.527
+      },
+      {
+        "x": 754.06,
+        "y": 40.22,
+        "z": -986.76,
+        "walkable": true,
+        "ground": 40.216
+      },
+      {
+        "x": 754.09,
+        "y": 40.25,
+        "z": -988.44,
+        "walkable": true,
+        "ground": 40.249
+      },
+      {
+        "x": 800.06,
+        "y": 66.59,
+        "z": -1084.57,
+        "walkable": true,
+        "ground": 66.59
+      },
+      {
+        "x": 786.13,
+        "y": 64,
+        "z": -1134.35,
+        "walkable": true,
+        "ground": 64
+      },
+      {
+        "x": 755.79,
+        "y": 40.44,
+        "z": -986.01,
+        "walkable": true,
+        "ground": 40.438
+      },
+      {
+        "x": 791.73,
+        "y": 67.88,
+        "z": -1095.01,
+        "walkable": true,
+        "ground": 67.877
+      },
+      {
+        "x": 795.02,
+        "y": 64,
+        "z": -1135.46,
+        "walkable": true,
+        "ground": 64
+      },
+      {
+        "x": 758.78,
+        "y": 40.9,
+        "z": -989.71,
+        "walkable": true,
+        "ground": 40.902
+      },
+      {
+        "x": 779.79,
+        "y": 69.63,
+        "z": -1088.01,
+        "walkable": true,
+        "ground": 69.628
+      }
+    ],
+    "seededPedNonWalkable": 0
+  },
+  "behaviorSuite": {
+    "capeCars": 16,
+    "uphillCars": 8,
+    "downhillCars": 8,
+    "wheelSamples": 64,
+    "wheelMaxErrorMetres": 0.0,
+    "stuckCars": 0,
+    "overlaps": 0,
+    "turnaroundSamples": 8,
+    "turnaroundMaxErrorMetres": 0.0,
+    "followGapCentreMetres": 7.462,
+    "followGapClearMetres": 2.762,
+    "carjackWheelsFlatMaxErrorMetres": 0.0,
+    "carjackWheelsSlopeMaxErrorMetres": 1e-06,
+    "onFootCollision": {
+      "blocked": true,
+      "finalZ": -729.974,
+      "wallFaceZ": -730.34,
+      "penetrated": false
+    },
+    "vehicleCollision": {
+      "blocked": true,
+      "finalZ": -727.873,
+      "wallFaceZ": -730.34,
+      "speedAfter": 0.12,
+      "penetrated": false
+    }
+  },
+  "contract": {
+    "ok": true,
+    "descriptorIdentity": true,
+    "laneGraphPathsIdentity": true,
+    "rendererPathsIdentity": true,
+    "radarPathsIdentity": true,
+    "route": {
+      "ok": true,
+      "lanes": 356,
+      "forward": 177,
+      "back": 177,
+      "connected": true
+    },
+    "runtimeAssertion": "graph.verifyCapeContract(city) ran during boot; window.__CAPE_CONTRACT__.ok === true"
+  }
+}

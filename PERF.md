@@ -30,9 +30,9 @@ laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is 
 
 | Metric | Value |
 |---|---|
-| Draw calls (incl. shadow pass) | **328**, measured with the full Balanced crowd |
-| Triangles submitted | **3.570 M**, measured with the full Balanced crowd |
-| Matched 16 cars / 32 peds | **311 draws / 3.502 M triangles** |
+| Draw calls (incl. shadow pass) | **368**, measured with the full Balanced crowd |
+| Triangles submitted | **3.769 M**, measured with the full Balanced crowd |
+| Matched 16 cars / 32 peds | **320 draws / 3.578 M triangles** |
 | Shader programs | ~97 after the vehicle/material pass |
 | Traffic | 16 cars, high-LOD bodies |
 | Pedestrians | 80 |

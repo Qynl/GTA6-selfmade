@@ -1593,15 +1593,41 @@ export class PedSystem {
    */
   syncCapeLife() {
     // Activation geometry belongs beside the cape descriptor, not in main.js.
-    const pos = this.player?.position;
+    // In a car the player's transform stays at the door; the chassis is what
+    // actually crosses the cape activation gate, so seed around that instead.
+    const pos = this.player?.vehicle?.position || this.player?.position;
     if (!pos || !isCapeActive(pos.x, pos.z)) return 0;
     let capeCrowd = 0;
     for (const ped of this.peds) {
       if (ped.loop && (ped.loop.district === 'cape' || ped.loop.district === 'island')) capeCrowd++;
     }
     if (capeCrowd === 0) this._capeSeeded = false;
-    if (this._capeSeeded) return 0;
-    return this.seedCape();
+    if (this._capeSeeded) {
+      // Recheck the live crowd every frame. A resident that drifts into a
+      // villa collider must fail the cape contract instead of silently
+      // surviving on a non-walkable shoulder.
+      this.assertSeededWalkable();
+      return 0;
+    }
+    const made = this.seedCape();
+    if (made) this.assertSeededWalkable();
+    return made;
+  }
+
+  /** Runtime proof for seeded residents: walkable and standing on their ground. */
+  assertSeededWalkable() {
+    const capePeds = this.peds.filter((p) => p.loop?.district === 'cape' || p.loop?.district === 'island');
+    const bad = capePeds.filter((p) => {
+      if (!this.city?.isWalkable || !this.city?.groundHeightAt) return true;
+      if (!this.city.isWalkable(p.x, p.z, 0.35)) return true;
+      return Math.abs(p.y - this.city.groundHeightAt(p.x, p.z)) > 0.15;
+    });
+    const result = { ok: bad.length === 0, count: capePeds.length, nonWalkable: bad.length };
+    if (typeof window !== 'undefined' && window.__CAPE_CONTRACT__) {
+      window.__CAPE_CONTRACT__.seededWalk = result;
+    }
+    if (!result.ok) throw new Error(`cape seeded pedestrian contract failed (${bad.length}/${capePeds.length})`);
+    return result;
   }
 
   seedCape() {
@@ -1614,8 +1640,9 @@ export class PedSystem {
     // Only use pads within 220 m of the player: the ped system disposes of
     // anyone beyond 175 m, so seeding the far island from the lookout would
     // create and immediately delete them.
-    const px = this.player?.position?.x ?? 790;
-    const pz = this.player?.position?.z ?? -1085;
+    const focus = this.player?.vehicle?.position || this.player?.position;
+    const px = focus?.x ?? 790;
+    const pz = focus?.z ?? -1085;
     const nearest = (l) => Math.min(...l.points.map((p) => Math.hypot(p.x - px, p.z - pz)));
     loops.sort((a, b) => nearest(a) - nearest(b));
     const local = loops.filter((l) => nearest(l) < 220);
@@ -1630,6 +1657,10 @@ export class PedSystem {
       const t = 0.18 + ((i * 0.23) % 0.64);
       const x = a.x + (b.x - a.x) * t;
       const z = a.z + (b.z - a.z) * t;
+      // Never seed a resident on a non-walkable shoulder. The release check
+      // also records every seeded ped's city.isWalkable result; this guard keeps
+      // the runtime honest if a future pad edit moves a loop off the terrain.
+      if (this.city?.isWalkable && !this.city.isWalkable(x, z, 0.35)) continue;
       const jog = i === 6;
       const mesh = createPedMesh(this._nextId * 7919 + Math.floor(Math.random() * 1000), { jog });
       if (this.scene) this.scene.add(mesh);

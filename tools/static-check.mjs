@@ -3,9 +3,11 @@
 // download that this project does not ship; this verifies the actual static
 // deployment contract instead.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { graph } from '../src/world/roads.js';
-import { CAPE_ROAD } from '../src/world/capeRoad.js';
+import { graph, LANE_CAPE_PATHS } from '../src/world/roads.js';
+import { CAPE_ROAD, CAPE_DESCRIPTOR, CAPE_WALK_LOOPS } from '../src/world/capeRoad.js';
+import { CAPE_RENDER_PATHS, CAPE_RADAR_PATHS } from '../src/world/capeContract.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const fail = (msg) => {
@@ -46,12 +48,13 @@ for (const file of [
 }
 
 const headland = readFileSync(join(root, 'src/world/headland.js'), 'utf8');
-for (const marker of ['export function regionHeightAt', "from './capeRoad.js'", 'createHeadland']) {
+for (const marker of ['export function regionHeightAt', "from './capeContract.js'", 'createHeadland']) {
   if (!headland.includes(marker)) fail(`headland.js lost ${marker}`);
   else ok(`headland.js ${marker}`);
 }
-if (!headland.includes('CAPE_ROAD.paths')) fail('headland.js does not consume the finalized cape paths');
-else ok('headland.js uses the finalized cape paths');
+if (!headland.includes("from './capeContract.js'")) fail('headland.js does not consume the shared cape contract');
+else if (!headland.includes('CAPE_RENDER_PATHS')) fail('headland.js does not use the finalized cape paths');
+else ok('headland.js uses the shared finalized descriptor');
 const roadsSrc = readFileSync(join(root, 'src/world/roads.js'), 'utf8');
 if (roadsSrc.includes('./headland.js')) fail('roads.js still imports the world builder');
 else ok('roads.js independent of headland');
@@ -59,7 +62,7 @@ if (!roadsSrc.includes("from './lane.js'")) fail('roads.js does not use the shar
 else ok('roads.js shared lane factory');
 if (!roadsSrc.includes("from './capeRoad.js'")) fail('roads.js does not read the cape road descriptor');
 else if (!roadsSrc.includes('assembleCapeRoute')) fail('roads.js does not use the descriptor assembler');
-else if (roadsSrc.includes('stationize') || roadsSrc.includes('CAPE_PATHS')) fail('roads.js still owns cape path/lane schema');
+else if (roadsSrc.includes('stationize') || roadsSrc.includes("from './capePath.js'")) fail('roads.js still owns cape path/lane schema');
 else if (!roadsSrc.includes('CAPE_WALK_LOOPS')) fail('roads.js does not consume cape walk loops');
 else ok('roads.js consumes the cape descriptor only');
 const capeRoadSrc = readFileSync(join(root, 'src/world/capeRoad.js'), 'utf8');
@@ -68,10 +71,26 @@ for (const marker of ['export function assembleCapeRoute', 'CAPE_ACTIVATION', 'C
   else ok(`capeRoad.js ${marker}`);
 }
 if (capeRoadSrc.includes('export const CAPE_PATHS')) fail('capeRoad.js exports two path schemas');
-else ok('one finalized cape path schema');
+else if (/HEAD_CTRL|catmull|limitGrade|RAW_PATH_POINTS/.test(capeRoadSrc)) fail('capeRoad.js still owns build-only path construction');
+else ok('one finalized cape path schema in the runtime owner');
+const capePathSrc = readFileSync(join(root, 'src/world/capePath.js'), 'utf8');
+for (const marker of ['HEAD_CTRL', 'catmull', 'limitGrade', 'export const CAPE_PATHS']) {
+  if (!capePathSrc.includes(marker)) fail(`capePath.js lost ${marker}`);
+  else ok(`capePath.js ${marker}`);
+}
+if (CAPE_DESCRIPTOR !== CAPE_ROAD) fail('cape descriptor export is not the runtime object');
+else if (LANE_CAPE_PATHS !== CAPE_ROAD.paths) fail('lane graph does not hold the finalized cape paths');
+else if (CAPE_RENDER_PATHS !== CAPE_ROAD.paths) fail('renderer does not hold the finalized cape paths');
+else if (CAPE_RADAR_PATHS !== CAPE_ROAD.paths) fail('radar does not hold the finalized cape paths');
+else ok('lane graph, renderer and radar share the exact finalized descriptor object');
+for (const loop of CAPE_WALK_LOOPS) {
+  if (![loop.x, loop.z, loop.radius].every(Number.isFinite) || loop.radius <= 0) fail(`invalid cape walk loop ${JSON.stringify(loop)}`);
+}
+if (!capeRoadSrc.includes('assertCapeWalkLoops')) fail('capeRoad.js lost the runtime walk contract');
+else ok('cape walk loops carry a runtime walk contract');
 const radarSrc = readFileSync(join(root, 'src/ui/radar.js'), 'utf8');
-if (!radarSrc.includes("from '../world/capeRoad.js'")) fail('radar does not read the cape descriptor');
-else if (!radarSrc.includes('CAPE_ROAD.paths')) fail('radar does not draw the finalized cape paths');
+if (!radarSrc.includes("from '../world/capeContract.js'")) fail('radar does not read the shared cape contract');
+else if (!radarSrc.includes('CAPE_RADAR_PATHS')) fail('radar does not draw the finalized cape paths');
 else if (radarSrc.includes('HEADLAND_ROAD')) fail('radar still carries a headland road alias');
 else ok('radar draws the finalized cape descriptor');
 const trafficSrc = readFileSync(join(root, 'src/entities/traffic.js'), 'utf8');
@@ -80,6 +99,36 @@ else ok('ped API owns cape activation');
 const capeRoute = graph.assertCapeRoute();
 if (!capeRoute.ok) fail(`cape route is not a connected bidirectional cycle: ${JSON.stringify(capeRoute)}`);
 else ok(`cape route connected/bidirectional (${capeRoute.lanes} stations, ${capeRoute.forward} up, ${capeRoute.back} down)`);
+const evidence = JSON.parse(readFileSync(join(root, 'docs/cape-traffic.json'), 'utf8'));
+if (!evidence.aiDirections?.includes(1) || !evidence.aiDirections?.includes(-1)) fail('cape capture does not prove both AI directions');
+else if (!evidence.walk?.ok || evidence.walk.nonWalkable !== 0) fail('cape capture walk contract is not clean');
+else if (!Array.isArray(evidence.walk.points) || evidence.walk.points.length !== CAPE_WALK_LOOPS.length * 4) {
+  fail('cape capture does not record every walk-loop vertex');
+} else if (evidence.walk.points.some((p) => p.walkable !== true || !Number.isFinite(p.ground))) {
+  fail('a recorded cape walk-loop vertex is not walkable with a finite ground height');
+} else if (evidence.walk.seededPedNonWalkable !== 0) {
+  fail('cape capture has a non-walkable seeded pedestrian');
+} else if (!Array.isArray(evidence.walk.seededPeds) || !evidence.walk.seededPeds.length) {
+  fail('cape capture does not record seeded pedestrians');
+} else if (evidence.walk.seededPeds.some((p) => p.walkable !== true || !Number.isFinite(p.ground) || Math.abs(p.y - p.ground) > 0.15)) {
+  fail('a seeded cape pedestrian is not walkable with a ground-correct height');
+} else if (evidence.drive?.throttleKey !== 'KeyW' || evidence.drive.teleported === true || evidence.drive.cameraOverride !== false) {
+  fail('cape capture was not a throttle-only normal-camera drive');
+} else if (!(evidence.player?.speedKph > 0)) fail('cape capture player was not moving');
+else if (!evidence.image || evidence.image.bytes >= 120_000) fail('cape capture image exceeds the evidence budget');
+else if (evidence.image.sha256 !== createHash('sha256').update(readFileSync(join(root, 'docs/cape-traffic.png'))).digest('hex')) {
+  fail('cape evidence JSON does not match the shipped image');
+} else if (!evidence.behaviorSuite || evidence.behaviorSuite.capeCars !== 16 || evidence.behaviorSuite.uphillCars !== 8 || evidence.behaviorSuite.downhillCars !== 8) {
+  fail('cape behavior suite does not record 16 cars split 8/8');
+} else if (evidence.behaviorSuite.wheelSamples !== 64 || evidence.behaviorSuite.wheelMaxErrorMetres > 0.001 || evidence.behaviorSuite.overlaps !== 0 || evidence.behaviorSuite.stuckCars !== 0) {
+  fail('cape behavior suite wheel/stuck/overlap contract failed');
+} else if (evidence.behaviorSuite.turnaroundSamples !== 8 || evidence.behaviorSuite.turnaroundMaxErrorMetres > 0.001) {
+  fail('cape turnaround contract failed');
+} else if (evidence.behaviorSuite.carjackWheelsFlatMaxErrorMetres > 0.001 || evidence.behaviorSuite.carjackWheelsSlopeMaxErrorMetres > 0.001) {
+  fail('cape carjack wheel contract failed');
+} else if (evidence.behaviorSuite.onFootCollision?.penetrated !== false || evidence.behaviorSuite.vehicleCollision?.penetrated !== false) {
+  fail('cape collision contract failed');
+} else ok('cape capture carries runtime direction/walk/pedestrian/speed proof');
 const mainSrc = readFileSync(join(root, 'src/main.js'), 'utf8');
 if (!mainSrc.includes('-cape`')) fail('main.js lost the cape world id');
 else ok('main.js cape world id');

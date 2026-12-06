@@ -17,6 +17,7 @@ import { CITY, graph, SPAWN, districtAtWorld, districtLabel, blockRect } from '.
 import { createCity } from './world/city.js';
 import { Player } from './entities/player.js';
 import { TrafficSystem, PedSystem, TRAFFIC_CAP } from './entities/traffic.js';
+import { Vehicle } from './entities/vehiclePhysics.js';
 import { createUI } from './ui/hud.js';
 import { Effects } from './game/effects.js';
 import { CombatSystem } from './game/combat.js';
@@ -119,6 +120,9 @@ async function boot() {
   progress(30, 'Generating Paradise Vice');
   await nextFrame();
   city = createCity(engine.scene, { quality: state.settings.quality });
+  // The live contract every cape consumer must satisfy. A bad walk pad or a
+  // different descriptor stops the boot instead of shipping a silent break.
+  window.__CAPE_CONTRACT__ = graph.verifyCapeContract(city);
   // One owner for world quality: engine changes (manual, adaptive, benchmark)
   // update the water and light pools through this hook.
   // Single quality owner: manual settings, adaptive step-down and the benchmark
@@ -188,6 +192,26 @@ async function boot() {
   // first frame is drawn. Ambient spawning then tops the fleet up.
   traffic.seedAvenue(CITY.maxX - CITY.roadW / 2, safe.z, { count: 36, spacing: 12 });
   traffic.spawnAround(safe.x, safe.z, 12, 48);
+
+  // A walk-up starter at the cape gate. This is deliberately parked, not a
+  // scripted teleport: a fresh player can walk the coast road to the gate and
+  // press F next to it, then take the climb under throttle alone.
+  const gateLane = graph.capeRoute.find((l) => !l.turn && l.dir === 1 && Math.hypot(l.ax - 867, l.az + 758) < 8);
+  if (gateLane) {
+    const gateCar = new Vehicle({
+      type: 'sedan',
+      x: gateLane.ax + Math.cos(gateLane.heading) * 3.9,
+      z: gateLane.az - Math.sin(gateLane.heading) * 3.9,
+      heading: gateLane.heading,
+      color: 0x9b2f2f,
+      world,
+      lod: 'high',
+    });
+    gateCar.parked = true;
+    gateCar.name = 'gate sedan';
+    engine.scene.add(gateCar.mesh);
+    vehicles.push(gateCar);
+  }
 
   peds = new PedSystem({
     scene: engine.scene,

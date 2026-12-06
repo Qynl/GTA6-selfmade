@@ -12,8 +12,11 @@
  * the origin so world coordinates stay intuitive. Ocean lies east of the city.
  */
 import { makeRng, clamp } from '../core/mathx.js';
-import { assembleCapeRoute, CAPE_WALK_LOOPS } from './capeRoad.js';
+import { assembleCapeRoute, CAPE_WALK_LOOPS, assertCapeWalkLoops } from './capeRoad.js';
+import { CAPE_ROAD, CAPE_LANE_PATHS } from './capeContract.js';
 import { createLane } from './lane.js';
+
+export const LANE_CAPE_PATHS = CAPE_LANE_PATHS;
 
 export const CITY = {
   seed: 20261204,
@@ -304,7 +307,19 @@ export class RoadGraph {
     const plan = assembleCapeRoute(this.lanes.length);
     this.lanes.push(...plan.lanes);
     this.capeRoute = plan.route;
+    this.capeDescriptor = CAPE_ROAD;
     this.capeLanes = plan.route.length;
+  }
+
+  /** One runtime contract for the cycle, descriptor identity and walk pads. */
+  verifyCapeContract(city) {
+    if (!city?.isWalkable || !city?.groundHeightAt) throw new Error('cape contract needs the live city');
+    const route = this.assertCapeRoute();
+    if (!route.ok) throw new Error('cape route contract failed');
+    if (this.capeDescriptor !== CAPE_ROAD) throw new Error('lane graph holds a different cape descriptor');
+    if (LANE_CAPE_PATHS !== CAPE_ROAD.paths) throw new Error('lane graph holds different cape paths');
+    const walk = assertCapeWalkLoops(city.isWalkable.bind(city), city.groundHeightAt.bind(city));
+    return { ok: true, descriptor: CAPE_ROAD, paths: CAPE_ROAD.paths, route, walk };
   }
 
   /** Verify the cape is one connected cycle with traffic in both directions. */
