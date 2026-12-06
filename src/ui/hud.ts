@@ -33,8 +33,8 @@ export class Hud {
       <div class="hud-top">
         <div class="top-left">
           <div class="ico-pill">
-            <button class="ico-btn" data-hint="Chat">${chatIcon(16)}</button>
-            <button class="ico-btn mic" data-hint="Voice chat">${micIcon(16)}</button>
+            <button class="ico-btn" data-hint="Chat (not available in this build)" aria-disabled="true" tabindex="-1">${chatIcon(16)}</button>
+            <button class="ico-btn mic" data-hint="Voice chat (not available in this build)" aria-disabled="true" tabindex="-1">${micIcon(16)}</button>
           </div>
         </div>
 
@@ -53,7 +53,7 @@ export class Hud {
 
         <div class="top-right">
           <div class="server-info">
-            <div class="region" id="region">United Kingdom</div>
+            <div class="region" id="region">ARENA</div>
             <div class="perf">
               <span id="fpsText">60fps</span>
               <span class="sep">·</span>

@@ -18,8 +18,8 @@ const MAX_DAMAGE = 150;
 const MAX_PLAYERS = 2;
 
 const SPAWNS = [
-  { x: -21, y: 0.02, z: 17.5, yaw: 0 },
-  { x: -21, y: 0.02, z: -7, yaw: Math.PI },
+  { x: -10.4, y: 0.02, z: 16.2, yaw: -0.568 },
+  { x: 10.4, y: 0.02, z: -16.2, yaw: -0.568 + Math.PI },
 ];
 
 const rooms = new Map();

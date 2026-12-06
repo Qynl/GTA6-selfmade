@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import './ui/style.css';
 import { TUNING } from './core/config';
 import { clamp, damp, lerp, smoothstep } from './core/math';
-import type { BotEntity, GameSettings, RemoteTargetAPI, WeaponId, WeaponSlot } from './core/types';
+import type { BotEntity, GameSettings, MapDef, RemoteTargetAPI, WeaponId, WeaponSlot } from './core/types';
 import { Input } from './core/input';
 import { loadSave, saveGame, saveSoon, DEFAULT_SETTINGS, type SaveData } from './core/settings';
-import { buildArena } from './world/map';
+import { buildArena, buildEnvironment, buildRange } from './world/map';
 import { CollisionWorld } from './world/collision';
 import { Player } from './player/player';
 import { createViewmodel } from './weapons/viewmodels';
@@ -49,7 +49,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.domElement.setAttribute('tabindex', '0');
-renderer.domElement.setAttribute('aria-label', 'RIVALS training range');
+renderer.domElement.setAttribute('aria-label', 'RIVALS Arena');
 app.insertBefore(renderer.domElement, app.firstChild);
 
 const scene = new THREE.Scene();
@@ -58,10 +58,27 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 (window as unknown as { __camera?: THREE.Camera }).__camera = camera;
 
-const map = buildArena(scene);
-const world = new CollisionWorld(map.boxes);
+buildEnvironment(scene);
+const rangeMap = buildRange(scene);
+const arenaMap = buildArena(scene);
+arenaMap.group.visible = false;
+const rangeWorld = new CollisionWorld(rangeMap.boxes);
+const arenaWorld = new CollisionWorld(arenaMap.boxes);
 
-const player = new Player(world, new THREE.Vector3(map.spawn[0], map.spawn[1], map.spawn[2]));
+let activeMap: MapDef = rangeMap;
+let activeWorld: CollisionWorld = rangeWorld;
+
+function useMap(next: MapDef, world: CollisionWorld): void {
+  activeMap = next;
+  activeWorld = world;
+  rangeMap.group.visible = next === rangeMap;
+  arenaMap.group.visible = next === arenaMap;
+  const [sx, sy, sz] = next.spawn;
+  player.setWorld(world, new THREE.Vector3(sx, sy, sz));
+  weapons.setWorld(world);
+}
+
+const player = new Player(activeWorld, new THREE.Vector3(rangeMap.spawn[0], rangeMap.spawn[1], rangeMap.spawn[2]));
 player.yaw = 0;
 
 const viewmodel = createViewmodel();
@@ -71,25 +88,34 @@ viewmodel.group.visible = false;
 const effects = createEffects(scene);
 const audio = createAudio();
 
-const bots = createBots(scene, map.botSpawns, { count: settings.botCount, difficulty: settings.botDifficulty });
+const bots = createBots(scene, rangeMap.botSpawns, { count: settings.botCount, difficulty: settings.botDifficulty });
 bots.setEnabled(settings.botsEnabled);
 const _probeOrigin = new THREE.Vector3();
 const _down = new THREE.Vector3(0, -1, 0);
 bots.setGroundSampler((x, z, fromY) => {
   _probeOrigin.set(x, fromY + 2.5, z);
-  const hit = world.raycast(_probeOrigin, _down, 14);
+  const hit = activeWorld.raycast(_probeOrigin, _down, 14);
   return hit ? hit.point.y : null;
 });
 bots.setWorldRaycast((origin, dir, maxDist) => {
-  const hit = world.raycast(origin, dir, maxDist);
+  const hit = activeWorld.raycast(origin, dir, maxDist);
   return hit ? hit.dist : null;
 });
 
 
+// Opposite-corner Arena spawns, looking across the diagonal.
+const DUEL_PLAYER_YAW = -0.568;
+const DUEL_BOT_YAW = DUEL_PLAYER_YAW + Math.PI;
+
 const ONLINE_SPAWNS = [
-  { x: -21, y: 0.02, z: 17.5, yaw: 0 },
-  { x: -21, y: 0.02, z: -7, yaw: Math.PI },
+  { x: -10.4, y: 0.02, z: 16.2, yaw: DUEL_PLAYER_YAW },
+  { x: 10.4, y: 0.02, z: -16.2, yaw: DUEL_BOT_YAW },
 ];
+
+const ARENA_BOT_BOUNDS: { min: [number, number, number]; max: [number, number, number] } = {
+  min: [-12.2, 0, -18.2],
+  max: [12.2, 10, 18.2],
+};
 
 let net: NetClient | null = null;
 let netGeneration = 0;
@@ -99,7 +125,7 @@ const _netZero = new THREE.Vector3();
 // Theatre, not just a first-person recording.
 const netGhost: BotEntity = {
   id: 9901,
-  pos: new THREE.Vector3(-21, 0, -7),
+  pos: new THREE.Vector3(10.4, 0, -16.2),
   vel: new THREE.Vector3(),
   hp: 100,
   maxHp: 100,
@@ -166,7 +192,7 @@ const weapons = new WeaponSystem(
     effects,
     audio,
     viewmodel,
-    world,
+    world: activeWorld,
     scene,
     remote: netTarget,
     onRemoteHit: (damage, head) => {
@@ -188,7 +214,7 @@ weapons.onGrenadeExplode = (pos) => {
 
 const hud = new Hud(app);
 hud.show(false);
-hud.setMeta('United Kingdom', save.elims);
+hud.setMeta('ARENA', save.elims);
 
 let mode: 'menu' | 'playing' | 'paused' | 'dead' | 'theatre' | 'roundOver' = 'menu';
 type SessionKind = 'range' | 'duel';
@@ -196,8 +222,9 @@ type SessionKind = 'range' | 'duel';
 const DUEL_TARGET = 5;
 const ROUND_SECONDS = 90;
 const DUEL_INTRO_TIME = 2.6;
-const DUEL_PLAYER_SPAWN = new THREE.Vector3(-21, 0.02, 17.5);
-const DUEL_BOT_SPAWN = new THREE.Vector3(-21, 0, -7);
+// The two spawns sit in opposite corners, looking across the Arena diagonal.
+const DUEL_PLAYER_SPAWN = new THREE.Vector3(-10.4, 0.02, 16.2);
+const DUEL_BOT_SPAWN = new THREE.Vector3(10.4, 0.02, -16.2);
 const duel = {
   active: false,
   round: 1,
@@ -228,6 +255,10 @@ let playback: ReplayPlayback | null = null;
 let playbackClip: ReplayClip | null = null;
 let playbackEventCursor = 0;
 let theatreReturn: 'menu' | 'paused' = 'menu';
+let playbackPrevMap: MapDef | null = null;
+let playbackPrevWorld: CollisionWorld | null = null;
+const playbackSavedPos = new THREE.Vector3();
+let playbackSavedYaw = 0;
 
 /* -------------------------------------------------------------------------- */
 /* Session state                                                              */
@@ -529,6 +560,9 @@ function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
   online.result = false;
   hud.setPing(null);
   const isDuel = kind === 'duel';
+  const sessionMap = isDuel ? arenaMap : rangeMap;
+  useMap(sessionMap, isDuel ? arenaWorld : rangeWorld);
+  bots.setSpawns(sessionMap.botSpawns, isDuel ? ARENA_BOT_BOUNDS : undefined);
   duel.active = isDuel;
   if (isDuel) {
     duel.round = 1;
@@ -569,32 +603,34 @@ function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
     bots.setCount(1);
     bots.setEnabled(true);
     player.respawn(DUEL_PLAYER_SPAWN.clone());
-    bots.placeBot(0, DUEL_BOT_SPAWN, 0);
+    bots.placeBot(0, DUEL_BOT_SPAWN, DUEL_BOT_YAW);
   } else {
     bots.setCount(settings.botCount);
     bots.setEnabled(settings.botsEnabled);
-    player.respawn(new THREE.Vector3(map.spawn[0], map.spawn[1] + 0.2, map.spawn[2]));
+    player.respawn(new THREE.Vector3(sessionMap.spawn[0], sessionMap.spawn[1] + 0.2, sessionMap.spawn[2]));
     bots.reset();
   }
-  player.yaw = 0;
+  player.yaw = isDuel ? DUEL_PLAYER_YAW : 0;
+  player.respawnYaw = player.yaw;
   weapons.respawnReset();
   bots.setNameplatesVisible(false);
   recorder.start(
     bots.bots,
-    map.name,
+    sessionMap.name,
     isDuel ? 'loading-duel' : fresh ? 'loading-arena' : 'loading-hero',
     isDuel ? 'DUEL' : 'TRAINING',
   );
   hud.setDuelMode(isDuel);
   hud.setDuelOpponent('BOT');
   hud.setDuelScore(duel.playerWins, duel.botWins);
+  hud.setMeta(isDuel ? 'ARENA · MIRRORED' : 'SHOOTING RANGE', save.elims);
   hud.show(true);
   hud.setGameplayVisible(false);
   hud.showCinematic(
     true,
     isDuel ? '1V1 DUEL' : 'THE TRAINING RANGE',
     isDuel ? 'FIRST TO 5 · ROUND 1' : 'SLIDE · JUMP · AIM',
-    isDuel ? 'DUEL' : 'MATCH START',
+    isDuel ? 'ARENA' : 'MATCH START',
   );
   menus.hide();
   menus.toggleScoreboard([], false);
@@ -619,11 +655,12 @@ function beginDuelRound(): void {
   hud.setDuelTimer(ROUND_SECONDS);
   duel.playerDied = false;
   player.respawn(DUEL_PLAYER_SPAWN.clone());
-  player.yaw = 0;
+  player.yaw = DUEL_PLAYER_YAW;
+  player.respawnYaw = player.yaw;
   weapons.respawnReset();
   bots.setEnabled(true);
   bots.setCount(1);
-  bots.placeBot(0, DUEL_BOT_SPAWN, 0);
+  bots.placeBot(0, DUEL_BOT_SPAWN, DUEL_BOT_YAW);
   bots.setNameplatesVisible(false);
   spawnGuard = 1.0;
   suppressLockPauseUntil = performance.now() + 2200;
@@ -631,7 +668,7 @@ function beginDuelRound(): void {
   hud.show(true);
   hud.setDuelMode(true);
   hud.setDuelScore(duel.playerWins, duel.botWins);
-  hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, 'DUEL');
+  hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, 'ARENA');
   hud.setGameplayVisible(false);
   viewmodel.group.visible = true;
   input.resetButtons();
@@ -661,7 +698,7 @@ function winDuelRound(reason: 'elimination' | 'time' = 'elimination'): void {
     true,
     `ROUND ${duel.round} WON`,
     `${duel.playerWins} — ${duel.botWins}`,
-    reason === 'time' ? 'DUEL · TIME UP' : 'DUEL',
+    reason === 'time' ? 'ARENA · TIME UP' : 'ARENA',
   );
   hud.setGameplayVisible(false);
   bots.setNameplatesVisible(false);
@@ -678,7 +715,7 @@ function loseDuelRoundByTime(): void {
   mode = 'roundOver';
   hud.setDuelScore(duel.playerWins, duel.botWins);
   hud.setDuelTimer(0);
-  hud.showCinematic(true, `ROUND ${duel.round} LOST`, `${duel.playerWins} — ${duel.botWins}`, 'DUEL · TIME UP');
+  hud.showCinematic(true, `ROUND ${duel.round} LOST`, `${duel.playerWins} — ${duel.botWins}`, 'ARENA · TIME UP');
   hud.setGameplayVisible(false);
   bots.setNameplatesVisible(false);
 }
@@ -961,6 +998,7 @@ function cancelOnline(): void {
 
 function beginOnlineSession(): void {
   if (online.active) return;
+  useMap(arenaMap, arenaWorld);
   online.active = true;
   online.result = false;
   online.phase = 'waiting';
@@ -995,12 +1033,13 @@ function beginOnlineSession(): void {
   syncNetGhost();
   player.respawn(new THREE.Vector3(spawn.x, spawn.y, spawn.z));
   player.yaw = spawn.yaw;
+  player.respawnYaw = spawn.yaw;
   hud.setDuelTarget(online.target);
   weapons.respawnReset();
   audio.unlock();
   audio.ambient(true);
   applyAudioVolumes();
-  recorder.start([netGhost], `WEST LANE · ${online.room || 'ONLINE'}`, 'loading-duel', 'ONLINE DUEL');
+  recorder.start([netGhost], `ARENA · ${online.room || 'ONLINE'}`, 'loading-duel', 'ONLINE DUEL');
   menus.hide();
   menus.toggleScoreboard([], false);
   input.resetButtons();
@@ -1026,6 +1065,7 @@ function applyOnlineRound(
     spawns?.[online.slot === 0 ? 1 : 0] ?? ONLINE_SPAWNS[online.slot === 0 ? 1 : 0] ?? ONLINE_SPAWNS[1];
   player.respawn(new THREE.Vector3(spawn.x, spawn.y, spawn.z));
   player.yaw = spawn.yaw;
+  player.respawnYaw = spawn.yaw;
   player.pitch = 0;
   player.health = 100;
   player.alive = true;
@@ -1091,7 +1131,7 @@ function closeOnlineSession(): void {
   hud.setDuelMode(false);
   hud.setDuelOpponent('BOT');
   hud.setPing(null);
-  hud.setMeta('United Kingdom', save.elims);
+  hud.setMeta('ARENA', save.elims);
   bots.setEnabled(settings.botsEnabled);
   bots.setCount(settings.botCount);
 }
@@ -1129,7 +1169,7 @@ function finishOnlineMatch(won: boolean, forfeit = false): void {
   // Keep the online lobby from showing the finished room's code after a
   // detour through the Theatre or Main menu.
   menus.hideNetRoom();
-  hud.setMeta('United Kingdom', save.elims);
+  hud.setMeta('ARENA', save.elims);
   viewmodel.group.visible = false;
   audio.ambient(false);
   finalizeRecording();
@@ -1286,8 +1326,9 @@ function die(killerName = 'THE RANGE', from?: THREE.Vector3): void {
 }
 
 function respawn(): void {
-  player.respawn(new THREE.Vector3(map.spawn[0], map.spawn[1] + 0.2, map.spawn[2]));
-  player.yaw = 0;
+  player.respawn(new THREE.Vector3(activeMap.spawn[0], activeMap.spawn[1] + 0.2, activeMap.spawn[2]));
+  player.yaw = activeMap === arenaMap ? DUEL_PLAYER_YAW : 0;
+  player.respawnYaw = player.yaw;
   weapons.respawnReset();
   bots.reset();
   bots.setNameplatesVisible(true);
@@ -1494,8 +1535,8 @@ function updateIntroCamera(dt: number): void {
   const k = clamp(1 - introT / INTRO_TIME, 0, 1);
   const k1 = smoothstep(0.06, 0.72, k);
   const k2 = smoothstep(0.54, 1, k);
-  const sx = map.spawn[0];
-  const sz = map.spawn[2];
+  const sx = activeMap.spawn[0];
+  const sz = activeMap.spawn[2];
 
   _camEye.copy(player.pos).add(_camA.set(0, player.eyeHeight, 0));
   const aim = player.aimDirection(_camAim).multiplyScalar(30).add(_camEye);
@@ -1521,24 +1562,44 @@ function updateIntroCamera(dt: number): void {
 
 function updateDuelIntroCamera(dt: number): void {
   const k = clamp(1 - introT / DUEL_INTRO_TIME, 0, 1);
-  // Push down the west lane so the spawn, the low walls and the bot all read
-  // as one duel corridor instead of a random patch of arena wall.
-  const sway = Math.sin(k * Math.PI) * 0.25;
-  camera.position.set(-19.4 + sway, 6.2 - k * 2.4, 27.5 - k * 8.0);
-  camera.lookAt(-20.9, 1.15, -2);
-  camera.rotation.z = Math.sin(k * Math.PI) * 0.012;
-  camera.fov = damp(camera.fov, 50, 4, dt);
+  const k1 = smoothstep(0.04, 0.66, k);
+  const k2 = smoothstep(0.58, 1, k);
+  const eye = player.eye(_camEye);
+  const aim = player.aimDirection(_camAim).multiplyScalar(28).add(eye);
+
+  // Start outside the south-east corner, high enough that the whole floating
+  // box and the cloud line read at once. The sweep then drops over the ramp
+  // and corner cover before settling into the player's eyes.
+  const pos = _camA
+    .set(50, 36, 70)
+    .lerp(_camB.set(15, 8, 22), k1)
+    .lerp(eye, k2);
+  const look = _camC
+    .set(0, 2.0, 0)
+    .lerp(_camB.set(0, 2.6, -2.0), k1)
+    .lerp(aim, k2);
+
+  camera.position.copy(pos);
+  camera.lookAt(look);
+  camera.rotation.z = Math.sin(k * Math.PI) * 0.015;
+  camera.fov = damp(camera.fov, lerp(52, settings.fov, k2), 5, dt);
   camera.updateProjectionMatrix();
   window.__fov = camera.fov;
 }
 
 function endIntro(): void {
   introT = 0;
+  // The intro uses a tight cinematic FOV. Restore the gameplay FOV in the
+  // same frame, otherwise the first-person weapon can fill the whole round
+  // card at 48 degrees before the damping catches up.
+  fovCurrent = settings.fov;
+  camera.fov = settings.fov;
+  camera.updateProjectionMatrix();
   if (duel.active) {
     duel.phase = 'freeze';
     duel.freezeT = 1.5;
     bots.setNameplatesVisible(false);
-    hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, 'DUEL');
+    hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, 'ARENA');
     hud.setGameplayVisible(false);
     viewmodel.group.visible = true;
     spawnGuard = 1.0;
@@ -1585,7 +1646,7 @@ function updateDeathCamera(dt: number): void {
   const flat = toCam.length();
   if (flat > 0.001) {
     toCam.multiplyScalar(1 / flat);
-    const wall = world.raycast(focus, toCam, flat + 0.5);
+    const wall = activeWorld.raycast(focus, toCam, flat + 0.5);
     if (wall && wall.dist < flat) {
       const safe = Math.max(0.7, wall.dist - 0.3);
       camX = focus.x + toCam.x * safe;
@@ -1637,7 +1698,18 @@ function exitTheatre(): void {
 
 function beginPlayback(item: ReplayClip | CameraTour): void {
   stopPlayback(false);
-  const pb = new ReplayPlayback(scene, camera, world);
+  // The theatre can be opened from the main menu, where the training range is
+  // the active map. Select the map named by the clip/tour instead of letting an
+  // Arena flythrough fly through the range.
+  const wantsArena = (item.map ?? '').toLowerCase().includes('arena');
+  const targetMap = wantsArena ? arenaMap : rangeMap;
+  const targetWorld = wantsArena ? arenaWorld : rangeWorld;
+  playbackPrevMap = activeMap;
+  playbackPrevWorld = activeWorld;
+  playbackSavedPos.copy(player.pos);
+  playbackSavedYaw = player.yaw;
+  useMap(targetMap, targetWorld);
+  const pb = new ReplayPlayback(scene, camera, targetWorld);
   playback = pb;
   (window as unknown as { __replay?: ReplayPlayback }).__replay = pb;
   playbackClip = 'shots' in item ? null : item;
@@ -1671,6 +1743,16 @@ function stopPlayback(refresh = true): void {
   (window as unknown as { __replay?: ReplayPlayback }).__replay = undefined;
   playbackClip = null;
   playbackEventCursor = 0;
+  if (playbackPrevMap && playbackPrevWorld) {
+    useMap(playbackPrevMap, playbackPrevWorld);
+    // useMap resets the player to the map spawn; put them back where they were
+    // so closing the theatre while paused does not teleport them.
+    player.pos.copy(playbackSavedPos);
+    player.yaw = playbackSavedYaw;
+    player.respawnYaw = playbackSavedYaw;
+  }
+  playbackPrevMap = null;
+  playbackPrevWorld = null;
   bots.setEnabled(settings.botsEnabled);
   theatre.showPlayer(false);
   if (refresh) theatre.setClips(loadClips());
@@ -1772,6 +1854,9 @@ function frame(now: number): void {
     if (online.active && online.phase === 'freeze') {
       netOpponent?.update(dt);
       syncNetGhost();
+      // Keep the equipped viewmodel in its normal local pose while the round
+      // card is up; skipping this leaves the weapon at the camera origin.
+      weapons.update(dt, { ...snap, fire: false, firePressed: false, fireReleased: false, aim: false, reloadPressed: false, quickMeleePressed: false, quickUtilityPressed: false, slotPressed: null, wheel: 0, mouseDX: 0, mouseDY: 0 }, 1);
       updatePlayingCamera(dt);
       effects.update(dt, camera);
       sendNetState();
@@ -1786,6 +1871,9 @@ function frame(now: number): void {
     // Duel round freeze: the spawn is set, the card is up, no one moves yet.
     if (duel.active && duel.freezeT > 0) {
       duel.freezeT = Math.max(0, duel.freezeT - dt);
+      // Same as the online freeze: tick the viewmodel without accepting fire
+      // or reload edges while the round card is up.
+      weapons.update(dt, { ...snap, fire: false, firePressed: false, fireReleased: false, aim: false, reloadPressed: false, quickMeleePressed: false, quickUtilityPressed: false, slotPressed: null, wheel: 0, mouseDX: 0, mouseDY: 0 }, 1);
       updatePlayingCamera(dt);
       effects.update(dt, camera);
       hud.update(buildHudState(snap));
@@ -1884,6 +1972,7 @@ function frame(now: number): void {
         const sp = ONLINE_SPAWNS[online.slot] ?? ONLINE_SPAWNS[0];
         player.respawn(new THREE.Vector3(sp.x, sp.y, sp.z));
         player.yaw = sp.yaw;
+        player.respawnYaw = sp.yaw;
       } else {
         respawn();
       }
@@ -1980,7 +2069,7 @@ function buildHudState(snap: ReturnType<Input['snapshot']>): Parameters<Hud['upd
     xpMult: 1,
     fps: measuredFps,
     ping: 8,
-    region: 'United Kingdom',
+    region: 'ARENA',
     eliminationsSession: session.elims,
     streak: session.streak,
     scoped: wsnap.scoped,
@@ -2159,7 +2248,9 @@ window.__rivals = {
   player,
   weapons,
   bots,
-  world,
+  get world() {
+    return activeWorld;
+  },
   scene,
   camera,
   renderer,

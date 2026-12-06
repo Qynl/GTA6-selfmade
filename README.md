@@ -1,9 +1,10 @@
-# RIVALS — Web (training range + online 1v1)
+# RIVALS — Web (Arena duels + training range)
 
-A fan-made browser FPS that recreates the feel of the RIVALS training range on
-Roblox: white-tile arena, gold viewmodels, slide-jump movement, scoped sniping,
-learnable AR recoil, first-to-5 duels, cinematic kill cams and a small real-time
-1v1 relay.
+A fan-made browser FPS built around the look and movement feel of RIVALS on
+Roblox: a compact white-grid Arena floating above clouds, gold viewmodels,
+slide-jump movement, scoped sniping, learnable AR recoil, first-to-5 duels,
+cinematic kill cams and a small real-time 1v1 relay. The separate training
+range keeps the 64 m shooting bays for movement and aim practice.
 
 Everything visual and audible is generated in code or made for this project —
 geometry, textures, weapon models and audio. No RIVALS assets are downloaded,
@@ -17,8 +18,8 @@ WebSocket server included in `server/`.
 
 The game is a static Vite site. Once GitHub Pages is enabled for the branch,
 open https://qynl.github.io/GTA6-selfmade/ and press **PLAY 1V1 DUEL** for a
-local first-to-5 against the range bot, **ONLINE 1V1** for a relay room, or
-**TRAINING RANGE** for the endless practice arena.
+local first-to-5 against the Arena bot, **ONLINE 1V1** for a relay room, or
+**TRAINING RANGE** for the endless practice range.
 
 | Input | Action |
 | --- | --- |
@@ -65,8 +66,8 @@ code. The lobby defaults to the same origin's `/ws`; change the relay field to
 serve the game, but it cannot run the relay — host `server/index.mjs` somewhere
 Node runs (HTTPS/WSS in front of it for a public page).
 
-The room starts both players on opposite ends of the west lane, resets health
-and loadout each round, and ends the set at five round wins. Both clients see an
+The room starts both players on opposite spawns of the mirrored Arena, resets
+health and loadout each round, and ends the set at five round wins. Both clients see an
 interpolated opponent with a nameplate, health bar, walk/slide/death poses and a
 held weapon that follows their loadout, plus gunfire tracers, knife swings,
 grenade throws/blasts, emotes and a live score card. Gear or Escape opens a
@@ -98,15 +99,25 @@ multiplier, fire rate, magazine, reserve, reload and movement multiplier.
 Damage numbers, headshots, hitmarkers, kill feed, recoil, tracers and
 synthesized gunfire are all in.
 
+## Arena layout
+
+The duel map is an original, code-built recreation of the publicly documented
+Arena shape: a long open-top white-grid box floating in cloud, identical
+mirrored spawns in opposite corners looking across the diagonal, low chamfered
+corner cover, a solid ramp and two stepping platforms on the right leading to
+the raised centre, a hollowed wall on the left, and layered cover blocks in the
+midfield. It is a separate scene group from the training range, so each mode
+has its own geometry and collision while sharing lighting and sky.
+
 ## Scope notes
 
-This is a 1:1-**feel** recreation built from a training-range base, not a
-byte-for-byte copy of the Roblox game. It currently ships one hand-built arena
-(the range), 1v1 local and 1v1 online first-to-5, the fixed four-slot loadout
-with all ten weapons, and procedural art/audio. RIVALS' full map catalogue,
-5v5 rotation, account progression, store/economy and cosmetics are not included;
-the HUD, movement and gunplay are tuned toward the reference gameplay rather
-than extracted from it.
+This is a 1:1-**feel** fan recreation based on public RIVALS reference material,
+not a byte-for-byte copy of the Roblox game. It currently ships two hand-built
+maps (Arena and a training range), 1v1 local and 1v1 online first-to-5, the
+fixed four-slot loadout with all ten weapons, and original procedural art and
+audio. RIVALS' full map catalogue, 5v5 rotation, account progression,
+store/economy and cosmetics are not included; the HUD, movement and gunplay are
+tuned toward the reference gameplay rather than extracted from it.
 
 ## Tech
 

@@ -261,6 +261,9 @@ interface Unit {
   stuckT: number;
   retreatT: number;
   spawnDrop: boolean;
+  avoidT: number;
+  avoidX: number;
+  avoidZ: number;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -528,6 +531,9 @@ export class BotManager implements BotManagerAPI {
       stuckT: 0,
       retreatT: 0,
       spawnDrop: false,
+      avoidT: 0,
+      avoidX: 0,
+      avoidZ: 0,
     };
 
     this.units.push(unit);
@@ -565,6 +571,9 @@ export class BotManager implements BotManagerAPI {
     unit.dashT = 0;
     unit.hurtT = 0;
     unit.retreatT = 0;
+    unit.avoidT = 0;
+    unit.avoidX = 0;
+    unit.avoidZ = 0;
     unit.seenAgo = 99;
     unit.hasTarget = false;
     unit.squash = 0;
@@ -621,10 +630,12 @@ export class BotManager implements BotManagerAPI {
       if (floor === null) continue;
       unit.waypoint.set(x, floor, z);
       unit.waypointTimer = 3 + Math.random() * 2.5;
+      unit.avoidT = 0;
       return;
     }
     unit.waypoint.set(unit.e.pos.x, unit.e.pos.y, unit.e.pos.z);
     unit.waypointTimer = 2;
+    unit.avoidT = 0;
   }
 
   /* ------------------------------- public ------------------------------- */
@@ -683,6 +694,37 @@ export class BotManager implements BotManagerAPI {
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       this.placeAtSpawn(u, this.spawns[i % this.spawns.length], false);
+    }
+  }
+
+  /**
+   * Swap the spawn set when the session changes map. The manager is created
+   * with the range spawns, so an Arena session must replace them or a dead
+   * bot would respawn outside the Arena on the old range floor.
+   */
+  setSpawns(
+    spawns: [number, number, number][],
+    bounds?: { min: [number, number, number]; max: [number, number, number] },
+  ): void {
+    this.spawns = spawns.map((s) => new THREE.Vector3(s[0], s[1], s[2]));
+    if (this.spawns.length === 0) {
+      this.spawns.push(new THREE.Vector3(0, 0, 0));
+    }
+    if (bounds) {
+      this.boundsMin.set(bounds.min[0], bounds.min[1], bounds.min[2]);
+      this.boundsMax.set(bounds.max[0], bounds.max[1], bounds.max[2]);
+    } else {
+      const min = new THREE.Vector3(Infinity, Infinity, Infinity);
+      const max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+      for (const s of this.spawns) {
+        min.min(s);
+        max.max(s);
+      }
+      this.boundsMin.set(min.x - 10, -1, min.z - 10);
+      this.boundsMax.set(max.x + 10, 14, max.z + 10);
+    }
+    for (let i = 0; i < this.units.length; i++) {
+      this.units[i].spawn.copy(this.spawns[i % this.spawns.length]);
     }
   }
 
@@ -1097,34 +1139,73 @@ export class BotManager implements BotManagerAPI {
       wishZ /= wl;
     }
 
-    // Wall avoidance: probe ahead before committing.
+    // Wall avoidance: probe ahead before committing. Once a side is chosen,
+    // keep committing to it briefly instead of re-picking every frame and
+    // jittering left/right at a corner pocket.
     if (wl > 0.001) {
       const probeFrom = this._v1.set(e.pos.x, e.pos.y + 1.05, e.pos.z);
       const probeDir = this._v2.set(wishX, 0, wishZ);
       const wall = this.worldRay(probeFrom, probeDir, 1.15);
       if (wall !== null && wall < 0.9) {
-        // try both perpendiculars, choose the one that is clear
         const leftX = -wishZ;
         const leftZ = wishX;
         probeDir.set(leftX, 0, leftZ);
         const wallL = this.worldRay(probeFrom, probeDir, 1.2);
         probeDir.set(-leftX, 0, -leftZ);
         const wallR = this.worldRay(probeFrom, probeDir, 1.2);
-        if (wallL === null || wallL > 1.1) {
-          wishX = leftX;
-          wishZ = leftZ;
-        } else if (wallR === null || wallR > 1.1) {
-          wishX = -leftX;
-          wishZ = -leftZ;
-        } else {
-          wishX = 0;
-          wishZ = 0;
-          if (u.grounded) {
-            u.vy = 6.9;
-            u.grounded = false;
+        const leftClear = wallL === null || wallL > 1.05;
+        const rightClear = wallR === null || wallR > 1.05;
+        if (!leftClear && !rightClear) u.avoidT = 0;
+
+        if (u.avoidT > 0 && (leftClear || rightClear)) {
+          const storedX = u.avoidX;
+          const storedZ = u.avoidZ;
+          probeDir.set(storedX, 0, storedZ);
+          const storedWall = this.worldRay(probeFrom, probeDir, 1.2);
+          if (storedWall === null || storedWall > 0.65) {
+            wishX = storedX;
+            wishZ = storedZ;
+          } else {
+            u.avoidT = 0;
           }
         }
+
+        if (u.avoidT <= 0) {
+          if (leftClear && rightClear) {
+            // Choose the side that makes progress toward the current waypoint;
+            // ties fall to the bot's persistent strafe side.
+            const goalX = u.waypoint.x - e.pos.x;
+            const goalZ = u.waypoint.z - e.pos.z;
+            const leftScore = leftX * goalX + leftZ * goalZ;
+            const rightScore = -leftX * goalX - leftZ * goalZ;
+            const left = leftScore > rightScore || (leftScore === rightScore && u.strafeDir > 0);
+            wishX = left ? leftX : -leftX;
+            wishZ = left ? leftZ : -leftZ;
+          } else if (leftClear) {
+            wishX = leftX;
+            wishZ = leftZ;
+          } else if (rightClear) {
+            wishX = -leftX;
+            wishZ = -leftZ;
+          } else {
+            wishX = 0;
+            wishZ = 0;
+            if (u.grounded) {
+              u.vy = 6.9;
+              u.grounded = false;
+            }
+          }
+          if (wishX !== 0 || wishZ !== 0) {
+            u.avoidX = wishX;
+            u.avoidZ = wishZ;
+            u.avoidT = 0.75;
+          }
+        }
+      } else if (u.avoidT > 0) {
+        u.avoidT = Math.max(0, u.avoidT - dt);
       }
+    } else if (u.avoidT > 0) {
+      u.avoidT = Math.max(0, u.avoidT - dt);
     }
 
     // Horizontal velocity smoothing (snappy, no ice skating).

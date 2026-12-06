@@ -38,6 +38,8 @@ export class Player {
   readonly spawn = new THREE.Vector3();
 
   yaw = 0;
+  /** Facing restored by the automatic out-of-bounds respawn. */
+  respawnYaw = 0;
   pitch = 0;
   /** Extra pitch/yaw from weapon recoil (camera only, recovers). */
   recoilPitch = 0;
@@ -84,6 +86,12 @@ export class Player {
     this.spawn.copy(spawnPos);
     this.pos.copy(spawnPos);
     this.eyeCurrent = TUNING.eyeStand;
+  }
+
+  /** Switch to the collision world of another map without rebuilding the player. */
+  setWorld(world: CollisionWorld, spawnPos?: THREE.Vector3): void {
+    this.world = world;
+    if (spawnPos) this.spawn.copy(spawnPos);
   }
 
   get capsuleHeight(): number {
@@ -503,6 +511,7 @@ export class Player {
 
   respawn(pos?: THREE.Vector3): void {
     this.pos.copy(pos ?? this.spawn);
+    this.yaw = this.respawnYaw;
     this.vel.set(0, 0, 0);
     this.health = TUNING.maxHealth;
     this.alive = true;

@@ -157,7 +157,7 @@ export class Menus {
     return `
       <!-- MAIN -->
       <div class="screen has-art" id="scr-main">
-        <div class="menu-bg" aria-hidden="true"><img src="./art/loading-arena.jpg" alt="" /><i></i></div>
+        <div class="menu-bg" aria-hidden="true"><img src="./art/loading-duel.jpg" alt="" /><i></i></div>
         <div class="screen-inner">
           <div class="menu-hero">
             <div>
@@ -165,8 +165,8 @@ export class Menus {
                 <div class="brand-kicker">RIVALS · FAN RECREATION</div>
                 <div class="brand-logo">RIV<span>Λ</span>LS</div>
                 <div class="brand-sub">
-                  A 1:1-feel arena shooter in your browser: 12-damage assault rifle with a learnable
-                  spray, 0.1 s fire delay, slide-jump and double-jump tech, cinematic kill cams and an
+                  An Arena-inspired browser FPS: 12-damage assault rifle with a learnable spray,
+                  0.1 s fire delay, slide-jump and double-jump tech, cinematic kill cams and an
                   in-engine theatre for your saved matches. No account, no download — and a real-time
                   1v1 relay you can host with one command.
                 </div>

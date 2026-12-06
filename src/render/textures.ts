@@ -151,6 +151,54 @@ function tileTexture(
   return finish(drawTile(base, seam, bevel, cross, crossAlpha));
 }
 
+/**
+ * Arena's white modular grid: softer, flatter and finer than the range tile.
+ * The tiny crosses at tile intersections are the strongest visual signature
+ * of the map without reproducing any original texture.
+ */
+function arenaTexture(dark = false): THREE.Texture {
+  const S = 256;
+  const c = makeCanvas(S);
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = dark ? '#d9dae0' : '#f2f2f5';
+  ctx.fillRect(0, 0, S, S);
+  grain(ctx, S, S, dark ? 8 : 5);
+
+  // Broad, very soft panel shading, then crisp thin seams.
+  const shade = ctx.createLinearGradient(0, 0, 0, S);
+  shade.addColorStop(0, 'rgba(255,255,255,0.32)');
+  shade.addColorStop(0.5, 'rgba(255,255,255,0)');
+  shade.addColorStop(1, 'rgba(90,94,108,0.07)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, S, S);
+  ctx.strokeStyle = dark ? '#b9bac4' : '#d5d6de';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1.5, 1.5, S - 3, S - 3);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(5, 5, S - 10, S - 10);
+
+  // Intersection cross marks.
+  ctx.strokeStyle = dark ? '#a9aab5' : '#b8b9c4';
+  ctx.globalAlpha = 0.62;
+  ctx.lineWidth = 3;
+  const arm = 9;
+  const cross = (x: number, y: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x - arm, y);
+    ctx.lineTo(x + arm, y);
+    ctx.moveTo(x, y - arm);
+    ctx.lineTo(x, y + arm);
+    ctx.stroke();
+  };
+  cross(0, 0);
+  cross(S, 0);
+  cross(0, S);
+  cross(S, S);
+  ctx.globalAlpha = 1;
+  return finish(c);
+}
+
 function metalTexture(): THREE.Texture {
   const S = 256;
   const c = makeCanvas(S);
@@ -402,6 +450,12 @@ export function getTexture(kind: TexKind): THREE.Texture {
       break;
     case 'tileDark':
       tex = tileTexture('#b3b4be', '#8f909c', '#e2e2e8', '#7e8090', 0.6);
+      break;
+    case 'arena':
+      tex = arenaTexture(false);
+      break;
+    case 'arenaDark':
+      tex = arenaTexture(true);
       break;
     case 'trim':
       tex = trimTexture();

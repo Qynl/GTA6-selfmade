@@ -163,6 +163,11 @@ export class WeaponSystem {
     return base + this.bloom + movement * (1 - this.adsT * 0.65);
   }
 
+  /** Point hitscan and grenade collision at the map the player is on. */
+  setWorld(world: CollisionWorld): void {
+    this.deps.world = world;
+  }
+
   snapshot(): WeaponSnapshot {
     const w = this.weapon;
     const state = this.ammo.get(w.id)!;

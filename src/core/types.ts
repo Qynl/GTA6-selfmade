@@ -66,7 +66,7 @@ export interface WeaponStats {
 /* World                                                                      */
 /* ------------------------------------------------------------------------- */
 
-export type MatKind = 'tile' | 'tileDark' | 'trim' | 'metal' | 'glass' | 'gold' | 'accent' | 'pad' | 'red';
+export type MatKind = 'tile' | 'tileDark' | 'trim' | 'metal' | 'glass' | 'gold' | 'accent' | 'pad' | 'red' | 'arena' | 'arenaDark';
 
 export interface BoxDef {
   /** Centre of the box in metres. */
@@ -76,8 +76,10 @@ export interface BoxDef {
   /** Euler rotation in radians (x, y, z). Use x tilt for ramps. */
   rot?: [number, number, number];
   mat?: MatKind;
-  /** Defaults to true. Decorative boxes can set false. */
+  /** Defaults to true. Collision-only boxes can set false. */
   collide?: boolean;
+  /** Defaults to true. Collision-only boxes can set false. */
+  render?: boolean;
   /** Optional emissive strength for glowing pads. */
   glow?: number;
 }
@@ -88,6 +90,8 @@ export interface MapDef {
   boxes: BoxDef[];
   dummySpots: [number, number, number][];
   botSpawns: [number, number, number][];
+  /** Every rendered piece belongs to this group so a map can be swapped in place. */
+  group: THREE.Group;
 }
 
 /* ------------------------------------------------------------------------- */
