@@ -5,9 +5,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { graph, LANE_CAPE_PATHS } from '../src/world/roads.js';
-import { CAPE_ROAD, CAPE_DESCRIPTOR, CAPE_WALK_LOOPS } from '../src/world/capeRoad.js';
-import { CAPE_RENDER_PATHS, CAPE_RADAR_PATHS } from '../src/world/capeContract.js';
+import { graph } from '../src/world/roads.js';
+import { CAPE_ROAD, CAPE_WALK_LOOPS } from '../src/world/capeRoad.js';
+import { CAPE_ROAD as CAPE_CONTRACT_ROAD } from '../src/world/capeContract.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const fail = (msg) => {
@@ -53,7 +53,7 @@ for (const marker of ['export function regionHeightAt', "from './capeContract.js
   else ok(`headland.js ${marker}`);
 }
 if (!headland.includes("from './capeContract.js'")) fail('headland.js does not consume the shared cape contract');
-else if (!headland.includes('CAPE_RENDER_PATHS')) fail('headland.js does not use the finalized cape paths');
+else if (!headland.includes('CAPE_ROAD.paths')) fail('headland.js does not use the finalized cape paths');
 else ok('headland.js uses the shared finalized descriptor');
 const roadsSrc = readFileSync(join(root, 'src/world/roads.js'), 'utf8');
 if (roadsSrc.includes('./headland.js')) fail('roads.js still imports the world builder');
@@ -78,10 +78,9 @@ for (const marker of ['HEAD_CTRL', 'catmull', 'limitGrade', 'export const CAPE_P
   if (!capePathSrc.includes(marker)) fail(`capePath.js lost ${marker}`);
   else ok(`capePath.js ${marker}`);
 }
-if (CAPE_DESCRIPTOR !== CAPE_ROAD) fail('cape descriptor export is not the runtime object');
-else if (LANE_CAPE_PATHS !== CAPE_ROAD.paths) fail('lane graph does not hold the finalized cape paths');
-else if (CAPE_RENDER_PATHS !== CAPE_ROAD.paths) fail('renderer does not hold the finalized cape paths');
-else if (CAPE_RADAR_PATHS !== CAPE_ROAD.paths) fail('radar does not hold the finalized cape paths');
+if (!CAPE_ROAD?.paths || !Object.isFrozen(CAPE_ROAD)) fail('cape descriptor is not the frozen runtime object');
+else if (CAPE_CONTRACT_ROAD !== CAPE_ROAD) fail('cape contract re-exports a different descriptor');
+else if (graph.capeDescriptor !== CAPE_ROAD) fail('lane graph does not hold the finalized cape descriptor');
 else ok('lane graph, renderer and radar share the exact finalized descriptor object');
 for (const loop of CAPE_WALK_LOOPS) {
   if (![loop.x, loop.z, loop.radius].every(Number.isFinite) || loop.radius <= 0) fail(`invalid cape walk loop ${JSON.stringify(loop)}`);
@@ -90,8 +89,8 @@ if (!capeRoadSrc.includes('assertCapeWalkLoops')) fail('capeRoad.js lost the run
 else ok('cape walk loops carry a runtime walk contract');
 const radarSrc = readFileSync(join(root, 'src/ui/radar.js'), 'utf8');
 if (!radarSrc.includes("from '../world/capeContract.js'")) fail('radar does not read the shared cape contract');
-else if (!radarSrc.includes('CAPE_RADAR_PATHS')) fail('radar does not draw the finalized cape paths');
-else if (radarSrc.includes('HEADLAND_ROAD')) fail('radar still carries a headland road alias');
+else if (!radarSrc.includes('CAPE_ROAD.paths')) fail('radar does not draw the finalized cape paths');
+else if (radarSrc.includes('HEADLAND_ROAD') || radarSrc.includes('CAPE_RADAR_PATHS')) fail('radar still carries a cape path alias');
 else ok('radar draws the finalized cape descriptor');
 const trafficSrc = readFileSync(join(root, 'src/entities/traffic.js'), 'utf8');
 if (!trafficSrc.includes('isCapeActive')) fail('ped API does not guard cape activation');

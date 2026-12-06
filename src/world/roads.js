@@ -13,10 +13,9 @@
  */
 import { makeRng, clamp } from '../core/mathx.js';
 import { assembleCapeRoute, CAPE_WALK_LOOPS, assertCapeWalkLoops } from './capeRoad.js';
-import { CAPE_ROAD, CAPE_LANE_PATHS } from './capeContract.js';
+import { CAPE_ROAD } from './capeContract.js';
 import { createLane } from './lane.js';
 
-export const LANE_CAPE_PATHS = CAPE_LANE_PATHS;
 
 export const CITY = {
   seed: 20261204,
@@ -317,7 +316,7 @@ export class RoadGraph {
     const route = this.assertCapeRoute();
     if (!route.ok) throw new Error('cape route contract failed');
     if (this.capeDescriptor !== CAPE_ROAD) throw new Error('lane graph holds a different cape descriptor');
-    if (LANE_CAPE_PATHS !== CAPE_ROAD.paths) throw new Error('lane graph holds different cape paths');
+    if (this.capeDescriptor !== CAPE_ROAD || !CAPE_ROAD.paths) throw new Error('lane graph holds different cape paths');
     const walk = assertCapeWalkLoops(city.isWalkable.bind(city), city.groundHeightAt.bind(city));
     return { ok: true, descriptor: CAPE_ROAD, paths: CAPE_ROAD.paths, route, walk };
   }

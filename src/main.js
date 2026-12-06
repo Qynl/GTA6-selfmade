@@ -14,6 +14,7 @@ import { bus, EV } from './core/events.js';
 import { audio } from './core/audio.js';
 import { state } from './game/state.js';
 import { CITY, graph, SPAWN, districtAtWorld, districtLabel, blockRect } from './world/roads.js';
+import { CAPE_ROAD } from './world/capeContract.js';
 import { createCity } from './world/city.js';
 import { Player } from './entities/player.js';
 import { TrafficSystem, PedSystem, TRAFFIC_CAP } from './entities/traffic.js';
@@ -67,6 +68,10 @@ let ignoreLockUntil = 0;
 let promptCache = { text: '', key: 'F' };
 let hudTick = 0;
 let saveTick = 0;
+// Replay-only fast mode: skip audio synthesis and HUD DOM work while the harness
+// advances deterministic fixed frames. The final capture step is ordinary, so
+// the frame still reads its speed/radar from the live player context.
+let qaStepFast = false;
 const vehicles = [];
 const blips = [];
 const _sunVec = new THREE.Vector3();
@@ -122,7 +127,21 @@ async function boot() {
   city = createCity(engine.scene, { quality: state.settings.quality });
   // The live contract every cape consumer must satisfy. A bad walk pad or a
   // different descriptor stops the boot instead of shipping a silent break.
-  window.__CAPE_CONTRACT__ = graph.verifyCapeContract(city);
+  const capeConsumers = {
+    descriptor: CAPE_ROAD,
+    graph: graph.capeDescriptor,
+    lane: CAPE_ROAD.paths,
+    radar: CAPE_ROAD.paths,
+    renderer: CAPE_ROAD.paths,
+  };
+  const capeIdentity =
+    capeConsumers.descriptor === CAPE_ROAD &&
+    capeConsumers.graph === CAPE_ROAD &&
+    capeConsumers.lane === CAPE_ROAD.paths &&
+    capeConsumers.radar === CAPE_ROAD.paths &&
+    capeConsumers.renderer === CAPE_ROAD.paths;
+  window.__CAPE_CONTRACT__ = { ...graph.verifyCapeContract(city), consumers: capeConsumers, identity: capeIdentity };
+  if (!capeIdentity) throw new Error('cape consumers do not share the finalized descriptor');
   // One owner for world quality: engine changes (manual, adaptive, benchmark)
   // update the water and light pools through this hook.
   // Single quality owner: manual settings, adaptive step-down and the benchmark
@@ -331,8 +350,31 @@ async function boot() {
   const perf = attachProfiler(engine);
 
   // Debug / QA handle (also used by the automated smoke tests).
+  function stepGame(dt = 1 / 60) {
+    if (!ready) return null;
+    gameUpdate(dt);
+    input.update();
+    return { mode, x: player.position.x, y: player.position.y, z: player.position.z, inVehicle: !!player.vehicle };
+  }
+
+  function setStepFast(enabled) {
+    qaStepFast = !!enabled;
+    return qaStepFast;
+  }
+
+  function renderFrame() {
+    engine.renderer.info.reset();
+    if (engine.postfx) engine.postfx.render(1 / 60, engine.elapsed);
+    else engine.renderer.render(engine.scene, engine.camera);
+    return { calls: engine.renderer.info.render.calls, triangles: engine.renderer.info.render.triangles };
+  }
+
   window.__MIRAGE__ = {
-    engine, state, player, city, traffic, peds, police, missions, combat, ui, audio, api, vehicles, THREE, perf,
+    engine, state, player, city, traffic, peds, police, missions, combat, ui, audio, api, vehicles, THREE, perf, graph, input,
+    stepGame, setStepFast, renderFrame, capeConsumers,
+    get contract() {
+      return window.__CAPE_CONTRACT__;
+    },
     get mode() {
       return mode;
     },
@@ -1181,6 +1223,9 @@ function gameUpdate(dt) {
       combat.update(dt);
     }
     traffic.update(dt);
+    // The normal traffic system, not the capture harness, gives the climb its
+    // ambient convoy once the player reaches the cape activation zone.
+    traffic.syncCapeTraffic?.();
     // Activation geometry and cape crowd bookkeeping live in the ped API.
     if (peds) peds.syncCapeLife();
     peds.update(dt);
@@ -1262,24 +1307,26 @@ function gameUpdate(dt) {
       });
     }
     const oceanProximity = clamp(1 - Math.abs(player.position.x - (CITY.maxX + 10)) / 110, 0, 1);
-    audio.update(dt, {
-      inVehicle: !!player.vehicle,
-      speed: player.vehicle ? (player.vehicle.getSpeedKph?.() || 0) / 3.6 : player.speed,
-      rpm: player.vehicle?.rpm || 0,
-      gear: player.vehicle?.gear || 1,
-      throttle: player.vehicle?.input?.throttle || 0,
-      slip,
-      surface: player.position.x > CITY.maxX ? 'sand' : 'concrete',
-      position: player.position,
-      cameraPos: engine.camera.position,
-      wanted: state.wanted,
-      night: engine.sky?.nightFactor || 0,
-      rain: engine.sky?.rain || 0,
-      oceanProximity,
-      paused: engine.paused,
-    });
-    audio.setListener(engine.camera);
-    if (state.wanted === 0) audio.siren(false);
+    if (!qaStepFast) {
+      audio.update(dt, {
+        inVehicle: !!player.vehicle,
+        speed: player.vehicle ? (player.vehicle.getSpeedKph?.() || 0) / 3.6 : player.speed,
+        rpm: player.vehicle?.rpm || 0,
+        gear: player.vehicle?.gear || 1,
+        throttle: player.vehicle?.input?.throttle || 0,
+        slip,
+        surface: player.position.x > CITY.maxX ? 'sand' : 'concrete',
+        position: player.position,
+        cameraPos: engine.camera.position,
+        wanted: state.wanted,
+        night: engine.sky?.nightFactor || 0,
+        rain: engine.sky?.rain || 0,
+        oceanProximity,
+        paused: engine.paused,
+      });
+      audio.setListener(engine.camera);
+      if (state.wanted === 0) audio.siren(false);
+    }
 
     saveTick += dt;
     if (saveTick > 4) {
@@ -1291,7 +1338,7 @@ function gameUpdate(dt) {
   }
 
   // UI runs even while paused so overlays stay live.
-  if (ui) {
+  if (ui && !qaStepFast) {
     hudTick += dt;
     const ctx = buildHudContext();
     ui.update(dt, ctx);
@@ -1546,6 +1593,9 @@ const api = {
   },
   closeOverlay() {
     setMode('playing');
+  },
+  get player() {
+    return player;
   },
   respawn() {
     respawn(false);

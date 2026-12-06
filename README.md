@@ -129,8 +129,10 @@ Your cash, rank, weapons and position are saved automatically in `localStorage`.
 ## Build & deploy to GitHub Pages
 
 ```bash
-npm run build     # outputs dist/
-npm run preview   # verify the production bundle locally
+npm ci               # once, on a clean checkout
+npm run build        # outputs dist/
+npm run preview      # verify the production bundle locally
+npm run cape:replay  # build + replay the cape drive + validate docs/cape-traffic.*
 ```
 
 1. Push this repository to GitHub.
@@ -156,14 +158,17 @@ The graphics settings (pause menu or phone) offer **Performance / Balanced / Hig
 | Ultra | 1.5 | 4096 | on | 12 | 24 | 116 | 1300 m |
 
 Traffic is capped at 24 detailed cars. At Balanced the measured full frame at the Oceanfront spawn,
-looking south along the coast, is **368 draw calls / 3.769 M triangles at 1280 × 720** with 16 cars,
-80 pedestrians and near-only pedestrian shadow casters, including the shadow pass. At the matched
-16-car / 32-ped crowd the same full frame is **320 draws / 3.578 M**. These are the only city
-performance rows this build reproduces with the fixed camera below; older scene comparisons are
-not mixed into the headline. Cape villas, palms and terrace detail cull beyond 650 m at Balanced;
+looking south along the coast, is **286 draw calls / 3.784 M triangles at 1280 × 720** with 16 cars,
+80 pedestrians and near-only pedestrian shadow casters, including the shadow pass. These are the
+only city performance rows this build reproduces with the fixed camera below; older scene
+comparisons are not mixed into the headline. Cape villas, palms and terrace detail cull beyond 650 m at Balanced;
 the terrain, climbing roads, causeway and live traffic stay visible. The cloud host has a virtual
 adapter with no GPU, so its FPS is not a real-GPU result; draw calls, triangle counts and CPU time
-are. See [PERF.md](PERF.md) for the caveat and exact camera recipe.
+are. See [PERF.md](PERF.md) for the caveat and exact camera recipe. `npm run cape:replay` builds first, then starts a
+fresh browser context, uses only real keyboard events to walk to the parked gate sedan and hold
+throttle up the cape, writes `docs/cape-traffic.png` and its live JSON proof, then reruns the
+16-car wheel/turnaround/follow-gap/carjack/collision suite, the descriptor/walk assertions and the
+1280 × 720 Balanced city measurement from that same build, and finishes with `npm run check`.
 
 Pedestrians cull at 95 m. The static city is merged into one mesh per material (39 draws instead of
 1049), every shop sign is baked into a single atlas (1 draw instead of 168), and parked cars are

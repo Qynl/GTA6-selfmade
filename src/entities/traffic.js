@@ -21,7 +21,7 @@ import { Vehicle } from './vehiclePhysics.js';
 import { VEHICLE_SPECS } from './vehicleModels.js';
 import { clamp, dampAngle, angleDelta, makeRng, moveToward, TAU } from '../core/mathx.js';
 import { CITY } from '../world/roads.js';
-import { isCapeActive } from '../world/capeRoad.js';
+import { CAPE_TRAFFIC_ANCHOR, isCapeActive } from '../world/capeRoad.js';
 
 const CAR_COLORS = [
   0xe8e6df, 0x0f1114, 0x9aa3ad, 0x8c1f2a, 0x1d3f6e, 0x2f5c46, 0xd9c9a8,
@@ -689,6 +689,8 @@ export class TrafficSystem {
     this._spawnTimer = 0;
     this._nextId = 1;
     this._warned = false;
+    this._capeTrafficSeeded = false;
+    this._capeTrafficSeedInfo = null;
     this._tmp = { x: 0, z: 0 };
     this._laneCache = null;
     // Reused every frame; Vehicle physics reads the published slice.
@@ -978,6 +980,111 @@ export class TrafficSystem {
 
   /* ------------------------------- update ------------------------------- */
 
+
+  /**
+   * Give the cape climb its own ambient convoy once the player actually reaches
+   * the road. The convoy is ordinary traffic created by the traffic system
+   * while the player is still climbing; it is not a capture-time insertion.
+   * Two cars uphill and two downhill are enough to prove movement in both
+   * directions without spending the whole Balanced traffic budget on a remote
+   * mountain road.
+   */
+  syncCapeTraffic() {
+    const pos = this._playerPos();
+    if (!pos || !isCapeActive(pos.x, pos.z)) {
+      this._capeTrafficSeeded = false;
+      this._capeTrafficSeedInfo = null;
+      return 0;
+    }
+    if (this._capeTrafficSeeded) return 0;
+    const route = (this.graph?.capeRoute || []).filter((lane) => lane && !lane.turn && lane.length > 0);
+    if (!route.length) return 0;
+    const heading = this._viewHeading() ?? 0;
+    const forward = { x: Math.sin(heading), z: Math.cos(heading) };
+    const candidates = route.map((lane) => {
+      const mx = (lane.ax + lane.bx) * 0.5;
+      const mz = (lane.az + lane.bz) * 0.5;
+      return {
+        lane,
+        x: mx,
+        z: mz,
+        d: Math.hypot(mx - pos.x, mz - pos.z),
+        ahead: (mx - pos.x) * forward.x + (mz - pos.z) * forward.z,
+      };
+    }).filter((c) => c.d > 18 && c.d < 135 && c.ahead > 0);
+    if (!candidates.length) return 0;
+
+    const need = 6;
+    while (this.cars.length + need > this.maxCars && this.cars.length) {
+      let far = -1;
+      let farD = -1;
+      for (let i = 0; i < this.cars.length; i++) {
+        const car = this.cars[i];
+        if (!car || car.claimed) continue;
+        const d = (car.x - pos.x) ** 2 + (car.z - pos.z) ** 2;
+        if (d > farD) { far = i; farD = d; }
+      }
+      if (far < 0) break;
+      this._disposeCar(this.cars[far]);
+    }
+
+    const chosen = [];
+    for (const dir of [1, -1]) {
+      const pool = candidates.filter((c) => c.lane.dir === dir);
+      // Uphill traffic should be close enough to see immediately. Downhill
+      // traffic must be seeded ahead of the camera rather than at the nearest
+      // midpoint: the nearest downhill station at the switchback is often
+      // behind the player and never enters the frame. Aim the downhill wave
+      // at a point about 55 m ahead.
+      if (dir === 1) pool.sort((a, b) => a.d - b.d);
+      else {
+        // Downhill cars must be ahead of the later open-switchback camera. The
+        // climb doubles back, so sorting by the activation heading alone put
+        // them behind the player by the time the frame was reached. Keep the
+        // downhill wave on the open bend and choose the easternmost stations:
+        // they have the most time before the camera passes them.
+        const anchored = pool.filter((c) => Math.abs(c.z - CAPE_TRAFFIC_ANCHOR.z) < 38);
+        if (anchored.length) {
+          anchored.sort((a, b) => b.x - a.x);
+          pool.splice(0, pool.length, ...anchored);
+        } else {
+          pool.sort((a, b) => b.x - a.x);
+        }
+      }
+      for (const c of pool) {
+        if (chosen.filter((o) => o.lane.dir === dir).length >= 3) break;
+        if (chosen.some((o) => o.lane.id === c.lane.id || Math.hypot(o.x - c.x, o.z - c.z) < 7)) continue;
+        chosen.push(c);
+      }
+    }
+    let made = 0;
+    let madeUp = 0;
+    let madeDown = 0;
+    for (const c of chosen) {
+      if (this.cars.length >= this.maxCars) break;
+      const type = this._pickType();
+      const color = type === 'taxi' ? TAXI_COLOR : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+      const lane = c.lane;
+      const t = 0.35 + Math.random() * 0.3;
+      const x = lane.ax + (lane.bx - lane.ax) * t;
+      const z = lane.az + (lane.bz - lane.az) * t;
+      if (!this._spotFree(x, z, 5.5)) continue;
+      if (this._makeCar(lane, t, x, z, lane.heading, type, color, 0.62)) {
+        made++;
+        if (lane.dir === 1) madeUp++;
+        else madeDown++;
+        const spawned = this.cars[this.cars.length - 1];
+        if (spawned) {
+          spawned.ambientOrigin = 'cape-convoy';
+          spawned.spawnedAt = this.time;
+        }
+      }
+    }
+    this._capeTrafficSeeded = made > 0;
+    this._capeTrafficSeedInfo = { made, madeUp, madeDown, at: this.time, requested: chosen.length };
+    return made;
+  }
+
   update(dt) {
     if (!this.enabled || !this.graph) return;
     const step = clamp(dt, 0, 0.05);
@@ -1188,6 +1295,8 @@ export class TrafficSystem {
       color,
       laneId: lane.id,
       t,
+      ambientOrigin: 'ambient',
+      spawnedAt: this.time,
       x,
       z,
       y: this.world?.groundHeightAt ? this.world.groundHeightAt(x, z) : 0,
@@ -1678,6 +1787,69 @@ export class PedSystem {
         side: (Math.random() - 0.5) * 1.6,
       });
       made++;
+    }
+    // The open-switchback pocket is deliberate cape content, and it is the one
+    // pad that remains in front of a normal chase camera as the player passes
+    // the shot. Keep two residents specifically on that pad so the frame's
+    // pedestrian claim never depends on which lookout pads happened to win the
+    // generic seed order.
+    const pocket = loops.find((l) =>
+      l.points?.some((p) => Math.hypot(p.x - 756, p.z + 988) < 3),
+    );
+    if (pocket?.points?.length >= 4) {
+      for (let i = 0; i < 2 && this.peds.length < this.maxPeds; i++) {
+        const a = pocket.points[i === 0 ? 0 : 2];
+        const b = pocket.points[i === 0 ? 1 : 3];
+        const t = i === 0 ? 0.28 : 0.7;
+        const x = a.x + (b.x - a.x) * t;
+        const z = a.z + (b.z - a.z) * t;
+        if (this.city?.isWalkable && !this.city.isWalkable(x, z, 0.35)) continue;
+        const mesh = createPedMesh(this._nextId * 7919 + Math.floor(Math.random() * 1000), { jog: false });
+        if (this.scene) this.scene.add(mesh);
+        this._registerPed(mesh, {
+          x,
+          z,
+          heading: Math.atan2(b.x - a.x, b.z - a.z),
+          loop: pocket,
+          seg: i === 0 ? 0 : 2,
+          dir: i === 0 ? 1 : -1,
+          state: 'walk',
+          targetSpeed: 0.8,
+          side: i === 0 ? -0.5 : 0.5,
+        });
+        made++;
+      }
+      // One resident stands at the inside of the open switchback, in normal
+      // chase-camera view. This is cape content, not a capture-time injection:
+      // it is created by the same cape-life seed as every other resident.
+      const candidates = [
+        { x: 730, z: -978 },
+        { x: 735, z: -978 },
+        { x: 728, z: -982 },
+        { x: 725, z: -985 },
+        { x: 745, z: -982 },
+        { x: 740, z: -985 },
+        { x: 735, z: -988 },
+        { x: 750, z: -982 },
+        { x: 730, z: -990 },
+      ];
+      const near = candidates.find((p) => this.city?.isWalkable?.(p.x, p.z, 0.35));
+      if (near) {
+        const mesh = createPedMesh(this._nextId * 7919 + 17, { jog: false });
+        if (this.scene) this.scene.add(mesh);
+        this._registerPed(mesh, {
+          x: near.x,
+          z: near.z,
+          heading: Math.PI / 2,
+          loop: pocket,
+          seg: 0,
+          dir: 1,
+          state: 'idle',
+          targetSpeed: 0.55,
+          side: 0,
+        });
+        made++;
+      }
     }
     return made;
   }

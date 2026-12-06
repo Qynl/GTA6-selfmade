@@ -7,13 +7,12 @@
  * No DOM work at import time.
  */
 import { CITY, blockRect, districtAt, roadX, roadZ } from '../world/roads.js';
-import { CAPE_ROAD, CAPE_RADAR_PATHS } from '../world/capeContract.js';
+import { CAPE_ROAD } from '../world/capeContract.js';
 import { REGION } from '../world/capeTerrain.js';
 import { regionHeightAt } from '../world/headland.js';
-export const RADAR_CAPE_PATHS = CAPE_RADAR_PATHS;
-const HEAD_ROAD = CAPE_RADAR_PATHS.head;
-const ISLAND_ROAD = CAPE_RADAR_PATHS.island;
-const CAUSEWAY = CAPE_RADAR_PATHS.causeway;
+const HEAD_ROAD = CAPE_ROAD.paths.head;
+const ISLAND_ROAD = CAPE_ROAD.paths.island;
+const CAUSEWAY = CAPE_ROAD.paths.causeway;
 
 const TAU = Math.PI * 2;
 

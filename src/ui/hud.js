@@ -598,7 +598,13 @@ export function createUI(api = {}) {
   function update(dt, ctx) {
     lastCtx = ctx;
     if (!ctx) return;
-    const p = ctx.player || {};
+    // The HUD always reads the live player, not a context snapshot that a
+    // paused/early frame may have left behind. This is what keeps the speedo
+    // and radar correct by construction during a replay or a normal frame.
+    const live = api.player;
+    const p = live
+      ? { ...(ctx.player || {}), x: live.position.x, z: live.position.z, heading: live.heading, vehicle: live.vehicle }
+      : (ctx.player || {});
     const vehicle = p.vehicle || null;
 
     // clock/district

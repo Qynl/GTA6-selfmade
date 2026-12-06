@@ -20,7 +20,14 @@ export const CAPE_ROAD = Object.freeze({
 });
 
 /** The same object consumers compare against; exported for runtime contracts. */
-export const CAPE_DESCRIPTOR = CAPE_ROAD;
+
+/**
+ * Open switchback anchor used by the ambient cape convoy. It is scenery, not a
+ * capture target: the traffic system seeds ordinary cars on the downhill lanes
+ * around this bend when the player first activates the cape, long before the
+ * open-switchback shot is reached.
+ */
+export const CAPE_TRAFFIC_ANCHOR = { x: 790, z: -988 };
 
 /** The two places where the cape resident crowd wakes up. */
 export const CAPE_ACTIVATION = [

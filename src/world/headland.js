@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { M } from '../core/materials.js';
 import { makeRng } from '../core/mathx.js';
-import { CAPE_ROAD, CAPE_RENDER_PATHS } from './capeContract.js';
+import { CAPE_ROAD } from './capeContract.js';
 import {
   REGION,
   ISL,
@@ -15,7 +15,6 @@ import {
   lerp,
 } from './capeTerrain.js';
 export { REGION };
-export const HEADLAND_CAPE_PATHS = CAPE_RENDER_PATHS;
 const ROAD_SURFACE = CAPE_ROAD.elevation.clearance;
 
 const TAU = Math.PI * 2;
@@ -49,9 +48,9 @@ function nearestOnPath(path, x, z) {
   return { dist: best, y: bestY };
 }
 
-const HEAD_PATH = CAPE_RENDER_PATHS.head;
-const ISLAND_PATH = CAPE_RENDER_PATHS.island;
-const BRIDGE_PATH = CAPE_RENDER_PATHS.causeway;
+const HEAD_PATH = CAPE_ROAD.paths.head;
+const ISLAND_PATH = CAPE_ROAD.paths.island;
+const BRIDGE_PATH = CAPE_ROAD.paths.causeway;
 const BRIDGE_WIDTH = BRIDGE_PATH.width;
 
 

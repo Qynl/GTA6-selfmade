@@ -13,10 +13,11 @@ laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is 
 - AI traffic follows the cape coast road through 356 short lane stations in both directions; cars
   are spawned and culled by the shared 250 m distance policy, not a cape-only system.
 - Camera rig stays fixed for the city pair: player at the Oceanfront spawn (879.4, -190, heading
-  0.12, looking south along the coast), camera 6 m behind (north) and 4 m above, looking 14 m ahead,
-  FOV 62; 16 cars use the normal avenue seed, 80 pedestrians are seeded around the spawn; counts are
-  read after `city.update()` applies the same culling and one `composer.render()` from a reset
-  `renderer.info`.
+  0.12, looking south along the coast), camera 6 m behind (north) at (878.68, 4.13, -195.96) and
+  4 m above, looking 14 m ahead, FOV 62; the matrix row freezes 16 normal detailed sedans and 80
+  normal pedestrians in front of the spawn so placement cannot move the count; counts are read
+  as the maximum of eight `composer.render()` frames, each starting from a reset `renderer.info`.
+  The same numbers are emitted by `npm run cape:replay` and recorded in `docs/cape-traffic.json`.
 - Only the city matrix below is quoted from this build. Earlier cape and pre-refactor scenes used a
   different population/culling state and are not presented as comparable numbers here.
 - Visible seated drivers in every traffic car; real pedestrian shadows only within 34 m, blob
@@ -30,10 +31,9 @@ laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is 
 
 | Metric | Value |
 |---|---|
-| Draw calls (incl. shadow pass) | **368**, measured with the full Balanced crowd |
-| Triangles submitted | **3.769 M**, measured with the full Balanced crowd |
-| Matched 16 cars / 32 peds | **320 draws / 3.578 M triangles** |
-| Shader programs | ~97 after the vehicle/material pass |
+| Draw calls (incl. shadow pass) | **286**, measured with the full Balanced crowd |
+| Triangles submitted | **3.784 M**, measured with the full Balanced crowd |
+| Shader programs | **74** after the vehicle/material pass |
 | Traffic | 16 cars, high-LOD bodies |
 | Pedestrians | 80 |
 | Real-GPU FPS | **not measured** |
@@ -44,10 +44,11 @@ Do not treat any FPS number from this machine as a 60 fps proof.
 
 ## Reproduction
 
-These are the only performance rows quoted for this build. The fixed camera above, 16 cars, the
-specified pedestrian count and one reset `renderer.info` frame reproduce them. Exact car and
-pedestrian placement can move the count by a few draws; no older build's numbers are mixed into
-this table because its scene and culling state differed.
+These are the only performance rows quoted for this build. `npm run cape:replay` reproduces them
+from a fresh page: the fixed camera above, 16 normal detailed sedans and 80 normal pedestrians in
+front of the spawn, and one reset `renderer.info` frame. The placement is fixed only for the
+performance matrix; the cape capture itself remains a live ambient drive. No older build's numbers
+are mixed into this table because its scene and culling state differed.
 
 ## Why the budget moved
 
