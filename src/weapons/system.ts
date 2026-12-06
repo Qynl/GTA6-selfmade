@@ -6,6 +6,7 @@ import type {
   BotEntity,
   BotManagerAPI,
   EffectsAPI,
+  RemoteTargetAPI,
   SlotView,
   ViewmodelAPI,
   WeaponId,
@@ -22,6 +23,11 @@ export interface WeaponDeps {
   player: Player;
   bots: BotManagerAPI;
   effects: EffectsAPI;
+  /** Only present in an online duel; absent in the training range and local duels. */
+  remote?: RemoteTargetAPI;
+  onRemoteHit?: (damage: number, head: boolean) => void;
+  /** Mirrors every trigger pull to the relay for the opponent's tracers. */
+  onShot?: (origin: THREE.Vector3, dir: THREE.Vector3, weapon: WeaponStats) => void;
   audio: AudioAPI;
   viewmodel: ViewmodelAPI;
   world: CollisionWorld;
@@ -75,6 +81,11 @@ export class WeaponSystem {
   private scoped = false;
   private hitmarkerT = 0;
   private hitmarkerCrit = false;
+  /** Extra cone from sustained fire; decays when you stop shooting. */
+  private bloom = 0;
+  private sinceShot = 99;
+  /** Deterministic recoil pattern index, like the AR's ladder in Rivals. */
+  private recoilShot = 0;
   private burstLeft = 0;
   private burstTimer = 0;
   private quickReturnT = 0;
@@ -92,7 +103,9 @@ export class WeaponSystem {
   onDamage: ((amount: number, head: boolean) => void) | null = null;
   onShake: ((amount: number) => void) | null = null;
   onFire: (() => void) | null = null;
+  onShot: ((origin: THREE.Vector3, dir: THREE.Vector3, weapon: WeaponStats) => void) | null = null;
   onGrenadeExplode: ((pos: THREE.Vector3) => void) | null = null;
+  onAction: ((kind: 'melee' | 'grenade') => void) | null = null;
 
   constructor(private deps: WeaponDeps, loadout: Record<WeaponSlot, WeaponId>) {
     this.loadout = { ...loadout };
@@ -137,7 +150,17 @@ export class WeaponSystem {
 
   get currentSpread(): number {
     const w = this.weapon;
-    return w.ranged ? w.spread + (w.adsSpread - w.spread) * this.adsT : 0;
+    if (!w.ranged) return 0;
+    const base = w.spread + (w.adsSpread - w.spread) * this.adsT;
+    // Hip-fire while moving (and especially while airborne) is punished, which
+    // is what makes stopping to shoot and ADS-ing mid-range worthwhile.
+    const p = this.deps.player;
+    const movement = p.sliding
+      ? 0.012
+      : !p.onGround
+        ? 0.021
+        : clamp(p.speed / TUNING.sprintSpeed, 0, 1) * 0.0085;
+    return base + this.bloom + movement * (1 - this.adsT * 0.65);
   }
 
   snapshot(): WeaponSnapshot {
@@ -226,12 +249,16 @@ export class WeaponSystem {
     this.cooldown = Math.max(this.cooldown, 0.02);
     if (w.id !== this.equipped) {
       this.equipped = w.id;
-      this.equipT = 0.26;
+      // Rivals lists a 0.65 s equip cooldown on the AR; melee is intentionally
+      // snappy so quick-melee combos still work.
+      this.equipT = w.slot === 'melee' ? 0.22 : 0.65;
       this.adsT = 0;
       this.scoped = false;
       this.deps.viewmodel.setWeapon(w.id);
       this.deps.viewmodel.setScope(false);
       this.deps.audio.equip(w.id);
+      // Swapping onto fists/bow mid-air re-arms the double jump (see Player).
+      if (w.doubleJump) this.deps.player.allowSwapJump();
     }
     this.slotIndex = SLOT_ORDER.indexOf(w.slot);
   }
@@ -249,6 +276,7 @@ export class WeaponSystem {
     this.deps.viewmodel.setWeapon(meleeId);
     this.deps.viewmodel.melee();
     this.deps.audio.equip(meleeId);
+    if (melee.doubleJump) this.deps.player.allowSwapJump();
     this.performMelee(melee);
   }
 
@@ -274,6 +302,11 @@ export class WeaponSystem {
     this.equipT = Math.max(0, this.equipT - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.hitmarkerT = Math.max(0, this.hitmarkerT - dt);
+    this.sinceShot += dt;
+    // Bloom recovers quickly (Rivals rewards tapping and bursting).
+    this.bloom = damp(this.bloom, 0, 9, dt);
+    if (this.bloom < 0.0002) this.bloom = 0;
+    if (this.sinceShot > 0.32) this.recoilShot = 0;
 
     // Quick melee / quick utility (F / G): a temporary weapon switch with an
     // automatic return, available even while the gun is on cooldown.
@@ -429,6 +462,7 @@ export class WeaponSystem {
     const eye = player.eye(_v1);
     const baseDir = player.aimDirection(_v2);
     const spread = this.currentSpread;
+    this.onShot?.(eye, baseDir, w);
 
     // Muzzle position for tracers.
     const muzzle = this.deps.viewmodel.muzzle(_v3);
@@ -442,6 +476,8 @@ export class WeaponSystem {
     let anyHit = false;
     let anyCrit = false;
     let killedAny = false;
+    let remoteDamage = 0;
+    let remoteHead = false;
 
     for (let i = 0; i < pellets; i++) {
       const dir = _v4.copy(baseDir);
@@ -459,10 +495,24 @@ export class WeaponSystem {
       }
 
       const botHit = this.deps.bots.raycast(eye, dir, 220);
+      const remoteHit = this.deps.remote?.raycast(eye, dir, 220) ?? null;
       const worldHit = this.deps.world.raycast(eye, dir, 220);
       let endDist = 160;
       if (worldHit) endDist = worldHit.dist;
-      if (botHit && botHit.dist <= endDist) {
+      if (remoteHit && remoteHit.dist <= endDist && (!botHit || remoteHit.dist < botHit.dist)) {
+        endDist = remoteHit.dist;
+        anyHit = true;
+        anyCrit = anyCrit || remoteHit.head;
+        remoteHead = remoteHead || remoteHit.head;
+        const base = damageAtRange(w, remoteHit.dist);
+        const dmg = Math.max(1, base * (remoteHit.head ? w.critMult : 1));
+        this.shotsHit += 1;
+        this.damageDealt += dmg;
+        remoteDamage += dmg;
+        this.deps.effects.blood(remoteHit.point, dir);
+        this.deps.effects.damageNumber(remoteHit.point, Math.round(dmg), remoteHit.head);
+        this.onDamage?.(Math.round(dmg), remoteHit.head);
+      } else if (botHit && botHit.dist <= endDist) {
         endDist = botHit.dist;
         anyHit = true;
         anyCrit = anyCrit || botHit.head;
@@ -475,13 +525,15 @@ export class WeaponSystem {
         const killed = this.deps.bots.damage(botHit.bot, dmg, botHit.head);
         this.onDamage?.(Math.round(dmg), botHit.head);
         const first = this.firstHitAt.get(botHit.bot.id);
-        if (first === undefined) this.firstHitAt.set(botHit.bot.id, this.elapsed);
+        // A fresh engagement after a lull starts a new TTK window; otherwise a
+        // bot poked 15 s ago would report a 16 s kill.
+        if (first === undefined || this.elapsed - first > 4) this.firstHitAt.set(botHit.bot.id, this.elapsed);
         if (killed) {
           killedAny = true;
           const started = this.firstHitAt.get(botHit.bot.id);
           if (started !== undefined) {
             const ttk = this.elapsed - started;
-            if (ttk > 0.02 && (this.bestTTK === 0 || ttk < this.bestTTK)) this.bestTTK = ttk;
+            if (ttk > 0.02 && ttk < 3.5 && (this.bestTTK === 0 || ttk < this.bestTTK)) this.bestTTK = ttk;
           }
           this.firstHitAt.delete(botHit.bot.id);
           this.deps.effects.killBurst(botHit.point);
@@ -494,11 +546,27 @@ export class WeaponSystem {
       this.deps.effects.tracer(muzzle, _v8.copy(eye).addScaledVector(dir, endDist), 0xfff1b8, 0.016);
     }
 
-    // Recoil + feedback.
-    const adsFactor = 1 - this.adsT * 0.45;
-    player.addRecoil(w.recoil * (w.id === 'shotgun' ? 0.7 : 1) * adsFactor, w.recoilYaw * adsFactor);
-    this.onShake?.(w.recoil * 0.045 * adsFactor);
+    // Bloom grows with sustained fire and is capped per weapon.
+    const bloomCfg = BLOOM[w.id];
+    if (bloomCfg) this.bloom = Math.min(bloomCfg[1], this.bloom + bloomCfg[0]);
+    this.sinceShot = 0;
+
+    // Recoil + feedback. The horizontal term follows a fixed ladder, so the
+    // spray pattern is learnable instead of random.
+    const adsFactor = 1 - this.adsT * 0.5;
+    const idx = this.recoilShot % RECOIL_PATTERN.length;
+    this.recoilShot++;
+    const vert = w.recoil * RECOIL_PATTERN[idx].v * (w.id === 'shotgun' ? 0.7 : 1) * adsFactor;
+    const horiz = w.recoilYaw * RECOIL_PATTERN[idx].h * adsFactor;
+    player.addRecoil(vert, horiz);
+    this.onShake?.(w.recoil * 0.04 * adsFactor);
     this.deps.effects.muzzleFlash(muzzle, baseDir, w.pellets > 1 ? 1.5 : 1);
+
+    if (remoteDamage > 0) {
+      // One aggregate hit per trigger pull; the relay applies it once so a
+      // shotgun blast cannot be counted ten separate times.
+      this.deps.onRemoteHit?.(remoteDamage, remoteHead);
+    }
 
     if (anyHit) {
       this.hitmarkerT = 0.2;
@@ -514,6 +582,7 @@ export class WeaponSystem {
 
   private performMelee(w: WeaponStats): void {
     this.cooldown = w.fireDelay;
+    this.onAction?.('melee');
     const player = this.deps.player;
     const eye = player.eye(_v1);
     const dir = player.aimDirection(_v2);
@@ -535,6 +604,53 @@ export class WeaponSystem {
         best = bot;
         bestHead = dot > 0.92 && Math.abs(toBody.y) > 0.45;
       }
+    }
+
+    // The online opponent uses the same forgiving melee cone as a bot.
+    let remoteBest = false;
+    let remoteHead = false;
+    const remote = this.deps.remote;
+    if (!best && remote?.alive) {
+      const toBody = _v3
+        .set(remote.position.x, remote.position.y + 1.0, remote.position.z)
+        .sub(eye);
+      const dist = toBody.length();
+      if (dist <= range + 0.5) {
+        const dot = toBody.clone().normalize().dot(dir);
+        if (dot >= 0.55) {
+          remoteBest = true;
+          remoteHead = dot > 0.92 && Math.abs(toBody.y) > 0.45;
+        }
+      }
+    }
+
+    if (remoteBest && remote) {
+      let backstab = false;
+      if (w.id === 'knife') {
+        const fwdX = Math.sin(remote.faceYaw);
+        const fwdZ = Math.cos(remote.faceYaw);
+        const toPlayerX = this.deps.player.pos.x - remote.position.x;
+        const toPlayerZ = this.deps.player.pos.z - remote.position.z;
+        const len = Math.hypot(toPlayerX, toPlayerZ) || 1;
+        backstab = (fwdX * toPlayerX + fwdZ * toPlayerZ) / len < -0.35;
+      }
+      const headCrit = remoteHead && w.id !== 'knife';
+      const crit = backstab || headCrit;
+      const dmg = w.damage * (backstab ? 3.75 : headCrit ? w.critMult : 1);
+      const hitPoint = _v3.set(
+        remote.position.x,
+        remote.position.y + (remoteHead ? 1.55 : 1.0),
+        remote.position.z,
+      );
+      this.damageDealt += dmg;
+      this.deps.effects.blood(hitPoint, dir);
+      this.deps.effects.damageNumber(hitPoint, Math.round(dmg), crit);
+      this.hitmarkerT = 0.22;
+      this.hitmarkerCrit = crit;
+      this.deps.audio.meleeHit(crit);
+      this.onDamage?.(Math.round(dmg), crit);
+      this.deps.onRemoteHit?.(dmg, crit);
+      return;
     }
 
     if (!best) {
@@ -601,6 +717,7 @@ export class WeaponSystem {
       weapon: w,
     });
     this.deps.audio.meleeSwing();
+    this.onAction?.('grenade');
     this.onFire?.();
     this.cooldown = Math.max(this.cooldown, 0.6);
     this.getAmmo(w.id).ammo = Math.max(0, this.getAmmo(w.id).ammo - 1);
@@ -669,6 +786,17 @@ export class WeaponSystem {
       if (killed) this.onKill?.(bot, false, g.weapon);
     }
 
+    const remoteDmg = this.deps.remote?.explode(pos, radius, TUNING.grenadeDamage) ?? 0;
+    if (remoteDmg > 0 && this.deps.remote) {
+      this.deps.effects.damageNumber(
+        _v2.set(this.deps.remote.position.x, this.deps.remote.position.y + 1.3, this.deps.remote.position.z),
+        Math.round(remoteDmg),
+        false,
+      );
+      this.onDamage?.(Math.round(remoteDmg), false);
+      this.deps.onRemoteHit?.(remoteDmg, false);
+    }
+
     // Self-knockback only (Rivals: your own explosives deal no self-damage).
     const player = this.deps.player;
     const toPlayer = _v1.set(player.pos.x, player.pos.y + 0.9, player.pos.z).sub(pos);
@@ -711,6 +839,31 @@ export class WeaponSystem {
     (this.grenadeMesh.material as THREE.Material).dispose();
   }
 }
+
+/** Per-shot spread growth, `[per shot, cap]` in radians. */
+const BLOOM: Partial<Record<WeaponId, [number, number]>> = {
+  assault: [0.0026, 0.0155],
+  burst: [0.0032, 0.017],
+  handgun: [0.0038, 0.019],
+  energy: [0.0022, 0.015],
+  revolver: [0.008, 0.02],
+  sniper: [0.02, 0.02],
+  shotgun: [0, 0],
+};
+
+/** Learnable spray ladder: mostly vertical, with the AR's side-to-side sway. */
+const RECOIL_PATTERN = [
+  { v: 1, h: 0 },
+  { v: 1.02, h: 0.55 },
+  { v: 1.05, h: -0.35 },
+  { v: 1.08, h: 0.8 },
+  { v: 1.1, h: -0.65 },
+  { v: 1.12, h: 0.35 },
+  { v: 1.15, h: -0.9 },
+  { v: 1.18, h: 0.5 },
+  { v: 1.2, h: -0.25 },
+  { v: 1.22, h: 0.7 },
+];
 
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();

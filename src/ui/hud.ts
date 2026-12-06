@@ -18,10 +18,12 @@ export class Hud {
   private scopeEl!: HTMLElement;
   private hitEl!: HTMLElement;
   private killToastTimer = 0;
+  private dmgDirTimer = 0;
   private fpsAccum = 0;
   private fpsFrames = 0;
   private displayedFps = 60;
   private lowHealth = false;
+  private netPing: number | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -42,6 +44,11 @@ export class Hud {
             <div class="elim-count" id="elimCount">0</div>
           </div>
           <div class="inf-badge" title="Endless training">∞</div>
+          <div class="duel-score" id="duelScore">
+            <div class="ds-team you"><span>YOU</span><b id="dsYou">0</b></div>
+            <div class="ds-target"><span>FIRST TO</span><b id="dsTarget">5</b><i class="ds-timer" id="dsTimer">1:30</i></div>
+            <div class="ds-team"><span id="dsThemLabel">BOT</span><b id="dsThem">0</b></div>
+          </div>
         </div>
 
         <div class="top-right">
@@ -135,6 +142,14 @@ export class Hud {
 
       <div class="reload-hint" id="reloadHint"><span>RELOADING</span><i id="reloadBar"></i></div>
       <div class="center-prompt" id="centerPrompt"></div>
+
+      <div class="dmg-dir" id="dmgDir"><span></span></div>
+      <div class="cine-bars" id="cineBars"><i></i><i></i></div>
+      <div class="cine-card" id="cineCard">
+        <span class="cine-kicker" id="cineKicker">CINEMATIC</span>
+        <h2 id="cineTitle"></h2>
+        <p id="cineSub"></p>
+      </div>
       <div class="session-stats" id="sessionStats">
         <span>ACCURACY <b id="statAcc">—</b></span>
         <span>BEST TTK <b id="statTtk">—</b></span>
@@ -160,6 +175,42 @@ export class Hud {
     this.$('#elimBest').textContent = String(bestElims);
   }
 
+  /** Switch the top-centre HUD between the range elim badge and duel score. */
+  setDuelMode(on: boolean): void {
+    this.hud.classList.toggle('duel-mode', on);
+  }
+
+  setDuelScore(you: number, them: number): void {
+    this.$('#dsYou').textContent = String(you);
+    this.$('#dsThem').textContent = String(them);
+  }
+
+  setDuelTarget(target: number): void {
+    this.$('#dsTarget').textContent = String(target);
+  }
+
+  private lastDuelTimer = '';
+
+  setDuelTimer(seconds: number): void {
+    const left = Math.max(0, Math.ceil(seconds));
+    const m = Math.floor(left / 60);
+    const s = left % 60;
+    const text = `${m}:${String(s).padStart(2, '0')}`;
+    if (text === this.lastDuelTimer) return;
+    this.lastDuelTimer = text;
+    this.$('#dsTimer').textContent = text;
+  }
+
+  setDuelOpponent(label: string): void {
+    const el = this.$('#dsThemLabel');
+    el.textContent = label.toUpperCase().slice(0, 10);
+  }
+
+  /** null restores the local ping readout; a number shows measured relay RTT. */
+  setPing(ms: number | null): void {
+    this.netPing = ms;
+  }
+
   setStyleSettings(opts: {
     color: string;
     gap: number;
@@ -182,6 +233,11 @@ export class Hud {
 
   show(visible: boolean): void {
     this.hud.classList.toggle('hidden', !visible);
+  }
+
+  /** Hide every gameplay layer but leave the cinematic bars/title card. */
+  setGameplayVisible(visible: boolean): void {
+    this.hud.classList.toggle('cine-only', !visible);
   }
 
   update(s: HudState): void {
@@ -287,13 +343,40 @@ export class Hud {
       this.fpsAccum = 0;
       this.fpsFrames = 0;
       this.$('#fpsText').textContent = `${this.displayedFps}fps`;
-      this.$('#pingText').textContent = `${8 + Math.round(Math.random() * 4)}ms`;
+      this.$('#pingText').textContent =
+        this.netPing !== null ? `${Math.max(1, Math.round(this.netPing))}ms` : `${8 + Math.round(Math.random() * 4)}ms`;
     }
 
     const acc = this.$('#statAcc');
     acc.textContent = s.accuracy > 0 ? `${Math.round(s.accuracy * 100)}%` : '—';
     this.$('#statTtk').textContent = s.bestTTK > 0 ? `${s.bestTTK.toFixed(2)}s` : '—';
     this.$('#statStreak').textContent = String(s.streak);
+  }
+
+  /** Letterbox + title card used by the match intro and the death cam. */
+  showCinematic(on: boolean, title = '', sub = '', kicker = 'CINEMATIC'): void {
+    this.$('#cineBars').classList.toggle('on', on);
+    const card = this.$('#cineCard');
+    card.classList.toggle('on', on && !!title);
+    if (title) this.$('#cineTitle').textContent = title;
+    if (sub) this.$('#cineSub').textContent = sub;
+    this.$('#cineKicker').textContent = kicker;
+  }
+
+  setCinematicText(title: string, sub = ''): void {
+    this.$('#cineTitle').textContent = title;
+    if (sub) this.$('#cineSub').textContent = sub;
+  }
+
+  /** Red arc showing where a shot came from, relative to the camera. */
+  damageDirection(angle: number): void {
+    const el = this.$('#dmgDir');
+    el.style.transform = `rotate(${angle}rad)`;
+    el.style.opacity = '1';
+    window.clearTimeout(this.dmgDirTimer);
+    this.dmgDirTimer = window.setTimeout(() => {
+      el.style.opacity = '0';
+    }, 620);
   }
 
   setPrompt(text: string | null): void {

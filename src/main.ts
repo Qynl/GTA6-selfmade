@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import './ui/style.css';
 import { TUNING } from './core/config';
-import { clamp, damp, lerp } from './core/math';
-import type { GameSettings, WeaponId, WeaponSlot } from './core/types';
+import { clamp, damp, lerp, smoothstep } from './core/math';
+import type { BotEntity, GameSettings, RemoteTargetAPI, WeaponId, WeaponSlot } from './core/types';
 import { Input } from './core/input';
 import { loadSave, saveGame, saveSoon, DEFAULT_SETTINGS, type SaveData } from './core/settings';
 import { buildArena } from './world/map';
@@ -16,6 +16,18 @@ import { WeaponSystem } from './weapons/system';
 import { WEAPONS } from './weapons/data';
 import { Hud } from './ui/hud';
 import { Menus, type ScoreRow } from './ui/menu';
+import { Theatre } from './ui/theatre';
+import { ReplayPlayback, type CameraTour } from './replay/playback';
+import { ReplayRecorder, deleteClip, loadClips, saveClip, type ReplayClip } from './replay/recorder';
+import {
+  NetClient,
+  type NetCallbacks,
+  type NetRemoteState,
+  type NetRoomInfo,
+  type NetShot,
+  type NetSpawn,
+} from './net/client';
+import { RemoteAvatar } from './net/remote';
 
 /* -------------------------------------------------------------------------- */
 /* Boot                                                                       */
@@ -44,6 +56,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.02, 1400);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
+(window as unknown as { __camera?: THREE.Camera }).__camera = camera;
 
 const map = buildArena(scene);
 const world = new CollisionWorld(map.boxes);
@@ -73,18 +86,148 @@ bots.setWorldRaycast((origin, dir, maxDist) => {
 });
 
 
+const ONLINE_SPAWNS = [
+  { x: -21, y: 0.02, z: 17.5, yaw: 0 },
+  { x: -21, y: 0.02, z: -7, yaw: Math.PI },
+];
+
+let net: NetClient | null = null;
+let netGeneration = 0;
+let netOpponent: RemoteAvatar | null = null;
+const _netZero = new THREE.Vector3();
+// A BotEntity-shaped mirror so online matches get opponent ghosts in the
+// Theatre, not just a first-person recording.
+const netGhost: BotEntity = {
+  id: 9901,
+  pos: new THREE.Vector3(-21, 0, -7),
+  vel: new THREE.Vector3(),
+  hp: 100,
+  maxHp: 100,
+  alive: true,
+  name: 'OPPONENT',
+  bodyCenterY: 1,
+  headY: 1.58,
+  radius: 0.35,
+  height: 1.8,
+  hitFlash: 0,
+  moving: false,
+  deadT: 0,
+  aggro: false,
+  faceYaw: 0,
+};
+
+function syncNetGhost(): void {
+  if (!netOpponent) return;
+  netGhost.pos.copy(netOpponent.position);
+  netGhost.faceYaw = netOpponent.faceYaw;
+  netGhost.alive = netOpponent.alive;
+  netGhost.hp = netOpponent.health;
+  netGhost.moving = netOpponent.isMoving;
+}
+let onlineMenuOpen = false;
+const online = {
+  active: false,
+  result: false,
+  phase: 'idle' as 'idle' | 'waiting' | 'freeze' | 'live' | 'roundEnd' | 'matchEnd',
+  room: '',
+  slot: 0,
+  opponent: 'OPPONENT',
+  ownName: 'PLAYER',
+  round: 1,
+  target: 5,
+  scores: [0, 0] as [number, number],
+  hp: 100,
+  killWeapon: 'assault' as WeaponId,
+  roundEndsAt: 0,
+};
+
+// Stable indirection so the weapon system can resolve the opponent after the
+// WebSocket room fills and the avatar is built.
+const netTarget: RemoteTargetAPI = {
+  get position() {
+    return netOpponent?.position ?? _netZero;
+  },
+  get faceYaw() {
+    return netOpponent?.faceYaw ?? 0;
+  },
+  get alive() {
+    return !!netOpponent?.alive;
+  },
+  raycast: (origin, dir, maxDist) => netOpponent?.raycast(origin, dir, maxDist) ?? null,
+  explode: (center, radius, maxDamage) =>
+    netOpponent?.explode(center, radius, maxDamage) ?? 0,
+};
+
 const weapons = new WeaponSystem(
-  { camera, player, bots, effects, audio, viewmodel, world, scene },
+  {
+    camera,
+    player,
+    bots,
+    effects,
+    audio,
+    viewmodel,
+    world,
+    scene,
+    remote: netTarget,
+    onRemoteHit: (damage, head) => {
+      online.killWeapon = weapons.snapshot().weapon.id;
+      net?.sendHit(damage, head);
+    },
+  },
   settings.loadout,
 );
+weapons.onShot = (origin, dir, weapon) => {
+  if (online.active && net) net.sendShot(origin, dir, weapon.id);
+};
+weapons.onAction = (kind) => {
+  if (online.active) net?.sendAction(kind);
+};
+weapons.onGrenadeExplode = (pos) => {
+  if (online.active) net?.sendBoom(pos);
+};
 
 const hud = new Hud(app);
 hud.show(false);
 hud.setMeta('United Kingdom', save.elims);
 
-let mode: 'menu' | 'playing' | 'paused' | 'dead' = 'menu';
+let mode: 'menu' | 'playing' | 'paused' | 'dead' | 'theatre' | 'roundOver' = 'menu';
+type SessionKind = 'range' | 'duel';
+
+const DUEL_TARGET = 5;
+const ROUND_SECONDS = 90;
+const DUEL_INTRO_TIME = 2.6;
+const DUEL_PLAYER_SPAWN = new THREE.Vector3(-21, 0.02, 17.5);
+const DUEL_BOT_SPAWN = new THREE.Vector3(-21, 0, -7);
+const duel = {
+  active: false,
+  round: 1,
+  playerWins: 0,
+  botWins: 0,
+  phase: 'idle' as 'idle' | 'intro' | 'freeze' | 'live' | 'roundEnd' | 'matchEnd',
+  freezeT: 0,
+  roundTimer: 0,
+  roundEndsAt: 0,
+  playerDied: false,
+};
 let spawnGuard = 0;
 let renderScale = 1;
+let localPauseStartedAt = 0;
+
+/* Cinematic timelines. */
+const INTRO_TIME = 2.9;
+const DEATHCAM_TIME = 2.8;
+let introT = 0;
+let deathCamT = 0;
+let deathShown = false;
+let deathKiller = new THREE.Vector3();
+let deathKillerName = 'THE RANGE';
+
+/* Replay capture + the in-game theatre. */
+const recorder = new ReplayRecorder();
+let playback: ReplayPlayback | null = null;
+let playbackClip: ReplayClip | null = null;
+let playbackEventCursor = 0;
+let theatreReturn: 'menu' | 'paused' = 'menu';
 
 /* -------------------------------------------------------------------------- */
 /* Session state                                                              */
@@ -116,15 +259,71 @@ function scoreForBot(id: number): { kills: number; deaths: number } {
 /* -------------------------------------------------------------------------- */
 
 const menus = new Menus(app, settings, save, {
-  onPlay: () => startSession(true),
+  onPlay: () => startSession(true, 'range'),
+  onDuel: () => startDuel(),
+  onDuelRematch: () => {
+    if (online.result) {
+      online.result = false;
+      menus.hideNetRoom();
+      menus.setNetStatus('HOST A ROOM OR ENTER A CODE');
+      menus.show('online');
+      return;
+    }
+    startDuel();
+  },
+  onNetHost: (url, name) => connectOnline(true, url, name),
+  onNetJoin: (url, name, code) => connectOnline(false, url, name, code),
+  onNetBack: () => cancelOnline(),
+  onOnlineResume: () => resumeOnlineMenu(),
+  onOnlineForfeit: () => forfeitOnline(),
   onResume: () => resume(),
-  onRestart: () => startSession(false),
+  onRestart: () => (duel.active ? startDuel() : startSession(false)),
   onQuit: () => quitToMenu(),
   onRespawn: () => respawn(),
   onSettings: (patch) => applySettings(patch),
   onLoadout: (slot, id) => setLoadout(slot, id),
+  onTheatre: () => openTheatre(),
 });
 
+menus.setNetName(save.name || 'PLAYER');
+menus.setRelayUrl(defaultRelayUrl());
+
+const theatre = new Theatre(app, {
+  onPlayClip: (clip) => beginPlayback(clip),
+  onPlayTour: (tour) => beginPlayback(tour),
+  onDelete: (id) => theatre.setClips(deleteClip(id)),
+  onExit: () => exitTheatre(),
+  onSeek: (fraction) => {
+    if (!playback) return;
+    playback.seek(fraction * playback.duration);
+    syncPlaybackEvents();
+    theatre.showEnd(false);
+  },
+  onTogglePause: () => {
+    if (!playback) return;
+    playback.togglePause();
+    theatre.setPaused(playback.paused);
+  },
+  onCycleSpeed: () => {
+    if (!playback) return;
+    playback.cycleSpeed();
+    theatre.setSpeed(playback.speed);
+  },
+  onCycleCamera: () => {
+    if (!playback) return;
+    theatre.setCamera(playback.cycleCamera());
+  },
+  onReplay: () => {
+    if (!playback) return;
+    playback.seek(0);
+    playback.paused = false;
+    playbackEventCursor = 0;
+    theatre.showEnd(false);
+    theatre.setPaused(false);
+  },
+});
+
+theatre.setClips(loadClips());
 menus.show('main');
 
 // Saved toggles must affect the live scene before the first settings change.
@@ -133,6 +332,11 @@ effects.setNumbersEnabled(settings.showDamageNumbers);
 viewmodel.setSwayScale(settings.viewmodelSway ? 1 : 0);
 
 document.querySelector('#gearBtn')?.addEventListener('click', () => {
+  if (mode === 'theatre') return;
+  if (online.active) {
+    openOnlineMenu();
+    return;
+  }
   if (mode === 'playing') pause();
   // Closing settings has to land back on the pause screen, not a hidden menu
   // while the game is still paused.
@@ -154,9 +358,13 @@ function applySettings(patch: Partial<GameSettings>): void {
     showFps: settings.showFps,
     showHints: settings.showScoreboardHints,
   });
-  bots.setEnabled(settings.botsEnabled);
   bots.setDifficulty(settings.botDifficulty);
-  if (patch.botCount !== undefined) bots.setCount(patch.botCount);
+  // Never let the settings panel delete or multiply the opponent during a
+  // live local duel; the new count is restored when the session ends.
+  if (!duel.active && !online.active) {
+    bots.setEnabled(settings.botsEnabled);
+    if (patch.botCount !== undefined) bots.setCount(patch.botCount);
+  }
   effects.setBloodEnabled(settings.showBlood);
   effects.setNumbersEnabled(settings.showDamageNumbers);
   viewmodel.setSwayScale(settings.viewmodelSway ? 1 : 0);
@@ -200,8 +408,29 @@ hud.setStyleSettings({
 /* -------------------------------------------------------------------------- */
 
 const input = new Input(renderer.domElement);
+let lockPauseTimer = 0;
+let suppressLockPauseUntil = 0;
+
 input.onLockChange = (locked) => {
-  if (!locked && mode === 'playing') pause();
+  if (locked) {
+    hud.setPrompt(null);
+    if (lockPauseTimer) {
+      window.clearTimeout(lockPauseTimer);
+      lockPauseTimer = 0;
+    }
+    return;
+  }
+  if (mode !== 'playing' || introT > 0) return;
+  hud.setPrompt('CLICK TO AIM');
+  // Chrome swallows the Esc keydown when it releases pointer lock, so fall
+  // back to a delayed pause. A just-respawned lock request may legitimately
+  // fail; the suppress window keeps that from opening the pause menu.
+  if (performance.now() < suppressLockPauseUntil) return;
+  if (lockPauseTimer) window.clearTimeout(lockPauseTimer);
+  lockPauseTimer = window.setTimeout(() => {
+    lockPauseTimer = 0;
+    if (mode === 'playing' && !input.isLocked) pause();
+  }, 320);
 };
 
 renderer.domElement.addEventListener('click', () => {
@@ -239,6 +468,8 @@ weapons.onKill = (bot, head, weapon) => {
   hud.toast(head ? 'HEADSHOT ELIMINATED' : `ELIMINATED ${bot.name}`, head);
   hud.killfeed(`<b>You</b> · ${weapon.name} → <b>${escapeHtml(bot.name)}</b>${head ? ' ✦' : ''}`, head);
   session.bestTTK = weapons.snapshot().bestTTK;
+  recorder.addKill(bot, head, weapon.name);
+  if (duel.active) winDuelRound();
   if (head && session.streak >= 3) audio.hitmarkerKill();
   saveSoon(() => save);
 };
@@ -264,15 +495,27 @@ bots.onPlayerHit = (damage, from) => {
   hud.damageFlash(0.35 + damage / 100);
   if (settings.damageFlash) hud.hitFlash();
   audio.damageTaken();
+
+  // Red arc pointing at the shooter, like Rivals' damage indicator.
+  const away = Math.atan2(from.x - player.pos.x, from.z - player.pos.z);
+  let rel = away - (player.yaw + Math.PI);
+  while (rel > Math.PI) rel -= Math.PI * 2;
+  while (rel < -Math.PI) rel += Math.PI * 2;
+  hud.damageDirection(rel);
+
   if (!player.alive) {
-    // Credit the closest bot to the shot.
-    let closest: { id: number; dist: number } | null = null;
+    // Credit the closest bot to the shot and hand it to the kill cam.
+    let closest: (typeof bots.bots)[number] | null = null;
+    let closestDist = Infinity;
     for (const bot of bots.bots) {
       const d = bot.pos.distanceTo(from);
-      if (!closest || d < closest.dist) closest = { id: bot.id, dist: d };
+      if (d < closestDist) {
+        closest = bot;
+        closestDist = d;
+      }
     }
     if (closest) scoreForBot(closest.id).kills += 1;
-    die();
+    die(closest?.name ?? 'THE RANGE', closest?.pos);
   }
 };
 
@@ -280,7 +523,29 @@ bots.onPlayerHit = (damage, from) => {
 /* Session lifecycle                                                          */
 /* -------------------------------------------------------------------------- */
 
-function startSession(fresh: boolean): void {
+function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
+  if (recorder.recording) finalizeRecording();
+  if (online.active) closeOnlineSession();
+  online.result = false;
+  hud.setPing(null);
+  const isDuel = kind === 'duel';
+  duel.active = isDuel;
+  if (isDuel) {
+    duel.round = 1;
+    duel.playerWins = 0;
+    duel.botWins = 0;
+    duel.phase = 'intro';
+    duel.freezeT = 0;
+    duel.roundTimer = 0;
+    duel.roundEndsAt = 0;
+    duel.playerDied = false;
+  } else {
+    duel.phase = 'idle';
+    duel.freezeT = 0;
+    duel.roundTimer = 0;
+    duel.roundEndsAt = 0;
+    duel.playerDied = false;
+  }
   audio.unlock();
   audio.ambient(true);
   applyAudioVolumes();
@@ -289,36 +554,651 @@ function startSession(fresh: boolean): void {
   session.elapsed = 0;
   session.bestTTK = 0;
   spawnGuard = 1.6;
+  introT = isDuel ? DUEL_INTRO_TIME : INTRO_TIME;
+  deathShown = false;
+  suppressLockPauseUntil = performance.now() + 2500;
   input.resetButtons();
   if (fresh) {
     session.elims = 0;
     session.deaths = 0;
     session.streak = 0;
   }
-  player.respawn(new THREE.Vector3(map.spawn[0], map.spawn[1] + 0.2, map.spawn[2]));
+  weapons.resetStats();
+  botScores.clear();
+  if (isDuel) {
+    bots.setCount(1);
+    bots.setEnabled(true);
+    player.respawn(DUEL_PLAYER_SPAWN.clone());
+    bots.placeBot(0, DUEL_BOT_SPAWN, 0);
+  } else {
+    bots.setCount(settings.botCount);
+    bots.setEnabled(settings.botsEnabled);
+    player.respawn(new THREE.Vector3(map.spawn[0], map.spawn[1] + 0.2, map.spawn[2]));
+    bots.reset();
+  }
   player.yaw = 0;
   weapons.respawnReset();
-  weapons.resetStats();
-  bots.reset();
-  botScores.clear();
+  bots.setNameplatesVisible(false);
+  recorder.start(
+    bots.bots,
+    map.name,
+    isDuel ? 'loading-duel' : fresh ? 'loading-arena' : 'loading-hero',
+    isDuel ? 'DUEL' : 'TRAINING',
+  );
+  hud.setDuelMode(isDuel);
+  hud.setDuelOpponent('BOT');
+  hud.setDuelScore(duel.playerWins, duel.botWins);
   hud.show(true);
+  hud.setGameplayVisible(false);
+  hud.showCinematic(
+    true,
+    isDuel ? '1V1 DUEL' : 'THE TRAINING RANGE',
+    isDuel ? 'FIRST TO 5 · ROUND 1' : 'SLIDE · JUMP · AIM',
+    isDuel ? 'DUEL' : 'MATCH START',
+  );
   menus.hide();
   menus.toggleScoreboard([], false);
-  viewmodel.group.visible = true;
+  viewmodel.group.visible = false;
   input.requestLock();
+}
+
+function startDuel(): void {
+  startSession(true, 'duel');
+}
+
+/** Short round freeze, then reset both fighters for the next round. */
+function beginDuelRound(): void {
+  if (duel.playerWins >= DUEL_TARGET || duel.botWins >= DUEL_TARGET) {
+    finishDuel();
+    return;
+  }
+  duel.phase = 'freeze';
+  duel.freezeT = 1.5;
+  duel.roundEndsAt = 0;
+  hud.setDuelTimer(ROUND_SECONDS);
+  duel.playerDied = false;
+  player.respawn(DUEL_PLAYER_SPAWN.clone());
+  player.yaw = 0;
+  weapons.respawnReset();
+  bots.setEnabled(true);
+  bots.setCount(1);
+  bots.placeBot(0, DUEL_BOT_SPAWN, 0);
+  bots.setNameplatesVisible(false);
+  spawnGuard = 1.0;
+  suppressLockPauseUntil = performance.now() + 2200;
+  mode = 'playing';
+  hud.show(true);
+  hud.setDuelMode(true);
+  hud.setDuelScore(duel.playerWins, duel.botWins);
+  hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, 'DUEL');
+  hud.setGameplayVisible(false);
+  viewmodel.group.visible = true;
+  input.resetButtons();
+  input.requestLock();
+}
+
+function beginNextDuelRound(): void {
+  if (duel.playerWins >= DUEL_TARGET || duel.botWins >= DUEL_TARGET) {
+    finishDuel();
+    return;
+  }
+  duel.round += 1;
+  beginDuelRound();
+}
+
+function winDuelRound(reason: 'elimination' | 'time' = 'elimination'): void {
+  if (!duel.active || duel.phase !== 'live') return;
+  duel.phase = 'roundEnd';
+  duel.playerWins += 1;
+  duel.roundTimer = 1.8;
+  duel.roundEndsAt = 0;
+  duel.playerDied = false;
+  mode = 'roundOver';
+  hud.setDuelScore(duel.playerWins, duel.botWins);
+  hud.setDuelTimer(0);
+  hud.showCinematic(
+    true,
+    `ROUND ${duel.round} WON`,
+    `${duel.playerWins} — ${duel.botWins}`,
+    reason === 'time' ? 'DUEL · TIME UP' : 'DUEL',
+  );
+  hud.setGameplayVisible(false);
+  bots.setNameplatesVisible(false);
+  if (reason !== 'time') audio.hitmarkerKill();
+}
+
+function loseDuelRoundByTime(): void {
+  if (!duel.active || duel.phase !== 'live') return;
+  duel.phase = 'roundEnd';
+  duel.botWins += 1;
+  duel.roundTimer = 1.8;
+  duel.roundEndsAt = 0;
+  duel.playerDied = false;
+  mode = 'roundOver';
+  hud.setDuelScore(duel.playerWins, duel.botWins);
+  hud.setDuelTimer(0);
+  hud.showCinematic(true, `ROUND ${duel.round} LOST`, `${duel.playerWins} — ${duel.botWins}`, 'DUEL · TIME UP');
+  hud.setGameplayVisible(false);
+  bots.setNameplatesVisible(false);
+}
+
+function endDuelByTime(): void {
+  if (!duel.active || duel.phase !== 'live') return;
+  const bot = bots.bots[0];
+  const botHp = bot?.alive ? bot.hp : 0;
+  if (player.health === botHp) {
+    if (Math.random() < 0.5) winDuelRound('time');
+    else loseDuelRoundByTime();
+    return;
+  }
+  if (player.health > botHp) winDuelRound('time');
+  else loseDuelRoundByTime();
+}
+
+function finishDuel(): void {
+  const won = duel.playerWins >= DUEL_TARGET;
+  duel.phase = 'matchEnd';
+  mode = 'menu';
+  introT = 0;
+  deathCamT = 0;
+  deathShown = false;
+  input.exitLock();
+  hud.show(false);
+  hud.showCinematic(false);
+  hud.setDuelMode(false);
+  hud.setGameplayVisible(true);
+  viewmodel.group.visible = false;
+  audio.ambient(false);
+  finalizeRecording();
+  bots.setEnabled(settings.botsEnabled);
+  bots.setCount(settings.botCount);
+  duel.active = false;
+  menus.showDuelResult(won, duel.playerWins, duel.botWins, 'BOT', false, false, DUEL_TARGET);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Online duel                                                                */
+/* -------------------------------------------------------------------------- */
+
+function defaultRelayUrl(): string {
+  const proto = typeof location !== 'undefined' && location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}/ws`;
+}
+
+function makeNetCallbacks(gen: number): NetCallbacks {
+  const live = () => gen === netGeneration;
+  return {
+    onStatus: (text, error) => {
+      if (live()) menus.setNetStatus(text, error);
+    },
+    onRoom: (room: NetRoomInfo) => {
+      if (!live()) return;
+      online.room = room.code;
+      online.slot = room.slot;
+      const other = room.slot === 0 ? 1 : 0;
+      const otherName = room.names[other];
+      if (otherName) online.opponent = otherName;
+      menus.setNetName(online.ownName);
+      menus.showNetRoom(room.code, room.waiting);
+    },
+    onStart: (names, target) => {
+      if (!live()) return;
+      online.target = target;
+      const other = online.slot === 0 ? 1 : 0;
+      if (names[other]) online.opponent = names[other];
+      menus.setNetStatus('OPPONENT FOUND · STARTING…');
+    },
+    onRoundStart: (round, scores, freezeMs, spawns, roundMs) => {
+      if (!live()) return;
+      void freezeMs;
+      if (!online.active) beginOnlineSession();
+      applyOnlineRound(round, scores, spawns, roundMs);
+    },
+    onLive: (_round, roundMs) => {
+      if (!live() || !online.active) return;
+      online.phase = 'live';
+      online.roundEndsAt = performance.now() + roundMs;
+      hud.showCinematic(false);
+      hud.setGameplayVisible(true);
+      hud.setPrompt(null);
+      netOpponent?.setNameplateVisible(true);
+      spawnGuard = 1.1;
+    },
+    onState: (state: NetRemoteState) => {
+      if (!live() || !online.active) return;
+      // A state packet sent just before the killing shot must not stand the
+      // corpse back up after roundEnd has already dropped it.
+      if (online.phase !== 'live' && online.phase !== 'freeze') return;
+      netOpponent?.setState(state);
+    },
+    onShot: (shot: NetShot) => {
+      if (!live() || !online.active || !netOpponent) return;
+      const weapon = shot.weapon in WEAPONS ? (shot.weapon as WeaponId) : 'assault';
+      const muzzle = netOpponent.muzzle();
+      const dir = new THREE.Vector3(shot.dx, shot.dy, shot.dz);
+      if (dir.lengthSq() < 0.001) return;
+      dir.normalize();
+      const end = muzzle.clone().addScaledVector(dir, 70);
+      effects.tracer(muzzle, end, 0xfff1b8, 0.018);
+      effects.muzzleFlash(muzzle, dir, 1);
+      audio.shot(weapon);
+    },
+    onAction: (kind) => {
+      if (!live() || !online.active || !netOpponent) return;
+      audio.meleeSwing();
+      if (kind === 'melee') netOpponent.playMelee();
+      else netOpponent.playThrow();
+    },
+    onBoom: (pos) => {
+      if (!live() || !online.active) return;
+      const p = new THREE.Vector3(pos.x, pos.y, pos.z);
+      effects.explosion(p, TUNING.grenadeRadius);
+      audio.explosion();
+      const dist = p.distanceTo(player.eye(new THREE.Vector3()));
+      if (settings.cameraShake) shake = Math.min(1.4, shake + Math.max(0, 0.9 - dist * 0.05));
+    },
+    onDamaged: (hp, damage, head, name) => {
+      if (!live() || !online.active) return;
+      if (online.phase !== 'live') return;
+      online.hp = Math.max(0, hp);
+      player.health = online.hp;
+      hud.damageFlash(0.35 + damage / 130);
+      if (settings.damageFlash) hud.hitFlash();
+      audio.damageTaken();
+      const from = netOpponent?.position ?? player.pos;
+      const away = Math.atan2(from.x - player.pos.x, from.z - player.pos.z);
+      let rel = away - (player.yaw + Math.PI);
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      hud.damageDirection(rel);
+      if (online.hp <= 0) {
+        online.phase = 'roundEnd';
+        player.alive = false;
+        netOpponent?.setNameplateVisible(false);
+        hud.killfeed(
+          `<b>${name.toUpperCase().slice(0, 12)}</b> eliminated <b>YOU</b>${head ? ' · HEADSHOT' : ''}`,
+          head,
+        );
+        die(name, new THREE.Vector3(from.x, from.y, from.z));
+      }
+    },
+    onHitmark: (_damage, _head, hp) => {
+      if (!live() || !online.active) return;
+      netOpponent?.setHealth(hp);
+    },
+    onRoundEnd: (winner, scores, reason) => {
+      if (!live() || !online.active) return;
+      if (onlineMenuOpen) dismissOnlineMenu();
+      online.roundEndsAt = 0;
+      hud.setDuelTimer(0);
+      online.scores = scores;
+      const you = scores[online.slot] ?? 0;
+      const them = scores[online.slot === 0 ? 1 : 0] ?? 0;
+      hud.setDuelScore(you, them);
+      online.phase = 'roundEnd';
+      if (winner === online.slot) {
+        const timed = reason === 'time';
+        if (!timed) {
+          session.elims += 1;
+          session.streak += 1;
+          save.elims += 1;
+          save.kills += 1;
+          const winWeapon = online.killWeapon;
+          save.mastery[winWeapon] = (save.mastery[winWeapon] ?? 0) + 1;
+          saveSoon(() => save);
+          netOpponent?.setHealth(0);
+          netOpponent?.setAlive(false);
+          netOpponent?.setNameplateVisible(false);
+          syncNetGhost();
+          recorder.addKill(netGhost, false, online.killWeapon);
+          audio.hitmarkerKill();
+          if (netOpponent) {
+            effects.killBurst(netOpponent.position.clone().add(new THREE.Vector3(0, 1.35, 0)));
+            hud.killfeed(`<b>YOU</b> eliminated <b>${online.opponent.toUpperCase().slice(0, 12)}</b>`, true);
+          }
+        } else {
+          syncNetGhost();
+        }
+        mode = 'roundOver';
+        hud.showCinematic(
+          true,
+          `ROUND ${online.round} WON`,
+          `${you} — ${them}`,
+          reason === 'time' ? 'ONLINE DUEL · TIME UP' : 'ONLINE DUEL',
+        );
+        hud.setGameplayVisible(false);
+      } else {
+        session.streak = 0;
+        if (mode !== 'dead') {
+          mode = 'roundOver';
+          hud.showCinematic(
+            true,
+            `ROUND ${online.round} LOST`,
+            `${you} — ${them}`,
+            reason === 'time' ? 'ONLINE DUEL · TIME UP' : 'ONLINE DUEL',
+          );
+          hud.setGameplayVisible(false);
+        }
+      }
+    },
+    onMatchEnd: (winner, scores, forfeit) => {
+      if (!live() || !online.active) return;
+      online.scores = scores;
+      finishOnlineMatch(winner === online.slot, forfeit);
+    },
+    onPeerLeft: (name) => {
+      if (!live()) return;
+      const wasActive = online.active;
+      closeOnlineSession();
+      if (wasActive) {
+        quitToMenu();
+        menus.hideNetRoom();
+        menus.setNetStatus(`${name.toUpperCase().slice(0, 12)} LEFT THE MATCH`, true);
+        menus.show('online');
+      } else {
+        menus.hideNetRoom();
+        menus.setNetStatus('OPPONENT LEFT · HOST A NEW ROOM', true);
+      }
+    },
+    onEmote: (name, text) => {
+      if (!live()) return;
+      netOpponent?.playMelee();
+      hud.toast(`${name.toUpperCase().slice(0, 12)}: ${text}`, false);
+    },
+    onClosed: (reason) => {
+      if (!live()) return;
+      const wasActive = online.active;
+      net = null;
+      if (wasActive) {
+        closeOnlineSession();
+        quitToMenu();
+        menus.hideNetRoom();
+        menus.setNetStatus(reason, true);
+        menus.show('online');
+      } else {
+        menus.hideNetRoom();
+        menus.setNetStatus(reason, true);
+      }
+    },
+    onError: (message) => {
+      if (!live()) return;
+      const wasActive = online.active;
+      netGeneration += 1;
+      net?.close();
+      net = null;
+      if (wasActive) {
+        closeOnlineSession();
+        quitToMenu();
+        menus.setNetStatus(message, true);
+        menus.show('online');
+        return;
+      }
+      menus.hideNetRoom();
+      menus.setNetStatus(message, true);
+    },
+  };
+}
+
+function connectOnline(create: boolean, url: string, name: string, code = ''): void {
+  cancelOnline();
+  online.ownName = (name || save.name || 'PLAYER').trim().slice(0, 14) || 'PLAYER';
+  online.opponent = 'OPPONENT';
+  online.result = false;
+  save.name = online.ownName;
+  menus.setNetName(online.ownName);
+  saveSoon(() => save);
+  const gen = netGeneration;
+  net = new NetClient(makeNetCallbacks(gen));
+  net.connect(url, { create, code, name: online.ownName });
+}
+
+function cancelOnline(): void {
+  closeOnlineSession();
+  menus.hideNetRoom();
+  menus.setNetStatus('HOST A ROOM OR ENTER A CODE');
+}
+
+function beginOnlineSession(): void {
+  if (online.active) return;
+  online.active = true;
+  online.result = false;
+  online.phase = 'waiting';
+  online.hp = 100;
+  duel.active = false;
+  hud.setDuelMode(true);
+  hud.setDuelOpponent(online.opponent);
+  hud.setDuelScore(0, 0);
+  hud.setPing(0);
+  hud.setMeta(`ONLINE · ${online.room || 'ROOM'}`, save.elims);
+  hud.show(true);
+  hud.setGameplayVisible(false);
+  viewmodel.group.visible = false;
+  bots.setEnabled(false);
+  bots.setCount(0);
+  bots.setNameplatesVisible(false);
+  session.elims = 0;
+  session.deaths = 0;
+  session.streak = 0;
+  session.bestTTK = 0;
+  session.elapsed = 0;
+  session.startTime = performance.now();
+  weapons.resetStats();
+  if (!netOpponent) netOpponent = new RemoteAvatar(scene, online.opponent, camera);
+  const spawn = ONLINE_SPAWNS[online.slot] ?? ONLINE_SPAWNS[0];
+  const remoteSpawn = ONLINE_SPAWNS[online.slot === 0 ? 1 : 0] ?? ONLINE_SPAWNS[1];
+  netOpponent.spawn(remoteSpawn, remoteSpawn.yaw);
+  online.roundEndsAt = 0;
+  hud.setDuelTimer(ROUND_SECONDS);
+  netGhost.name = online.opponent;
+  netGhost.alive = true;
+  syncNetGhost();
+  player.respawn(new THREE.Vector3(spawn.x, spawn.y, spawn.z));
+  player.yaw = spawn.yaw;
+  hud.setDuelTarget(online.target);
+  weapons.respawnReset();
+  audio.unlock();
+  audio.ambient(true);
+  applyAudioVolumes();
+  recorder.start([netGhost], `WEST LANE · ${online.room || 'ONLINE'}`, 'loading-duel', 'ONLINE DUEL');
+  menus.hide();
+  menus.toggleScoreboard([], false);
+  input.resetButtons();
+}
+
+function applyOnlineRound(
+  round: number,
+  scores: [number, number],
+  spawns?: NetSpawn[],
+  roundMs = ROUND_SECONDS * 1000,
+): void {
+  if (onlineMenuOpen) dismissOnlineMenu();
+  online.round = round;
+  online.scores = scores;
+  online.hp = 100;
+  online.phase = 'freeze';
+  online.roundEndsAt = 0;
+  hud.setDuelTimer(roundMs / 1000);
+  const you = scores[online.slot] ?? 0;
+  const them = scores[online.slot === 0 ? 1 : 0] ?? 0;
+  const spawn = spawns?.[online.slot] ?? ONLINE_SPAWNS[online.slot] ?? ONLINE_SPAWNS[0];
+  const remoteSpawn =
+    spawns?.[online.slot === 0 ? 1 : 0] ?? ONLINE_SPAWNS[online.slot === 0 ? 1 : 0] ?? ONLINE_SPAWNS[1];
+  player.respawn(new THREE.Vector3(spawn.x, spawn.y, spawn.z));
+  player.yaw = spawn.yaw;
+  player.pitch = 0;
+  player.health = 100;
+  player.alive = true;
+  weapons.respawnReset();
+  netOpponent?.spawn(remoteSpawn, remoteSpawn.yaw);
+  netOpponent?.setNameplateVisible(false);
+  netOpponent?.setAlive(true);
+  netGhost.alive = true;
+  netGhost.hp = 100;
+  syncNetGhost();
+  mode = 'playing';
+  introT = 0;
+  deathCamT = 0;
+  deathShown = false;
+  spawnGuard = 1.1;
+  suppressLockPauseUntil = performance.now() + 2400;
+  hud.show(true);
+  hud.setDuelMode(true);
+  hud.setDuelOpponent(online.opponent);
+  hud.setDuelScore(you, them);
+  hud.showCinematic(true, `ROUND ${round}`, `${you} — ${them}`, 'ONLINE DUEL');
+  hud.setGameplayVisible(false);
+  hud.setPrompt(null);
+  viewmodel.group.visible = true;
+  input.resetButtons();
+  input.requestLock();
+}
+
+function sendNetState(): void {
+  if (!online.active || !net) return;
+  const speed = Math.hypot(player.vel.x, player.vel.z);
+  const w = weapons.snapshot();
+  net.sendState({
+    x: player.pos.x,
+    y: player.pos.y,
+    z: player.pos.z,
+    yaw: player.yaw,
+    pitch: player.pitch,
+    moving: speed > 0.6,
+    sliding: player.sliding,
+    sprinting: player.sprinting,
+    alive: player.alive && online.hp > 0,
+    weapon: w.weapon.id,
+    reloading: w.reloading,
+  });
+}
+
+function closeOnlineSession(): void {
+  onlineMenuOpen = false;
+  input.enabled = true;
+  netGeneration += 1;
+  if (net) {
+    net.close();
+    net = null;
+  }
+  netOpponent?.dispose();
+  netOpponent = null;
+  online.active = false;
+  online.phase = 'idle';
+  online.hp = 100;
+  online.scores = [0, 0];
+  online.roundEndsAt = 0;
+  hud.setDuelMode(false);
+  hud.setDuelOpponent('BOT');
+  hud.setPing(null);
+  hud.setMeta('United Kingdom', save.elims);
+  bots.setEnabled(settings.botsEnabled);
+  bots.setCount(settings.botCount);
+}
+
+function finishOnlineMatch(won: boolean, forfeit = false): void {
+  if (online.phase === 'matchEnd') return;
+  onlineMenuOpen = false;
+  input.enabled = true;
+  const opponent = online.opponent;
+  const you = online.scores[online.slot] ?? 0;
+  const them = online.scores[online.slot === 0 ? 1 : 0] ?? 0;
+  online.phase = 'matchEnd';
+  online.active = false;
+  online.result = true;
+  netGeneration += 1;
+  if (net) {
+    net.close();
+    net = null;
+  }
+  netOpponent?.dispose();
+  netOpponent = null;
+  mode = 'menu';
+  introT = 0;
+  deathCamT = 0;
+  deathShown = false;
+  input.exitLock();
+  hud.show(false);
+  hud.showCinematic(false);
+  hud.setDuelMode(false);
+  hud.setDuelOpponent('BOT');
+  hud.setPing(null);
+  hud.setDuelTimer(0);
+  hud.setGameplayVisible(true);
+  hud.setMeta('United Kingdom', save.elims);
+  viewmodel.group.visible = false;
+  audio.ambient(false);
+  finalizeRecording();
+  bots.setEnabled(settings.botsEnabled);
+  bots.setCount(settings.botCount);
+  menus.showDuelResult(won, you, them, opponent, true, forfeit, online.target);
+}
+
+function openOnlineMenu(): void {
+  if (!online.active || mode !== 'playing') return;
+  if (online.phase !== 'live' && online.phase !== 'freeze') return;
+  onlineMenuOpen = true;
+  input.enabled = false;
+  input.exitLock();
+  menus.show('onlinePause');
+  hud.setPrompt(null);
+}
+
+function dismissOnlineMenu(): void {
+  if (!onlineMenuOpen) return;
+  onlineMenuOpen = false;
+  input.enabled = true;
+  menus.hide();
+}
+
+function resumeOnlineMenu(): void {
+  if (!online.active) {
+    menus.hide();
+    return;
+  }
+  dismissOnlineMenu();
+  mode = 'playing';
+  input.requestLock();
+}
+
+function forfeitOnline(): void {
+  if (!online.active) {
+    menus.hide();
+    return;
+  }
+  dismissOnlineMenu();
+  mode = 'playing';
+  const gen = netGeneration;
+  if (net) net.sendForfeit();
+  else quitToMenu();
+  // If the relay never answers, do not strand the player in a live world.
+  window.setTimeout(() => {
+    if (gen === netGeneration && online.active) quitToMenu();
+  }, 2600);
 }
 
 function resume(): void {
   if (mode !== 'paused') return;
   mode = 'playing';
+  if (duel.active && duel.phase === 'live' && duel.roundEndsAt > 0 && localPauseStartedAt > 0) {
+    duel.roundEndsAt += performance.now() - localPauseStartedAt;
+  }
+  localPauseStartedAt = 0;
+  suppressLockPauseUntil = performance.now() + 2000;
   menus.hide();
   input.resetButtons();
   input.requestLock();
 }
 
 function pause(): void {
+  if (online.active) {
+    openOnlineMenu();
+    return;
+  }
   if (mode !== 'playing') return;
   mode = 'paused';
+  localPauseStartedAt = performance.now();
+  input.exitLock();
+  hud.setPrompt(null);
   const snap = weapons.snapshot();
   const accuracy = snap.shots > 0 ? snap.hits / snap.shots : 0;
   menus.show('pause');
@@ -335,27 +1215,66 @@ function quitToMenu(): void {
     save.playtime += session.elapsed;
     session.elapsed = 0;
   }
+  if (online.active) closeOnlineSession();
+  online.result = false;
+  finalizeRecording();
   mode = 'menu';
+  introT = 0;
+  deathCamT = 0;
   input.exitLock();
   menus.hide();
+  menus.hideNetRoom();
   menus.show('main');
   hud.show(false);
+  hud.showCinematic(false);
+  hud.setGameplayVisible(true);
   viewmodel.group.visible = false;
+  if (duel.active) {
+    duel.active = false;
+    duel.phase = 'idle';
+    hud.setDuelMode(false);
+    bots.setEnabled(settings.botsEnabled);
+    bots.setCount(settings.botCount);
+  }
   audio.ambient(false);
   saveGame(save);
 }
 
-function die(): void {
+function die(killerName = 'THE RANGE', from?: THREE.Vector3): void {
   if (mode === 'dead') return;
   mode = 'dead';
+  bots.setNameplatesVisible(false);
+  if (online.active) {
+    player.health = 0;
+    online.phase = 'roundEnd';
+    if (onlineMenuOpen) dismissOnlineMenu();
+  }
+      if (duel.active) {
+      duel.phase = 'roundEnd';
+      duel.playerDied = true;
+      duel.botWins += 1;
+      duel.roundTimer = 1.2;
+      duel.roundEndsAt = 0;
+      hud.setDuelScore(duel.playerWins, duel.botWins);
+      hud.setDuelTimer(0);
+    }
   session.deaths += 1;
   session.streak = 0;
   save.deaths += 1;
   save.bestStreak = Math.max(save.bestStreak, session.bestStreak);
+  recorder.addDeath();
   audio.damageTaken();
-  menus.showDeath('A bot got you. Respawn and keep the streak alive.');
+
+  // Cinematic death cam first; the menu only appears when the shot is over.
+  deathKiller.copy(from ?? player.pos);
+  deathKillerName = killerName;
+  deathCamT = DEATHCAM_TIME;
+  deathShown = false;
   input.exitLock();
-  hud.show(false);
+  viewmodel.group.visible = false;
+  hud.show(true);
+  hud.setGameplayVisible(false);
+  hud.showCinematic(true, `ELIMINATED BY ${killerName.toUpperCase()}`, 'SPECTATING · KILL CAM', 'KILL CAM');
   saveSoon(() => save);
 }
 
@@ -364,11 +1283,16 @@ function respawn(): void {
   player.yaw = 0;
   weapons.respawnReset();
   bots.reset();
-  spawnGuard = 1.6;
+  bots.setNameplatesVisible(true);
+  spawnGuard = 2.6;
+  deathCamT = 0;
+  suppressLockPauseUntil = performance.now() + 2200;
   input.resetButtons();
   mode = 'playing';
   menus.hide();
   hud.show(true);
+  hud.setGameplayVisible(true);
+  hud.showCinematic(false);
   viewmodel.group.visible = true;
   input.requestLock();
 }
@@ -378,6 +1302,19 @@ function respawn(): void {
 /* -------------------------------------------------------------------------- */
 
 window.addEventListener('keydown', (e) => {
+  if (mode === 'theatre') {
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      exitTheatre();
+    } else if (e.code === 'Space' && playback) {
+      e.preventDefault();
+      playback.togglePause();
+      theatre.setPaused(playback.paused);
+    } else if (e.code === 'KeyC' && playback) {
+      theatre.setCamera(playback.cycleCamera());
+    }
+    return;
+  }
   if (e.code === 'Tab') {
     e.preventDefault();
     if (e.repeat) return;
@@ -387,7 +1324,20 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Escape') {
-    if (menus.screen === 'settings' || menus.screen === 'loadout') {
+    if (onlineMenuOpen || menus.screen === 'onlinePause') {
+      resumeOnlineMenu();
+      e.preventDefault();
+      return;
+    }
+    if (mode === 'playing' && introT <= 0) {
+      pause();
+      e.preventDefault();
+      return;
+    }
+    if (mode === 'dead' && !deathShown) {
+      deathCamT = 0;
+      e.preventDefault();
+    } else if (menus.screen === 'settings' || menus.screen === 'loadout') {
       menus.back();
       e.preventDefault();
     } else if (menus.screen === 'pause') {
@@ -395,7 +1345,7 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault();
     }
   }
-  if (e.code === 'Enter' && mode === 'dead') respawn();
+  if (e.code === 'Enter' && mode === 'dead' && deathShown) respawn();
 });
 
 window.addEventListener('keyup', (e) => {
@@ -405,6 +1355,7 @@ window.addEventListener('keyup', (e) => {
 });
 
 function buildScoreboard(): ScoreRow[] {
+  menus.setScoreboardMode(online.active);
   const acc = weaponAccuracy();
   const rows: ScoreRow[] = [
     {
@@ -416,6 +1367,22 @@ function buildScoreboard(): ScoreRow[] {
       alive: player.alive,
     },
   ];
+  if (online.active) {
+    const you = online.scores[online.slot] ?? 0;
+    const them = online.scores[online.slot === 0 ? 1 : 0] ?? 0;
+    rows[0].kills = you;
+    rows[0].deaths = them;
+    rows[0].score = you * 100;
+    rows.push({
+      name: online.opponent,
+      kills: them,
+      deaths: you,
+      score: them * 100,
+      you: false,
+      alive: !!netOpponent?.alive,
+    });
+    return rows;
+  }
   for (const bot of bots.bots) {
     const s = scoreForBot(bot.id);
     rows.push({
@@ -502,6 +1469,236 @@ function updateAdaptiveResolution(dt: number): void {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Cinematic cameras                                                          */
+/* -------------------------------------------------------------------------- */
+
+const _camA = new THREE.Vector3();
+const _camB = new THREE.Vector3();
+const _camC = new THREE.Vector3();
+const _camEye = new THREE.Vector3();
+const _camAim = new THREE.Vector3();
+
+function updateIntroCamera(dt: number): void {
+  if (duel.active) {
+    updateDuelIntroCamera(dt);
+    return;
+  }
+  const k = clamp(1 - introT / INTRO_TIME, 0, 1);
+  const k1 = smoothstep(0.06, 0.72, k);
+  const k2 = smoothstep(0.54, 1, k);
+  const sx = map.spawn[0];
+  const sz = map.spawn[2];
+
+  _camEye.copy(player.pos).add(_camA.set(0, player.eyeHeight, 0));
+  const aim = player.aimDirection(_camAim).multiplyScalar(30).add(_camEye);
+
+  // Stay inside the shell: a path that starts outside crosses the 11m south
+  // wall below its lip and fills the opening shot with masonry.
+  const pos = _camA
+    .set(sx + 16, 17, sz + 6)
+    .lerp(_camB.set(sx + 4, 5.6, sz + 5), k1)
+    .lerp(_camEye, k2);
+  const look = _camC
+    .set(0, 5.4, -8)
+    .lerp(_camB.set(sx, 4.0, sz - 5), k1)
+    .lerp(aim, k2);
+
+  camera.position.copy(pos);
+  camera.lookAt(look);
+  camera.rotation.z = (1 - k2) * 0.03;
+  camera.fov = damp(camera.fov, lerp(44, settings.fov, k2), 5, dt);
+  camera.updateProjectionMatrix();
+  window.__fov = camera.fov;
+}
+
+function updateDuelIntroCamera(dt: number): void {
+  const k = clamp(1 - introT / DUEL_INTRO_TIME, 0, 1);
+  // Push down the west lane so the spawn, the low walls and the bot all read
+  // as one duel corridor instead of a random patch of arena wall.
+  const sway = Math.sin(k * Math.PI) * 0.25;
+  camera.position.set(-19.4 + sway, 6.2 - k * 2.4, 27.5 - k * 8.0);
+  camera.lookAt(-20.9, 1.15, -2);
+  camera.rotation.z = Math.sin(k * Math.PI) * 0.012;
+  camera.fov = damp(camera.fov, 50, 4, dt);
+  camera.updateProjectionMatrix();
+  window.__fov = camera.fov;
+}
+
+function endIntro(): void {
+  introT = 0;
+  if (duel.active) {
+    duel.phase = 'freeze';
+    duel.freezeT = 1.5;
+    bots.setNameplatesVisible(false);
+    hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, 'DUEL');
+    hud.setGameplayVisible(false);
+    viewmodel.group.visible = true;
+    spawnGuard = 1.0;
+    input.resetButtons();
+    return;
+  }
+  bots.setNameplatesVisible(true);
+  hud.setGameplayVisible(true);
+  hud.showCinematic(false);
+  viewmodel.group.visible = true;
+  // Rivals gives you a beat to leave spawn; bots should not delete you the
+  // instant the flythrough ends.
+  spawnGuard = 2.6;
+  input.resetButtons();
+  hud.toast('PRESS V TO SAVE A CLIP', false);
+}
+
+function updateDeathCamera(dt: number): void {
+  const k = clamp(1 - deathCamT / DEATHCAM_TIME, 0, 1);
+  const eye = player.eye(_camEye);
+  const focus = _camA.copy(deathKiller);
+  focus.y += 1.15;
+
+  // Sit behind the death spot on the line to the killer, so the shot is framed
+  // on them instead of on a random wall. Pull in if geometry is in the way.
+  let dx = eye.x - focus.x;
+  let dz = eye.z - focus.z;
+  let len = Math.hypot(dx, dz);
+  if (len < 0.35) {
+    dx = 0;
+    dz = 1;
+    len = 1;
+  }
+  dx /= len;
+  dz /= len;
+  const rightX = -dz;
+  const rightZ = dx;
+  const dist = 2.7 + (1 - k) * 0.9;
+  let camX = eye.x + dx * dist + rightX * (0.9 - k * 0.5);
+  let camZ = eye.z + dz * dist + rightZ * (0.9 - k * 0.5);
+  let camY = eye.y + 1.9 - k * 0.25 + Math.sin(k * Math.PI) * 0.35;
+
+  const toCam = _camB.set(camX - focus.x, 0, camZ - focus.z);
+  const flat = toCam.length();
+  if (flat > 0.001) {
+    toCam.multiplyScalar(1 / flat);
+    const wall = world.raycast(focus, toCam, flat + 0.5);
+    if (wall && wall.dist < flat) {
+      const safe = Math.max(0.7, wall.dist - 0.3);
+      camX = focus.x + toCam.x * safe;
+      camZ = focus.z + toCam.z * safe;
+      camY = Math.max(camY, focus.y + 0.45);
+    }
+  }
+
+  camera.position.set(camX, camY, camZ);
+  camera.lookAt(focus);
+  camera.rotation.z = 0.03 * (1 - k);
+  camera.fov = damp(camera.fov, 58, 3.5, dt);
+  camera.updateProjectionMatrix();
+  window.__fov = camera.fov;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Theatre                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function openTheatre(): void {
+  if (mode === 'theatre') return;
+  theatreReturn = mode === 'paused' ? 'paused' : 'menu';
+  mode = 'theatre';
+  introT = 0;
+  deathCamT = 0;
+  menus.hide();
+  hud.show(false);
+  hud.showCinematic(false);
+  viewmodel.group.visible = false;
+  input.exitLock();
+  audio.ambient(false);
+  theatre.open(loadClips());
+}
+
+function exitTheatre(): void {
+  if (playback) {
+    stopPlayback();
+    return;
+  }
+  theatre.close();
+  mode = theatreReturn;
+  if (mode === 'paused') menus.show('pause');
+  else menus.show('main');
+  hud.show(false);
+  viewmodel.group.visible = false;
+  audio.ambient(false);
+}
+
+function beginPlayback(item: ReplayClip | CameraTour): void {
+  stopPlayback(false);
+  const pb = new ReplayPlayback(scene, camera, world);
+  playback = pb;
+  (window as unknown as { __replay?: ReplayPlayback }).__replay = pb;
+  playbackClip = 'shots' in item ? null : item;
+  playbackEventCursor = 0;
+  bots.setEnabled(false);
+  pb.onFinished = () => theatre.showEnd(true);
+  pb.onCaption = (caption, subtitle) => theatre.setTitle(caption, subtitle);
+  theatre.showPlayer(true);
+  theatre.showEnd(false);
+  theatre.setSpeed(1);
+  theatre.setCamera('DIRECTOR');
+  try {
+    if ('shots' in item) pb.playTour(item);
+    else pb.playClip(item);
+  } catch (err) {
+    // Decoding is the only place a corrupt localStorage clip can throw; fall
+    // back to the gallery rather than leaving a broken player on screen.
+    console.warn('[theatre] replay failed:', err);
+    stopPlayback();
+    return;
+  }
+  theatre.setTitle(pb.title, pb.subtitle);
+  theatre.setProgress(0, pb.duration, false);
+  audio.uiClick();
+}
+
+function stopPlayback(refresh = true): void {
+  if (!playback) return;
+  playback.dispose();
+  playback = null;
+  (window as unknown as { __replay?: ReplayPlayback }).__replay = undefined;
+  playbackClip = null;
+  playbackEventCursor = 0;
+  bots.setEnabled(settings.botsEnabled);
+  theatre.showPlayer(false);
+  if (refresh) theatre.setClips(loadClips());
+  camera.fov = settings.fov;
+  camera.updateProjectionMatrix();
+  camera.rotation.z = 0;
+  window.__fov = camera.fov;
+}
+
+function syncPlaybackEvents(): void {
+  if (!playback || !playbackClip) return;
+  const events = playbackClip.events;
+  // Seeking backwards re-arms every event ahead of the playhead.
+  playbackEventCursor = events.findIndex((e) => e.t > playback!.time);
+  if (playbackEventCursor < 0) playbackEventCursor = events.length;
+}
+
+function saveHighlight(): void {
+  const clip = recorder.makeClip(30);
+  if (!clip) {
+    hud.toast('NO CLIP YET', false);
+    return;
+  }
+  theatre.setClips(saveClip(clip));
+  hud.toast('CLIP SAVED · THEATRE', false);
+}
+
+function finalizeRecording(): void {
+  const clip = recorder.finish();
+  if (clip && clip.duration >= 2 && clip.frameCount > 20) {
+    theatre.setClips(saveClip(clip));
+  }
+  recorder.reset();
+}
+
 let menuOrbit = 0;
 function updateMenuCamera(dt: number): void {
   menuOrbit += dt * 0.055;
@@ -552,6 +1749,53 @@ function frame(now: number): void {
   window.__frameDt = dt;
 
   if (mode === 'playing') {
+    // The match starts on a cinematic flythrough of the arena.
+    if (introT > 0) {
+      introT = Math.max(0, introT - dt);
+      updateIntroCamera(dt);
+      effects.update(dt, camera);
+      session.elapsed += dt;
+      if (introT <= 0) endIntro();
+      renderer.render(scene, camera);
+      input.endFrame();
+      return;
+    }
+
+    // Online freeze: the relay owns the clock; wait for its `live` message.
+    if (online.active && online.phase === 'freeze') {
+      netOpponent?.update(dt);
+      syncNetGhost();
+      updatePlayingCamera(dt);
+      effects.update(dt, camera);
+      sendNetState();
+      hud.update(buildHudState(snap));
+      hud.setPrompt(input.isLocked ? null : 'CLICK TO AIM');
+      hud.setPing(net?.ping ?? null);
+      renderer.render(scene, camera);
+      input.endFrame();
+      return;
+    }
+
+    // Duel round freeze: the spawn is set, the card is up, no one moves yet.
+    if (duel.active && duel.freezeT > 0) {
+      duel.freezeT = Math.max(0, duel.freezeT - dt);
+      updatePlayingCamera(dt);
+      effects.update(dt, camera);
+      hud.update(buildHudState(snap));
+      hud.setPrompt(input.isLocked ? null : 'CLICK TO AIM');
+      if (duel.freezeT <= 0) {
+        duel.phase = 'live';
+        duel.roundEndsAt = performance.now() + ROUND_SECONDS * 1000;
+        hud.showCinematic(false);
+        hud.setGameplayVisible(true);
+        bots.setNameplatesVisible(true);
+        spawnGuard = 1.2;
+      }
+      renderer.render(scene, camera);
+      input.endFrame();
+      return;
+    }
+
     // Look first so movement uses the fresh yaw.
     const adsScale = lerp(1, settings.adsSensitivity, weapons.adsAmount);
     player.applyLook(snap.mouseDX, snap.mouseDY, TUNING.sensBase * settings.sensitivity, adsScale, settings.invertY);
@@ -559,7 +1803,9 @@ function frame(now: number): void {
     // Emote (B): a first-person weapon flourish plus a callout line.
     if (snap.emotePressed) {
       const lines = ['GG!', 'NICE SHOT!', 'EZ', 'ON TOP!', 'TOO FAST!'];
-      hud.toast(lines[Math.floor(Math.random() * lines.length)], true);
+      const line = lines[Math.floor(Math.random() * lines.length)];
+      hud.toast(line, true);
+      if (online.active) net?.sendEmote(line);
       viewmodel.melee();
       audio.meleeSwing();
     }
@@ -583,10 +1829,23 @@ function frame(now: number): void {
     }
     if (steps === 8) accumulator = 0;
 
+    if (online.active) {
+      netOpponent?.update(dt);
+      syncNetGhost();
+    }
+    // RIVALS round clock: 1:30, then the side with the higher total HP takes
+    // the round; a dead-even trade awards the point randomly.
+    if (duel.active && duel.phase === 'live' && duel.roundEndsAt > 0) {
+      const left = (duel.roundEndsAt - performance.now()) / 1000;
+      hud.setDuelTimer(left);
+      if (left <= 0) endDuelByTime();
+    }
+
     weapons.update(dt, snap, adsScale);
     // Lower the aim point while crouched/sliding so duels reward hitbox use.
     const aimY = player.sliding ? 0.55 : player.crouching ? 0.75 : 1.15;
     bots.update(dt, player.pos, player.alive, aimY);
+    if (online.active) sendNetState();
     spawnGuard = Math.max(0, spawnGuard - dt);
 
     updatePlayingCamera(dt);
@@ -596,10 +1855,92 @@ function frame(now: number): void {
     // Session time bookkeeping (playtime is banked on pause / quit).
     session.elapsed += dt;
 
+    const live = weapons.snapshot();
+    recorder.sample(dt, player, online.active ? [netGhost] : bots.bots, live.weapon.id);
+    recorder.updateStats(
+      live.shots > 0 ? live.hits / live.shots : 0,
+      live.bestTTK,
+      session.streak,
+    );
+    if (snap.clipPressed) saveHighlight();
+
     hud.update(buildHudState(snap));
+    hud.setPrompt(input.isLocked ? null : 'CLICK TO AIM');
+    hud.setPing(online.active ? (net?.ping ?? null) : null);
+    if (online.active && online.phase === 'live' && online.roundEndsAt > 0) {
+      hud.setDuelTimer((online.roundEndsAt - performance.now()) / 1000);
+    }
     if (menus.scoreboardOpen) menus.setScoreboard(buildScoreboard());
 
-    if (player.pos.y < -20) respawn();
+    if (player.pos.y < -20) {
+      if (online.active) {
+        const sp = ONLINE_SPAWNS[online.slot] ?? ONLINE_SPAWNS[0];
+        player.respawn(new THREE.Vector3(sp.x, sp.y, sp.z));
+        player.yaw = sp.yaw;
+      } else {
+        respawn();
+      }
+    }
+  } else if (mode === 'dead') {
+    if (online.active) hud.update(buildHudState(snap));
+    if (deathCamT > 0) {
+      deathCamT = Math.max(0, deathCamT - dt);
+      updateDeathCamera(dt);
+    }
+    effects.update(dt, camera);
+    if (deathCamT <= 0 && !deathShown) {
+      deathShown = true;
+      if (online.active) {
+        online.phase = 'roundEnd';
+        const you = online.scores[online.slot] ?? 0;
+        const them = online.scores[online.slot === 0 ? 1 : 0] ?? 0;
+        hud.showCinematic(true, `ROUND ${online.round} LOST`, `${you} — ${them}`, 'ONLINE DUEL');
+        hud.setGameplayVisible(false);
+        mode = 'roundOver';
+        return;
+      }
+      if (duel.active) {
+        duel.phase = 'roundEnd';
+        duel.roundTimer = 1.2;
+        hud.showCinematic(true, `ROUND ${duel.round} LOST`, `${duel.playerWins} — ${duel.botWins}`, 'DUEL');
+        hud.setGameplayVisible(false);
+        mode = 'roundOver';
+        return;
+      }
+      hud.show(false);
+      hud.showCinematic(false);
+      menus.showDeath(`Eliminated by ${deathKillerName}. Respawn and keep the streak alive.`);
+    }
+  } else if (mode === 'roundOver') {
+    if (online.active) {
+      // The relay starts the next round; keep the kill/death presentation live.
+      netOpponent?.update(dt);
+      syncNetGhost();
+      effects.update(dt, camera);
+    } else {
+      duel.roundTimer = Math.max(0, duel.roundTimer - dt);
+      if (!duel.playerDied) bots.update(dt, player.pos, false, 1.15);
+      effects.update(dt, camera);
+      if (duel.roundTimer <= 0) beginNextDuelRound();
+    }
+  } else if (mode === 'theatre') {
+    if (playback) {
+      const wasPlaying = !playback.paused && !playback.finished;
+      playback.update(dt);
+      theatre.setProgress(playback.time, playback.duration, playback.paused);
+      if (playback.finished) theatre.showEnd(true);
+      if (wasPlaying && playbackClip) {
+        for (; playbackEventCursor < playbackClip.events.length; playbackEventCursor++) {
+          const ev = playbackClip.events[playbackEventCursor];
+          if (ev.t > playback.time) break;
+          if (ev.kind === 'kill') audio.hitmarkerKill();
+          else if (ev.kind === 'death') audio.damageTaken();
+        }
+      }
+    } else {
+      updateMenuCamera(dt);
+    }
+    effects.update(dt, camera);
   } else {
     updateMenuCamera(dt);
     effects.update(dt, camera);
@@ -616,7 +1957,7 @@ function buildHudState(snap: ReturnType<Input['snapshot']>): Parameters<Hud['upd
   const mastery = save.mastery[wsnap.weapon.id] ?? 0;
   const accuracy = wsnap.shots > 0 ? wsnap.hits / wsnap.shots : 0;
   return {
-    health: player.health,
+    health: online.active ? online.hp : player.health,
     maxHealth: TUNING.maxHealth,
     weapon: wsnap.weapon,
     ammo: wsnap.ammo,
@@ -671,6 +2012,7 @@ window.addEventListener('resize', () => {
 
 window.addEventListener('beforeunload', () => {
   save.settings = settings;
+  if (recorder.recording) finalizeRecording();
   saveGame(save);
 });
 document.addEventListener('visibilitychange', () => {
@@ -685,12 +2027,96 @@ document.addEventListener('visibilitychange', () => {
 /* -------------------------------------------------------------------------- */
 
 requestAnimationFrame(frame);
+runBootSequence();
 
-// Hand the first painted frame a beat to compile shaders, then reveal the menu.
-window.setTimeout(() => {
-  loader?.classList.add('done');
-  window.setTimeout(() => loader?.remove(), 600);
-}, 320);
+/**
+ * Cinematic boot screen: generated key art, rotating tips, real asset progress.
+ * Once the art and the first frames are in, it fades into the menu.
+ */
+function runBootSequence(): void {
+  if (!loader) return;
+  const bar = loader.querySelector('#ldBar') as HTMLElement | null;
+  const pct = loader.querySelector('#ldPct') as HTMLElement | null;
+  const status = loader.querySelector('#ldStatus') as HTMLElement | null;
+  const tip = loader.querySelector('#ldTip') as HTMLElement | null;
+  const tips = [
+    'Slide-jump: sprint, slide, then jump at the end of the slide — it keeps your momentum.',
+    'Fists grant a double jump. Swap to your rifle and back mid-air for a triple jump.',
+    'Your own grenades never hurt you. Ride the blast to reach the catwalk.',
+    'The Assault Rifle deals 12 damage up close and 6 at range. Headshots are ×1.25.',
+    'Tap crouch again mid-slide to cancel into a hop and keep your speed.',
+    'Press V at any time to save the last 30 seconds to the Theatre.',
+    'Ads-ing tightens the cone but slows your strafe. Hip-fire up close, ADS at range.',
+  ];
+  let tipIndex = Math.floor(Math.random() * tips.length);
+  if (tip) tip.textContent = tips[tipIndex];
+  const tipTimer = window.setInterval(() => {
+    tipIndex = (tipIndex + 1) % tips.length;
+    if (!tip) return;
+    tip.style.opacity = '0';
+    window.setTimeout(() => {
+      tip.textContent = tips[tipIndex];
+      tip.style.opacity = '1';
+    }, 220);
+  }, 3200);
+
+  const art = ['loading-hero', 'loading-duel', 'loading-arena', 'loading-agent'];
+  let assetsReady = false;
+  let pending = art.length;
+  for (const name of art) {
+    const img = new Image();
+    const done = (): void => {
+      pending -= 1;
+      if (pending <= 0) assetsReady = true;
+    };
+    img.onload = done;
+    img.onerror = done;
+    img.src = `./art/${name}.jpg`;
+  }
+
+  const phases: Array<[number, string]> = [
+    [0, 'BUILDING THE ARENA'],
+    [0.3, 'STREAMING TEXTURES'],
+    [0.56, 'COMPILING SHADERS'],
+    [0.8, 'WARMING THE RANGE'],
+  ];
+  const started = performance.now();
+  let progress = 0;
+  let lastPhase = -1;
+  let finished = false;
+
+  const tick = (): void => {
+    if (finished) return;
+    const elapsed = performance.now() - started;
+    if (elapsed > 6000) assetsReady = true;
+    const target = Math.min(1, elapsed / 2400) * (assetsReady ? 1 : 0.9);
+    progress = damp(progress, target, 4.5, 1 / 60);
+
+    let phase = 0;
+    for (let i = 0; i < phases.length; i++) if (progress >= phases[i][0]) phase = i;
+    if (phase !== lastPhase && status) {
+      lastPhase = phase;
+      status.textContent = phases[phase][1];
+    }
+    if (bar) bar.style.width = `${Math.round(progress * 100)}%`;
+    if (pct) pct.textContent = `${Math.round(progress * 100)}%`;
+
+    if ((progress >= 0.994 && elapsed > 2200) || elapsed > 7000) {
+      finished = true;
+      window.clearInterval(tipTimer);
+      if (bar) bar.style.width = '100%';
+      if (pct) pct.textContent = '100%';
+      if (status) status.textContent = 'READY';
+      window.setTimeout(() => {
+        loader?.classList.add('done');
+        window.setTimeout(() => loader?.remove(), 750);
+      }, 360);
+      return;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -711,7 +2137,10 @@ declare global {
       input: Input;
       renderer: THREE.WebGLRenderer;
       session: typeof session;
+      duel: typeof duel;
+      online: typeof online;
       start: () => void;
+      startDuel: () => void;
       mode: () => string;
       teleport: (x: number, y: number, z: number) => void;
       damagePlayer: (n: number) => void;
@@ -731,7 +2160,10 @@ window.__rivals = {
   settings,
   save,
   session,
-          start: () => startSession(true),
+  duel,
+  online,
+  start: () => startSession(true),
+  startDuel: () => startDuel(),
   mode: () => mode,
   teleport: (x, y, z) => player.setPosition(x, y, z),
   damagePlayer: (n) => {

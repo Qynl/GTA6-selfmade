@@ -283,6 +283,7 @@ export class BotManager implements BotManagerAPI {
   private byId = new Map<number, Unit>();
   private spawns: THREE.Vector3[] = [];
   private enabled = true;
+  private nameplatesHidden = false;
   private difficulty = 1;
   private count: number;
 
@@ -567,7 +568,7 @@ export class BotManager implements BotManagerAPI {
     unit.seenAgo = 99;
     unit.hasTarget = false;
     unit.squash = 0;
-    unit.nameSprite.visible = true;
+    unit.nameSprite.visible = !this.nameplatesHidden;
     unit.aimPitch = 0;
     for (const m of unit.mats) {
       m.opacity = 1;
@@ -636,6 +637,12 @@ export class BotManager implements BotManagerAPI {
     }
   }
 
+  /** Hide floating name tags during intro flythroughs and kill cams. */
+  setNameplatesVisible(on: boolean): void {
+    this.nameplatesHidden = !on;
+    for (const u of this.units) u.nameSprite.visible = on;
+  }
+
   /** Grow or shrink the duel roster live (settings → Bot count). */
   setCount(limit: number): void {
     const target = THREE.MathUtils.clamp(Math.round(limit), 0, 6);
@@ -677,6 +684,20 @@ export class BotManager implements BotManagerAPI {
       const u = this.units[i];
       this.placeAtSpawn(u, this.spawns[i % this.spawns.length], false);
     }
+  }
+
+  /** Place a specific bot for a duel round and make it hunt immediately. */
+  placeBot(index: number, pos: THREE.Vector3, yaw = 0): void {
+    const u = this.units[index];
+    if (!u) return;
+    this.placeAtSpawn(u, pos, false);
+    u.faceYaw = yaw;
+    u.e.faceYaw = yaw;
+    u.group.rotation.y = yaw;
+    u.state = 'engage';
+    u.hasTarget = true;
+    u.seenAgo = 0;
+    u.e.aggro = true;
   }
 
   /* ------------------------------- raycast ------------------------------ */

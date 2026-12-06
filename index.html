@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#7cc4f2" />
-    <title>RIVALS — Training Range</title>
-    <meta name="description" content="A fan-made, backend-free browser recreation of the RIVALS training range: slide-jump movement, hitscan gunplay, scoped sniping and duelling bots." />
+    <title>RIVALS — Web</title>
+    <meta name="description" content="A fan-made browser recreation of RIVALS: 12-damage rifle gunplay, learnable recoil, slide-jump movement, first-to-5 duels, cinematic kill cams, an in-engine theatre and a real-time 1v1 relay." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -14,10 +14,34 @@
   <body>
     <div id="app">
       <div id="loader">
-        <div class="loader-inner">
-          <div class="loader-logo">RIVALS</div>
-          <div class="loader-bar"><span></span></div>
-          <div class="loader-text">ASSEMBLING THE RANGE…</div>
+        <div class="ld-bg"><img src="./art/loading-hero.jpg" alt="" /></div>
+        <div class="ld-shade"></div>
+
+        <div class="ld-top">
+          <div class="ld-brand">RIV<span>Λ</span>LS</div>
+          <div class="ld-mode"><i></i>TRAINING RANGE</div>
+        </div>
+
+        <div class="ld-center">
+          <div class="ld-title">RIV<span>Λ</span>LS</div>
+          <div class="ld-sub">TRAINING RANGE</div>
+          <div class="ld-rule"></div>
+          <div class="ld-tip"><span>TIP</span><b id="ldTip">Slide-jump: sprint, slide, then jump at the end of the slide — it keeps your momentum.</b></div>
+        </div>
+
+        <div class="ld-bottom">
+          <div class="ld-row">
+            <span id="ldStatus">BUILDING THE ARENA</span>
+            <span id="ldPct">0%</span>
+          </div>
+          <div class="ld-track"><i id="ldBar"></i></div>
+          <div class="ld-chips">
+            <span>Assault rifle · 12 dmg</span>
+            <span>0.10s fire delay</span>
+            <span>Slide jump</span>
+            <span>Double jump</span>
+            <span>Theatre replays</span>
+          </div>
         </div>
       </div>
     </div>

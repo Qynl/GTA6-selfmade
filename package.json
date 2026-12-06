@@ -3,15 +3,17 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "RIVALS Training Range — a fan-made, backend-free browser FPS that recreates the feel of RIVALS on Roblox.",
+  "description": "RIVALS Web — a fan-made browser FPS with the training range, first-to-5 duels and a real-time 1v1 relay.",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
+    "server": "node server/index.mjs",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0 --port 4173"
   },
   "dependencies": {
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/three": "^0.170.0",

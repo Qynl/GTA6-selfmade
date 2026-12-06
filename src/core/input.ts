@@ -26,6 +26,8 @@ export interface InputSnapshot {
   mouseDY: number;
   interactPressed: boolean;
   emotePressed: boolean;
+  /** V — save the last 30 seconds to the theatre. */
+  clipPressed: boolean;
 }
 
 export class Input {
@@ -184,6 +186,7 @@ export class Input {
       mouseDY: active ? this.dy : 0,
       interactPressed: active && this.hit('KeyE'),
       emotePressed: active && this.hit('KeyB'),
+      clipPressed: active && this.hit('KeyV'),
     };
   }
 

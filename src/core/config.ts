@@ -20,17 +20,17 @@ export const TUNING = {
 
   // --- gravity / jumping ---------------------------------------------------
   gravity: 26.5,
-  jumpVelocity: 8.9, // ~1.49 m apex
+  jumpVelocity: 9.65, // ~1.76 m apex — the floaty Roblox jump read
   /** Extra launch off a ramp lip (ground normal below ~20 degrees). */
-  rampJumpBoost: 2.9,
-  doubleJumpVelocity: 7.6, // added on top of current vertical velocity
-  coyoteTime: 0.1,
+  rampJumpBoost: 3.1,
+  doubleJumpVelocity: 8.2, // added on top of current vertical velocity
+  coyoteTime: 0.12,
   jumpBuffer: 0.14,
   // Roblox keeps a chunk of momentum in the air; we allow a little extra on
   // slide-jumps, which is the single most important Rivals movement tech.
-  airControl: 0.62,
-  airAccel: 26,
-  airWishCap: 2.1,
+  airControl: 0.7,
+  airAccel: 30,
+  airWishCap: 3.4,
   airDrag: 0.06,
   terminalVelocity: 58,
 
@@ -43,11 +43,11 @@ export const TUNING = {
   backwardSpeedScale: 0.86,
 
   // --- slide ---------------------------------------------------------------
-  slideBoost: 1.44, // ~12 m/s at sprint entry
-  slideMaxSpeed: 13.4,
+  slideBoost: 1.4, // ~11.7 m/s at sprint entry
+  slideMaxSpeed: 12.8,
   /** Linear deceleration while sliding (m/s^2) — Rivals slides keep their speed. */
-  slideFriction: 3.2,
-  slideDuration: 1.0,
+  slideFriction: 2.9,
+  slideDuration: 1.05,
   slideMinEntry: 5.4,
   slideJumpPreserve: 1.0,
   slideJumpCap: 13.6,
@@ -57,7 +57,7 @@ export const TUNING = {
 
   // --- bunny hop -----------------------------------------------------------
   bhopWindow: 0.1,
-  bhopSpeedCap: 14.2,
+  bhopSpeedCap: 14.4,
   bhopPreserve: 1.0,
   bhopMinSpeed: 6.2,
 

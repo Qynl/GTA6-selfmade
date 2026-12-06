@@ -217,6 +217,21 @@ export interface BotEntity {
   faceYaw: number;
 }
 
+export interface RemoteHit {
+  dist: number;
+  point: THREE.Vector3;
+  head: boolean;
+}
+
+/** A live network opponent exposed to the weapon system for local hit rays. */
+export interface RemoteTargetAPI {
+  position: THREE.Vector3;
+  faceYaw: number;
+  alive: boolean;
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): RemoteHit | null;
+  explode(center: THREE.Vector3, radius: number, maxDamage: number): number;
+}
+
 export interface BotManagerAPI {
   bots: BotEntity[];
   update(dt: number, playerPos: THREE.Vector3, playerAlive: boolean, targetHeight?: number): void;

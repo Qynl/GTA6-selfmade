@@ -26,7 +26,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 20,
     reserve: 100,
     reloadTime: 1.56,
-    spread: 0.012,
+    spread: 0.01745,
     adsSpread: 0.0032,
     adsFov: 70,
     moveMult: 0.9,

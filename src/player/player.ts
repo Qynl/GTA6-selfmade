@@ -50,6 +50,8 @@ export class Player {
   crouching = false;
   sprinting = false;
   doubleJumpUsed = false;
+  /** Jumps spent since leaving the ground (double + weapon-swap triple). */
+  airJumpsUsed = 0;
 
   health: number = TUNING.maxHealth;
   alive = true;
@@ -96,6 +98,15 @@ export class Player {
     return TUNING.eyeStand;
   }
 
+  /**
+   * RIVALS tech: swapping to a double-jump weapon mid-air re-arms one extra
+   * jump, which is how a double jump becomes a triple jump. Capped at two air
+   * jumps so 3/1 spam cannot turn into infinite flight.
+   */
+  allowSwapJump(): void {
+    if (!this.onGround && this.airJumpsUsed < 2) this.doubleJumpUsed = false;
+  }
+
   /** Eye world position including bob/landing dip. */
   eyePosition(out: THREE.Vector3): THREE.Vector3 {
     let bobY = 0;
@@ -132,7 +143,7 @@ export class Player {
 
   addRecoil(pitchDeg: number, yawDeg: number): void {
     this.recoilPitch += (pitchDeg * Math.PI) / 180;
-    this.recoilYaw += ((Math.random() * 2 - 1) * yawDeg * Math.PI) / 180;
+    this.recoilYaw += (yawDeg * Math.PI) / 180;
     this.recoilPitch = clamp(this.recoilPitch, -0.4, 0.9);
     this.recoilYaw = clamp(this.recoilYaw, -0.4, 0.4);
   }
@@ -235,6 +246,7 @@ export class Player {
       } else if (mods.doubleJump && !this.doubleJumpUsed) {
         this.vel.y = Math.max(this.vel.y, 0) + TUNING.doubleJumpVelocity;
         this.doubleJumpUsed = true;
+        this.airJumpsUsed += 1;
         this.jumpBuffer = 0;
         this.events.onDoubleJump?.();
       }
@@ -382,6 +394,7 @@ export class Player {
       const impact = clamp(this.fallVy / 16, 0, 1);
       this.fallVy = 0;
       this.doubleJumpUsed = false;
+      this.airJumpsUsed = 0;
       this.airTime = 0;
       this.landDipVel -= 1.6 + impact * 2.6;
       if (impact > 0.12) this.events.onLand?.(impact);
@@ -504,7 +517,7 @@ export class Player {
     this.recoilPitch = 0;
     this.recoilYaw = 0;
     this.fallVy = 0;
-    this.doubleJumpUsed = false;
+    this.airJumpsUsed = 0;
     this.sinceJump = 10;
     this.jumpBuffer = 0;
     // Settle onto the floor immediately so the first jump is a real jump.

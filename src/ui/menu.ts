@@ -3,16 +3,32 @@ import type { SaveData } from '../core/settings';
 import { MELEE_IDS, PRIMARY_IDS, SECONDARY_IDS, UTILITY_IDS, WEAPONS } from '../weapons/data';
 import { weaponIcon } from './icons';
 
-export type ScreenName = 'main' | 'pause' | 'settings' | 'loadout' | 'death';
+export type ScreenName =
+  | 'main'
+  | 'pause'
+  | 'settings'
+  | 'loadout'
+  | 'death'
+  | 'duel'
+  | 'online'
+  | 'onlinePause';
 
 export interface MenuCallbacks {
   onPlay: () => void;
+  onDuel: () => void;
+  onDuelRematch: () => void;
+  onNetHost: (url: string, name: string) => void;
+  onNetJoin: (url: string, name: string, code: string) => void;
+  onNetBack: () => void;
+  onOnlineResume: () => void;
+  onOnlineForfeit: () => void;
   onResume: () => void;
   onRestart: () => void;
   onQuit: () => void;
   onRespawn: () => void;
   onSettings: (patch: Partial<GameSettings>) => void;
   onLoadout: (slot: WeaponSlot, id: WeaponId) => void;
+  onTheatre: () => void;
 }
 
 export interface ScoreRow {
@@ -140,36 +156,43 @@ export class Menus {
 
     return `
       <!-- MAIN -->
-      <div class="screen" id="scr-main">
+      <div class="screen has-art" id="scr-main">
+        <div class="menu-bg" aria-hidden="true"><img src="./art/loading-arena.jpg" alt="" /><i></i></div>
         <div class="screen-inner">
           <div class="menu-hero">
             <div>
               <div class="brand">
-                <div class="brand-kicker">ROBLOX RIVALS · FAN RECREATION</div>
+                <div class="brand-kicker">RIVALS · FAN RECREATION</div>
                 <div class="brand-logo">RIV<span>Λ</span>LS</div>
                 <div class="brand-sub">
-                  The training range, ported to your browser. Slide-jump, strafe, double-jump and duel
-                  bots on a fully recreated white-tile arena. No account, no server, no download — it
-                  runs entirely in this tab.
+                  A 1:1-feel arena shooter in your browser: 12-damage assault rifle with a learnable
+                  spray, 0.1 s fire delay, slide-jump and double-jump tech, cinematic kill cams and an
+                  in-engine theatre for your saved matches. No account, no download — and a real-time
+                  1v1 relay you can host with one command.
                 </div>
                 <div class="brand-tags">
                   <span class="tag">Slide jumping</span>
-                  <span class="tag">Bhop physics</span>
-                  <span class="tag">Sniper scopes</span>
-                  <span class="tag dim">No backend</span>
-                  <span class="tag dim">GitHub Pages</span>
+                  <span class="tag">Learnable recoil</span>
+                  <span class="tag">Kill cams</span>
+                  <span class="tag">Theatre replays</span>
+                  <span class="tag">Online 1v1</span>
                 </div>
               </div>
               <div class="menu-actions">
-                <button class="btn btn-primary" data-act="play">Enter the range</button>
+                <button class="btn btn-primary" data-act="duel">Play 1v1 duel · first to 5</button>
                 <div class="btn-row">
+                  <button class="btn btn-ghost btn-small" data-act="play" style="flex:1.2">Training range</button>
+                  <button class="btn btn-ghost btn-small" data-act="theatre" style="flex:1">Theatre</button>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-ghost btn-small" data-act="online" style="flex:1.2">Online 1v1</button>
                   <button class="btn btn-ghost btn-small" data-act="loadout-main" style="flex:1">Loadout</button>
                   <button class="btn btn-ghost btn-small" data-act="settings-main" style="flex:1">Settings</button>
                 </div>
               </div>
               <div class="site-foot">
                 <span>Fan-made. Not affiliated with Roblox Corporation or the RIVALS developers.</span>
-                <span>v1.0 · static build</span>
+                <span>v1.3 · online 1v1</span>
               </div>
             </div>
 
@@ -184,6 +207,7 @@ export class Menus {
                 <kbd>R</kbd><span>Reload</span>
                 <kbd>F</kbd><span>Quick melee</span>
                 <kbd>G</kbd><span>Quick utility (grenade)</span>
+                <kbd>V</kbd><span>Save the last 30 seconds to the Theatre</span>
                 <kbd>Tab</kbd><span>Scoreboard</span>
                 <kbd>Esc</kbd><span>Pause &amp; settings</span>
               </div>
@@ -215,10 +239,75 @@ export class Menus {
               <div class="btn-row">
                 <button class="btn btn-ghost btn-small" data-act="loadout-pause" style="flex:1">Loadout</button>
                 <button class="btn btn-ghost btn-small" data-act="settings-pause" style="flex:1">Settings</button>
+                <button class="btn btn-ghost btn-small" data-act="theatre" style="flex:1">Theatre</button>
               </div>
               <div class="btn-row">
                 <button class="btn btn-ghost btn-small" data-act="restart" style="flex:1">Restart session</button>
                 <button class="btn btn-ghost btn-small" data-act="quit" style="flex:1">Main menu</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ONLINE LOBBY -->
+      <div class="screen" id="scr-online">
+        <div class="screen-inner" style="display:flex;justify-content:center">
+          <div class="panel online-card">
+            <div class="duel-kicker">REAL-TIME · 1V1 · FIRST TO 5</div>
+            <h2>ONLINE DUEL</h2>
+            <p>Host a room and send the code. Both players need the relay running — <code>npm run server</code> next to the game.</p>
+            <label class="net-field"><span>RELAY</span><input id="netUrl" spellcheck="false" autocomplete="off" /></label>
+            <label class="net-field"><span>CALLSIGN</span><input id="netName" maxlength="14" autocomplete="off" /></label>
+            <div class="net-actions">
+              <button class="btn btn-primary" data-act="net-host">HOST ROOM</button>
+              <div class="net-join">
+                <input id="netCode" placeholder="CODE" maxlength="4" autocomplete="off" spellcheck="false" />
+                <button class="btn btn-ghost" data-act="net-join">JOIN</button>
+              </div>
+            </div>
+            <div class="net-status" id="netStatus">HOST A ROOM OR ENTER A CODE</div>
+            <div class="net-room" id="netRoom" hidden>
+              <span>ROOM CODE</span><b id="netRoomCode">----</b>
+              <button class="net-copy" data-act="net-copy">COPY</button>
+            </div>
+            <button class="btn btn-ghost btn-small" data-act="net-back">BACK</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ONLINE MATCH MENU -->
+      <div class="screen" id="scr-onlinePause">
+        <div class="screen-inner" style="display:flex;justify-content:center">
+          <div class="panel pause-card online-menu-card">
+            <div class="duel-kicker">ONLINE DUEL · LIVE</div>
+            <h2>MATCH MENU</h2>
+            <p>The match does not pause. Your opponent can still move while this menu is open.</p>
+            <div class="menu-actions" style="max-width:none;margin-top:12px">
+              <button class="btn btn-primary" data-act="online-resume">RESUME</button>
+              <button class="btn btn-ghost btn-small" data-act="online-forfeit" style="color:#ff7a70">FORFEIT MATCH</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DUEL RESULT -->
+      <div class="screen" id="scr-duel">
+        <div class="screen-inner" style="display:flex;justify-content:center">
+          <div class="panel pause-card duel-card">
+            <div class="duel-kicker" id="duelKicker">1V1 DUEL · FIRST TO 5</div>
+            <h2 id="duelResult">VICTORY</h2>
+            <div class="duel-final">
+              <div class="duel-final-side you"><span>YOU</span><b id="duelYou">5</b></div>
+              <div class="duel-final-mid"><span>SET</span><b id="duelSetTarget">5</b></div>
+              <div class="duel-final-side"><span id="duelThemLabel">BOT</span><b id="duelThem">0</b></div>
+            </div>
+            <p id="duelSub">Every round reset; every kill on the tape.</p>
+            <div class="menu-actions" style="max-width:none;margin-top:14px">
+              <button class="btn btn-primary" data-act="duel-rematch" id="duelRematch">REMATCH</button>
+              <div class="btn-row">
+                <button class="btn btn-ghost btn-small" data-act="quit" style="flex:1">Main menu</button>
+                <button class="btn btn-ghost btn-small" data-act="theatre" style="flex:1">Theatre</button>
               </div>
             </div>
           </div>
@@ -322,7 +411,7 @@ export class Menus {
         <div class="panel scoreboard">
           <h2>SCOREBOARD</h2>
           <table class="score-table">
-            <thead><tr><th>Player</th><th class="num">Elims</th><th class="num">Deaths</th><th class="num">Score</th></tr></thead>
+            <thead><tr><th>Player</th><th class="num" data-col="kills">Elims</th><th class="num" data-col="deaths">Deaths</th><th class="num">Score</th></tr></thead>
             <tbody id="scoreBody"></tbody>
           </table>
         </div>
@@ -338,6 +427,35 @@ export class Menus {
         const act = actionEl.dataset.act;
         switch (act) {
           case 'play': this.callbacks.onPlay(); break;
+          case 'duel': this.callbacks.onDuel(); break;
+          case 'online': this.show('online'); break;
+          case 'net-host': {
+            const url = (this.layer.querySelector('#netUrl') as HTMLInputElement | null)?.value ?? '';
+            const name = (this.layer.querySelector('#netName') as HTMLInputElement | null)?.value ?? 'PLAYER';
+            this.callbacks.onNetHost(url, name);
+            break;
+          }
+          case 'net-join': {
+            const url = (this.layer.querySelector('#netUrl') as HTMLInputElement | null)?.value ?? '';
+            const name = (this.layer.querySelector('#netName') as HTMLInputElement | null)?.value ?? 'PLAYER';
+            const code = (this.layer.querySelector('#netCode') as HTMLInputElement | null)?.value ?? '';
+            if (code.trim().length < 4) {
+              this.setNetStatus('ENTER THE 4-CHARACTER ROOM CODE', true);
+              break;
+            }
+            this.callbacks.onNetJoin(url, name, code.trim().toUpperCase());
+            break;
+          }
+          case 'net-back': this.callbacks.onNetBack(); this.show('main'); break;
+          case 'net-copy': {
+            const code = this.layer.querySelector('#netRoomCode')?.textContent ?? '';
+            void navigator.clipboard?.writeText(code);
+            this.setNetStatus('ROOM CODE COPIED');
+            break;
+          }
+          case 'duel-rematch': this.callbacks.onDuelRematch(); break;
+          case 'online-resume': this.callbacks.onOnlineResume(); break;
+          case 'online-forfeit': this.callbacks.onOnlineForfeit(); break;
           case 'resume': this.callbacks.onResume(); break;
           case 'restart': this.callbacks.onRestart(); break;
           case 'quit': this.callbacks.onQuit(); break;
@@ -349,6 +467,7 @@ export class Menus {
           case 'close-settings': this.show(this.returnScreen, 'main'); break;
           case 'close-loadout': this.show(this.returnScreen, 'main'); break;
           case 'defaults': this.resetDefaults(); break;
+          case 'theatre': this.callbacks.onTheatre(); break;
         }
         return;
       }
@@ -478,6 +597,19 @@ export class Menus {
   }
 
   back(): boolean {
+    if (this.current === 'duel') {
+      this.show('main');
+      return true;
+    }
+    if (this.current === 'online') {
+      this.callbacks.onNetBack();
+      this.show('main');
+      return true;
+    }
+    if (this.current === 'onlinePause') {
+      this.callbacks.onOnlineResume();
+      return true;
+    }
     if (this.current === 'settings' || this.current === 'loadout') {
       this.show(this.returnScreen, this.returnScreen);
       return true;
@@ -502,6 +634,85 @@ export class Menus {
     const sub = this.layer.querySelector('#deathSub');
     if (sub) sub.textContent = subtitle;
     this.show('death');
+  }
+
+  showDuelResult(
+    won: boolean,
+    you: number,
+    them: number,
+    opponent = 'BOT',
+    online = false,
+    forfeit = false,
+    target = 5,
+  ): void {
+    const title = this.layer.querySelector('#duelResult');
+    const kicker = this.layer.querySelector('#duelKicker');
+    const setTarget = this.layer.querySelector('#duelSetTarget');
+    if (kicker) kicker.textContent = `1V1 DUEL · FIRST TO ${target}`;
+    if (setTarget) setTarget.textContent = String(target);
+    const sub = this.layer.querySelector('#duelSub');
+    const y = this.layer.querySelector('#duelYou');
+    const t = this.layer.querySelector('#duelThem');
+    const label = this.layer.querySelector('#duelThemLabel');
+    const rematch = this.layer.querySelector('#duelRematch');
+    if (title) title.textContent = won ? 'VICTORY' : 'DEFEAT';
+    if (title) title.classList.toggle('lost', !won);
+    if (y) y.textContent = String(you);
+    if (t) t.textContent = String(them);
+    if (label) label.textContent = online ? opponent.toUpperCase().slice(0, 12) : 'BOT';
+    if (rematch) rematch.textContent = online ? 'FIND NEW MATCH' : 'REMATCH';
+    if (sub) {
+      sub.textContent = online
+        ? forfeit
+          ? won
+            ? `${opponent} forfeited the set. The win is yours — find another room.`
+            : `You forfeited the online set. ${opponent} takes it — find another room.`
+          : won
+            ? `First to ${target} online. ${opponent} takes second — find another room when you're ready.`
+            : `${opponent} took the online set. Every round resets; find another room and run it back.`
+        : won
+          ? 'First to five. The range is yours — run it back or take the tape to the Theatre.'
+          : 'The bot took the set. Every round resets; review the tape and queue again.';
+    }
+    this.show('duel');
+  }
+
+  setNetStatus(text: string, error = false): void {
+    const el = this.layer.querySelector('#netStatus');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('err', error);
+  }
+
+  showNetRoom(code: string, waiting: boolean): void {
+    const room = this.layer.querySelector('#netRoom') as HTMLElement | null;
+    const codeEl = this.layer.querySelector('#netRoomCode');
+    if (codeEl) codeEl.textContent = code;
+    if (room) room.hidden = false;
+    this.setNetStatus(waiting ? 'ROOM OPEN · WAITING FOR OPPONENT' : 'OPPONENT FOUND · STARTING…');
+  }
+
+  hideNetRoom(): void {
+    const room = this.layer.querySelector('#netRoom') as HTMLElement | null;
+    if (room) room.hidden = true;
+    this.setNetStatus('HOST A ROOM OR ENTER A CODE');
+  }
+
+  setNetName(name: string): void {
+    const input = this.layer.querySelector('#netName') as HTMLInputElement | null;
+    if (input) input.value = name;
+  }
+
+  setRelayUrl(url: string): void {
+    const input = this.layer.querySelector('#netUrl') as HTMLInputElement | null;
+    if (input && !input.value) input.value = url;
+  }
+
+  setScoreboardMode(rounds: boolean): void {
+    const kills = this.layer.querySelector('[data-col="kills"]');
+    const deaths = this.layer.querySelector('[data-col="deaths"]');
+    if (kills) kills.textContent = rounds ? 'Rounds' : 'Elims';
+    if (deaths) deaths.textContent = rounds ? 'Losses' : 'Deaths';
   }
 
   setScoreboard(rows: ScoreRow[]): void {
