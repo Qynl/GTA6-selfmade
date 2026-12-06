@@ -615,6 +615,7 @@ function beginDuelRound(): void {
   duel.phase = 'freeze';
   duel.freezeT = 1.5;
   duel.roundEndsAt = 0;
+  hud.setDuelTarget(DUEL_TARGET);
   hud.setDuelTimer(ROUND_SECONDS);
   duel.playerDied = false;
   player.respawn(DUEL_PLAYER_SPAWN.clone());
@@ -1123,11 +1124,17 @@ function finishOnlineMatch(won: boolean, forfeit = false): void {
   hud.setDuelOpponent('BOT');
   hud.setPing(null);
   hud.setDuelTimer(0);
+  hud.setDuelTarget(DUEL_TARGET);
   hud.setGameplayVisible(true);
+  // Keep the online lobby from showing the finished room's code after a
+  // detour through the Theatre or Main menu.
+  menus.hideNetRoom();
   hud.setMeta('United Kingdom', save.elims);
   viewmodel.group.visible = false;
   audio.ambient(false);
   finalizeRecording();
+  online.room = '';
+  online.roundEndsAt = 0;
   bots.setEnabled(settings.botsEnabled);
   bots.setCount(settings.botCount);
   menus.showDuelResult(won, you, them, opponent, true, forfeit, online.target);

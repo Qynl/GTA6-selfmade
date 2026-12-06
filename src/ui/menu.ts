@@ -694,7 +694,9 @@ export class Menus {
 
   hideNetRoom(): void {
     const room = this.layer.querySelector('#netRoom') as HTMLElement | null;
+    const code = this.layer.querySelector('#netRoomCode');
     if (room) room.hidden = true;
+    if (code) code.textContent = '----';
     this.setNetStatus('HOST A ROOM OR ENTER A CODE');
   }
 
