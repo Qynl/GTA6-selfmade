@@ -930,12 +930,12 @@ export function initMaterials(renderer) {
   M.carGlass = new THREE.MeshPhysicalMaterial({
     color: 0x1b2b32,
     roughness: 0.05,
-    metalness: 0.45,
+    metalness: 0.2,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
     transparent: true,
-    opacity: 0.4,
-    envMapIntensity: 2.0,
+    opacity: 0.32,
+    envMapIntensity: 1.2,
   });
   // Used for the cabin interior on high-detail cars: warm tan leather, not the
   // near-black exterior trim the name suggests.

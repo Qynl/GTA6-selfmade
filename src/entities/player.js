@@ -523,7 +523,7 @@ export class Player {
     // invisible wall at the promenade. The old city bounds ended 4 m offshore,
     // where the water is only ankle-deep.
     this.shoreX = city.water?.mesh?.material?.uniforms?.uShoreX?.value ?? (city.bounds?.maxX ?? 0) - 4;
-    this.swimMaxX = this.shoreX + 240;
+    this.swimMaxX = (city.bounds?.maxX ?? this.shoreX + 240) - 2;
     this.swimming = false;
     this.diving = false;
     this.breath = 1;
@@ -642,7 +642,9 @@ export class Player {
     // The beach runs straight into the Pacific. Once the sand is more than
     // knee-deep, hand control to the swimmer instead of walking on the seabed.
     const groundY = city.groundHeightAt(this.position.x, this.position.z);
-    if (!this.swimming && this.position.x > this.shoreX + 2 && groundY < -0.55) this._enterWater(ctx);
+    // Any coast can be entered now: the beach, Isla Verano and the headland
+    // coves all use the same depth test instead of the old x > shore rule.
+    if (!this.swimming && groundY < -0.55) this._enterWater(ctx);
     if (this.swimming) {
       this._updateSwimming(dt, ctx);
       return;
@@ -712,7 +714,7 @@ export class Player {
     // Allow the walkable strip to continue down the wet sand far enough for
     // the depth test to catch the player; the old city bounds stopped 4 m past
     // the waterline, where the water is only ankle-deep.
-    this.position.x = clamp(resolved.x, city.bounds.minX + 1, this.shoreX + 12);
+    this.position.x = clamp(resolved.x, city.bounds.minX + 1, city.bounds.maxX - 1);
     this.position.z = clamp(resolved.z, city.bounds.minZ + 1, city.bounds.maxZ - 1);
     if (resolved.hit) {
       // Kill velocity into the wall, keep the tangential component.
@@ -799,13 +801,14 @@ export class Player {
     this._lookInput(dt);
 
     // Cars do not float. The surf drags them to a stop; once the water is deep
-    // enough the driver is thrown out and has to swim.
-    if (v.position.x > this.shoreX + 2) {
+    // enough the driver is thrown out and has to swim. This now tests depth,
+    // not x, so the causeway deck and island beaches are not mistaken for sea.
+    if (v.groundY < -0.35) {
       v.input.throttle = 0;
       v.input.brake = 1;
       v.input.handbrake = true;
       v.speed *= Math.max(0, 1 - 2.2 * dt);
-      if (v.position.x > this.shoreX + 4 && Math.abs(v.speed) < 1.3) {
+      if (Math.abs(v.speed) < 1.3) {
         const sx = v.position.x;
         const sz = v.position.z;
         this.exitVehicle(ctx);
@@ -970,11 +973,11 @@ export class Player {
 
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
-    this.position.x = clamp(this.position.x, this.shoreX - 2, this.swimMaxX);
+    this.position.x = clamp(this.position.x, city.bounds.minX + 4, this.swimMaxX);
     this.position.z = clamp(this.position.z, city.bounds.minZ + 4, city.bounds.maxZ - 4);
 
     const groundY = city.groundHeightAt(this.position.x, this.position.z);
-    if (groundY > -0.5 && this.position.x < this.shoreX + 5) {
+    if (groundY > -0.5) {
       this._exitWater(ctx);
       return;
     }
@@ -1051,6 +1054,7 @@ export class Player {
         this.camLook.lerp(target, 1 - Math.exp(-14 * dt));
       }
       cam.position.copy(this.camPos);
+      this._keepCameraAboveGround(cam);
       this._applyShake(dt, cam);
       cam.lookAt(this.camLook.x, this.camLook.y + 0.35, this.camLook.z);
       const targetFov = 60 + Math.min(14, speedKph * 0.06);
@@ -1103,11 +1107,23 @@ export class Player {
       this.camLook.lerp(target, 1 - Math.exp(-20 * dt));
     }
     cam.position.copy(this.camPos);
+    this._keepCameraAboveGround(cam);
     this._applyShake(dt, cam);
     cam.lookAt(this.camLook.x, this.camLook.y + (aiming ? 0.06 : 0.12), this.camLook.z);
     this.camFov = damp(this.camFov, aiming ? 50 : 64, 6, dt);
     cam.fov = this.camFov;
     cam.updateProjectionMatrix();
+  }
+
+  /** A chase camera on a slope must not sink into the hillside. */
+  _keepCameraAboveGround(cam) {
+    const gh = this.city.groundHeightAt(cam.position.x, cam.position.z);
+    if (!Number.isFinite(gh)) return;
+    const floor = gh + 0.4;
+    if (cam.position.y < floor) {
+      cam.position.y = floor;
+      this.camPos.y = floor;
+    }
   }
 
   _applyShake(dt, cam) {

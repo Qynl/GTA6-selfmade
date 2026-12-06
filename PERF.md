@@ -6,20 +6,23 @@ laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is 
 ## Current test scene
 
 - Oceanfront spawn / beach, 18:00 late afternoon, looking along the coast.
-- 17 × 20 block grid (2.7 km²) with proportional districts.
+- 17 × 20 block grid (2.7 km²) with proportional districts, plus Cape Halcyon (72 m) and Isla Verano
+  beyond the north shore; the same analytic height field drives render, grounding, traffic and radar.
 - 1280 × 720 drawing buffer, pixel ratio 1.0, preset **Balanced**.
 - 80 pedestrians, **16 detailed traffic cars** (the Balanced density after the detailed-fleet cap).
 - Visible seated drivers in every traffic car; real pedestrian shadows only within 34 m, blob
   shadows beyond that, so the shadow pass scales with the near crowd.
 - Shadows 1536, bloom on, 6 point lights, full-resolution AO, FXAA.
 - Ground: bundled 1024² sand and asphalt albedo over procedural normal/roughness maps.
+- Cape detail LOD: villas, palms, shrubs, boulders, terrace/cut walls and island surf hide past 650 m
+  at Balanced; terrain, the climbing roads and the causeway remain.
 
 ## Current result
 
 | Metric | Value |
 |---|---|
-| Draw calls (incl. shadow pass) | **406**, measured with the full Balanced crowd |
-| Triangles submitted | **3.80 M**, measured with the full Balanced crowd |
+| Draw calls (incl. shadow pass) | **307**, measured with the full Balanced crowd |
+| Triangles submitted | **3.63 M**, measured with the full Balanced crowd |
 | Shader programs | ~97 after the vehicle/material pass |
 | Traffic | 16 cars, high-LOD bodies |
 | Pedestrians | 80 |
@@ -28,6 +31,21 @@ laptop frame rate. Draw calls, triangle counts and CPU timings are real; FPS is 
 The reported WebGL renderer on the build host is a virtualised adapter (`ANGLE`, software
 rasterisation). A frame can take seconds there; that is a property of the host, not a laptop GPU.
 Do not treat any FPS number from this machine as a 60 fps proof.
+
+## Same-scene before / after the cape pass
+
+Measured at 16 cars / 30 pedestrians, 1280 × 720, Balanced, 18:00, Oceanfront spawn, including the
+shadow pass. The 30-ped crowd keeps both builds comparable while the full Balanced 80-ped crowd is
+the headline number above.
+
+| Metric | Before cape | After cape | Change |
+|---|---|---|---|
+| Draw calls | 369 | **305** | −17 % |
+| Triangles | 3.587 M | **3.619 M** | +0.9 % |
+| Cape lookout, all detail visible | — | 272 draws / 3.54 M tris | under the spawn frame |
+
+The added landmass costs ~32 k triangles at the spawn and its detail LOD removes the extra draw
+calls, so the new terrain pays for itself instead of expanding the frame budget.
 
 ## Why the budget moved
 
@@ -55,6 +73,8 @@ The engine steps down a preset if sustained frame rate falls below 34 fps.
 - Static city merged to one mesh per material: 39 draws instead of 1049.
 - Shop signs baked into one atlas: 1 draw instead of 168.
 - Parked cars culled past 120 m; pedestrian cull 95 m; vehicle detail cull 118 m.
+- Cape villas, vegetation and terrace walls cull past 650 m at Balanced; the terrain, road ribbons,
+  bridge and island silhouette stay. The lookout frame with every detail visible is 272 draws / 3.54 M.
 - One InstancedMesh per car for all four wheels; one shared low-wheel material; high rims shared.
 
 ## Verification

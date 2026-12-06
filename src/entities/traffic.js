@@ -154,7 +154,11 @@ const BONE_ORDER = ['hips', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR', '
 const DRIVER_SHIRTS = [0x2a2f38, 0xd8d0c0, 0x3f5a3c, 0x7a3a2e];
 const DRIVER_SKINS = [0xc98d6b, 0x9a6444, 0x6a4128, 0xe0b090];
 const DRIVER_HAIR = [0x15100d, 0x2a1a12, 0x0d0b09, 0x3a2a1e];
-const DRIVER_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.02 });
+const DRIVER_MAT = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.84, metalness: 0.02,
+  // A touch of interior lift so a driver in a shaded cabin still reads through glass.
+  emissive: 0x2a2018, emissiveIntensity: 0.22,
+});
 const _driverGeo = [];
 // Cab-over and coach cabins are not car cabins: their drivers sit at the front
 // of a tall box, not at a fraction of the body. Explicit seats avoid putting
@@ -200,9 +204,25 @@ function buildDriverGeometry(variant) {
   const head = new THREE.SphereGeometry(0.09, 12, 10);
   head.scale(0.92, 1.05, 0.95);
   add(head, skin);
-  const cap = new THREE.SphereGeometry(0.094, 12, 8, 0, TAU, 0, Math.PI * 0.52);
+  // Hair covers the crown and the back, leaving the face open. The old full
+  // cap wrapped over the eyes, so every driver close-up read as a featureless
+  // ball even at two metres.
+  const cap = new THREE.SphereGeometry(0.094, 14, 8, Math.PI * 0.72, Math.PI * 1.56, 0, Math.PI * 0.52);
   cap.translate(0, 0.008, -0.004);
   add(cap, hair);
+  const eyeGeo = new THREE.SphereGeometry(0.0105, 6, 5);
+  for (const sx of [-1, 1]) {
+    const eye = eyeGeo.clone();
+    eye.translate(sx * 0.030, 0.016, 0.080);
+    add(eye, 0x17110e);
+  }
+  const nose = new THREE.ConeGeometry(0.011, 0.028, 5);
+  nose.rotateX(Math.PI / 2);
+  nose.translate(0, -0.012, 0.089);
+  add(nose, skin);
+  const mouth = new THREE.BoxGeometry(0.028, 0.006, 0.008);
+  mouth.translate(0, -0.043, 0.078);
+  add(mouth, 0x5c2e28);
   for (const sx of [-1, 1]) {
     const arm = new THREE.CapsuleGeometry(0.042, 0.24, 3, 8);
     arm.rotateX(1.0);
@@ -1438,6 +1458,10 @@ const PED_LOOP_BY_DISTRICT = {
   marina: 0.45,
   suburb: 0.4,
   industrial: 0.22,
+  // The cape and island are destinations, not through-routes: fewer walkers
+  // than the beach, but enough to make the new land feel inhabited.
+  cape: 1.0,
+  island: 0.9,
 };
 
 export class PedSystem {
@@ -1513,6 +1537,59 @@ export class PedSystem {
       const ped = this.peds[this.peds.length - 1];
       this._disposePed(ped);
     }
+  }
+
+  /**
+   * Give the cape a resident crowd when the player reaches it. The normal
+   * ambient spawner is centred on the player and capped for the city; by the
+   * time a player climbs the headland it can be full of Oceanfront walkers.
+   * These eight residents walk the lookout / villa pad loops (which follow the
+   * same ground field as every other ped). The caller refills them after the
+   * 175 m pedestrian cull, so a return trip is not an empty set.
+   */
+  seedCape() {
+    const loops = (this.graph?.sidewalkLoops || []).filter(
+      (l) => l && (l.district === 'cape' || l.district === 'island') && l.points?.length >= 4,
+    );
+    if (!loops.length) return 0;
+    // Only use pads within 220 m of the player: the ped system disposes of
+    // anyone beyond 175 m, so seeding the far island from the lookout would
+    // create and immediately delete them.
+    const px = this.player?.position?.x ?? 790;
+    const pz = this.player?.position?.z ?? -1085;
+    const nearest = (l) => Math.min(...l.points.map((p) => Math.hypot(p.x - px, p.z - pz)));
+    loops.sort((a, b) => nearest(a) - nearest(b));
+    const local = loops.filter((l) => nearest(l) < 220);
+    const pool = local.length ? local : loops;
+    let made = 0;
+    for (let i = 0; i < 8; i++) {
+      const loop = pool[i % pool.length];
+      const pts = loop.points;
+      const edge = i % 4;
+      const a = pts[edge];
+      const b = pts[(edge + 1) % 4];
+      const t = 0.18 + ((i * 0.23) % 0.64);
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      const jog = i === 6;
+      const mesh = createPedMesh(this._nextId * 7919 + Math.floor(Math.random() * 1000), { jog });
+      if (this.scene) this.scene.add(mesh);
+      this._registerPed(mesh, {
+        x,
+        z,
+        heading: Math.atan2(b.x - a.x, b.z - a.z),
+        loop,
+        seg: edge,
+        dir: i % 3 === 0 ? -1 : 1,
+        state: 'walk',
+        targetSpeed: jog ? 2.8 : 0.75 + Math.random() * 0.4,
+        runSpeed: jog ? 2.8 : null,
+        jog,
+        side: (Math.random() - 0.5) * 1.6,
+      });
+      made++;
+    }
+    return made;
   }
 
   spawnAround(x, z, count = 10, minDist = 22) {

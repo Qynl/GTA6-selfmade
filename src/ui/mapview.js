@@ -131,19 +131,26 @@ export function createMapView(api) {
     ctx2d.drawImage(map.canvas, topLeft.x, topLeft.y, mw, mh);
 
     // district labels (screen space)
-    if (cam.zoom > 0.42) {
-      const alpha = Math.min(1, (cam.zoom - 0.42) / 0.3);
+    if (cam.zoom > 0.3) {
+      const alpha = Math.min(0.92, 0.62 + (cam.zoom - 0.3) * 0.5);
       ctx2d.save();
-      ctx2d.globalAlpha = alpha * 0.85;
-      ctx2d.fillStyle = 'rgba(226, 242, 255, 0.72)';
-      ctx2d.font = '700 10px system-ui, -apple-system, sans-serif';
+      ctx2d.globalAlpha = alpha;
+      ctx2d.fillStyle = 'rgba(232, 244, 255, 0.95)';
+      ctx2d.shadowColor = 'rgba(4, 10, 16, 0.9)';
+      ctx2d.shadowBlur = 4;
+      ctx2d.font = '700 10.5px system-ui, -apple-system, sans-serif';
       ctx2d.textAlign = 'center';
       ctx2d.textBaseline = 'middle';
       for (const label of getDistrictLabels()) {
         const s = toScreen(label.x, label.z);
         if (s.x < -80 || s.y < -40 || s.x > w + 80 || s.y > h + 40) continue;
         const text = label.name.split('').join('\u200a');
-        ctx2d.fillText(text, s.x, s.y);
+        // A cape label at the edge used to be sliced mid-word. Keep the text
+        // inside the panel while its anchor stays on the landmass.
+        const pad = 60;
+        const lx = Math.max(pad, Math.min(w - pad, s.x));
+        const ly = Math.max(18, Math.min(h - 18, s.y));
+        ctx2d.fillText(text, lx, ly);
       }
       ctx2d.restore();
     }

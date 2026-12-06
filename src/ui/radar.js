@@ -7,8 +7,18 @@
  * No DOM work at import time.
  */
 import { CITY, blockRect, districtAt, roadX, roadZ } from '../world/roads.js';
+import {
+  REGION,
+  HEADLAND_ROAD,
+  ISLAND_ROAD,
+  CAUSEWAY,
+  regionHeightAt,
+} from '../world/headland.js';
 
 const TAU = Math.PI * 2;
+
+const TERRAIN_BANDS = ['#7a6847', '#43622e', '#5b7432', '#857b4b', '#a1957b'];
+const terrainBand = (h) => (h < 2 ? 0 : h < 18 ? 1 : h < 34 ? 2 : h < 52 ? 3 : 4);
 
 const DISTRICT_FILL = {
   beach: '#3a2a31',
@@ -36,8 +46,8 @@ export function getCityMap() {
   const W = 2048;
   const bounds = {
     x0: CITY.minX - 30,
-    z0: CITY.minZ - 30,
-    x1: CITY.beachX + 320,
+    z0: REGION.minZ - 30,
+    x1: REGION.maxX + 30,
     z1: CITY.maxZ + 30,
   };
   const worldW = bounds.x1 - bounds.x0;
@@ -58,6 +68,52 @@ export function getCityMap() {
   g.addColorStop(1, '#061724');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+
+  // Cape Halcyon and Isla Verano, banded by real elevation. The bands are what
+  // make the map read as terrain rather than a flat silhouette.
+  const cell = 18;
+  for (let z = REGION.minZ; z < REGION.maxZ; z += cell) {
+    for (let x = REGION.minX; x < REGION.maxX; x += cell) {
+      const h = regionHeightAt(x + cell / 2, z + cell / 2);
+      if (h === null || h < 0.15) continue;
+      ctx.fillStyle = TERRAIN_BANDS[terrainBand(h)];
+      ctx.fillRect(mx(x), mz(z), cell * scale + 1, cell * scale + 1);
+    }
+  }
+  // Contour edges at every height-band change: the map now reads as stepped
+  // relief instead of a single flat island silhouette.
+  ctx.strokeStyle = 'rgba(245, 246, 226, 0.2)';
+  ctx.lineWidth = 1;
+  for (let z = REGION.minZ; z < REGION.maxZ; z += cell) {
+    for (let x = REGION.minX; x < REGION.maxX; x += cell) {
+      const h = regionHeightAt(x + cell / 2, z + cell / 2);
+      if (h === null || h < 0.15) continue;
+      const b = terrainBand(h);
+      const left = regionHeightAt(x - cell / 2, z + cell / 2);
+      const up = regionHeightAt(x + cell / 2, z - cell / 2);
+      if ((left !== null && left >= 0.15 && terrainBand(left) !== b) || (up !== null && up >= 0.15 && terrainBand(up) !== b)) {
+        ctx.strokeRect(mx(x), mz(z), cell * scale, cell * scale);
+      }
+    }
+  }
+
+  // causeway deck and the two coastal drives
+  const strokePath = (path, width, color, dash) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath();
+    path.points.forEach((p, i) => (i ? ctx.lineTo(mx(p.x), mz(p.z)) : ctx.moveTo(mx(p.x), mz(p.z))));
+    ctx.stroke();
+    ctx.restore();
+  };
+  strokePath(HEADLAND_ROAD, 5, '#8b939c');
+  strokePath(ISLAND_ROAD, 4, '#8b939c');
+  strokePath(CAUSEWAY, 8, '#59636c');
+  strokePath(CAUSEWAY, 1.2, 'rgba(255,255,255,0.45)', [7, 8]);
 
   // land mass
   ctx.fillStyle = '#0a1016';
@@ -178,6 +234,12 @@ export function getCityMap() {
   ctx.lineTo(shoreX, mz(CITY.maxZ));
   ctx.stroke();
 
+  // The approach cuts through the old north apron, which is painted after the
+  // first road pass; redraw the two landmark routes on top of the city.
+  strokePath(HEADLAND_ROAD, 5, '#8b939c');
+  strokePath(CAUSEWAY, 8, '#59636c');
+  strokePath(CAUSEWAY, 1.2, 'rgba(255,255,255,0.45)', [7, 8]);
+
   // subtle city edge fade
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
   ctx.lineWidth = 2;
@@ -226,6 +288,9 @@ export function getDistrictLabels() {
     z: a.sumZ / a.n,
   }));
   labels.push({ district: 'ocean', name: 'PARADISE BAY', x: CITY.beachX + 190, z: 0 });
+  labels.push({ district: 'cape', name: REGION.capeName, x: 760, z: -1080 });
+  labels.push({ district: 'island', name: REGION.island.name, x: REGION.island.x, z: REGION.island.z });
+  labels.push({ district: 'bridge', name: 'HALCYON CAUSEWAY', x: 1268, z: -1242 });
   return labels;
 }
 
@@ -368,6 +433,21 @@ export function createRadar({ size = 196 } = {}) {
     ocean.addColorStop(1, '#050e16');
     ctx.fillStyle = ocean;
     ctx.fillRect(shore, player.z - radiusMeters * 2, radiusMeters * 4, radiusMeters * 4);
+
+    // Near the second landmass, blit its cached elevation-shaded chart. One
+    // drawImage replaces hundreds of height samples per frame, and the radar
+    // shows the same coastline and height bands as the full map.
+    if (player.z < REGION.maxZ + 240 && player.x > REGION.minX - 350) {
+      const map = getCityMap();
+      const sx = (REGION.minX - map.bounds.x0) * map.scale;
+      const cropZ1 = -870; // keep the old city's north edge out of the crop
+      const sy = (REGION.minZ - map.bounds.z0) * map.scale;
+      const sw = (REGION.maxX - REGION.minX) * map.scale;
+      const sh = (cropZ1 - REGION.minZ) * map.scale;
+      ctx.globalAlpha = 0.92;
+      ctx.drawImage(map.canvas, sx, sy, sw, sh, REGION.minX, REGION.minZ, REGION.maxX - REGION.minX, cropZ1 - REGION.minZ);
+      ctx.globalAlpha = 1;
+    }
 
     // beach sand
     ctx.fillStyle = '#2b2519';

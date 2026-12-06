@@ -18,6 +18,7 @@ import { buildBlockBuildings } from './buildings.js';
 import { buildBlockProps } from './props.js';
 import { createWater } from './water.js';
 import { createCoast, beachHeightAt } from './coast.js';
+import { REGION, createHeadland, regionHeightAt } from './headland.js';
 import { createLandmarks } from './landmarks.js';
 
 const CHUNK = 2; // blocks per chunk edge
@@ -1153,6 +1154,12 @@ export function createCity(scene, { quality = 'high' } = {}) {
   for (const c of pendingCoastColliders) addCollider(c);
   pendingCoastColliders.length = 0;
 
+  // The second landmass: a real headland, a graded coast road, a causeway and
+  // an island. Everything reads the shared height field below.
+  const headland = createHeadland({ parent: root, addCollider });
+  bounds.minZ = REGION.minZ - 30;
+  bounds.maxX = REGION.maxX + 30;
+
   function resolveCircle(x, z, radius) {
     const out = { x, z, hit: false, normalX: 0, normalZ: 0 };
     const near = colliderGrid.query(x, z, radius + 4, queryBuf);
@@ -1248,6 +1255,9 @@ export function createCity(scene, { quality = 'high' } = {}) {
   }
 
   function groundHeightAt(x, z) {
+    // Cape Halcyon, the causeway and Isla Verano own their own elevation.
+    const elevated = regionHeightAt(x, z);
+    if (elevated !== null) return elevated;
     // The beach is a real slope now; everything on foot must follow it.
     if (x >= CITY.maxX) return beachHeightAt(x);
     if (z < CITY.minZ || z > CITY.maxZ || x < CITY.minX) return 0.05;
@@ -1287,6 +1297,7 @@ export function createCity(scene, { quality = 'high' } = {}) {
     root,
     colliders,
     bounds,
+    headland,
     chunks,
     blockMeta,
     lightAnchors,
@@ -1315,6 +1326,26 @@ export function createCity(scene, { quality = 'high' } = {}) {
       for (const c of chunks) {
         const d = Math.hypot(c.center.x - px, c.center.z - pz);
         c.group.visible = d < lod + c.radius;
+      }
+
+      // Cape detail LOD: the headland terrain, its climbing roads and the
+      // causeway stay visible from the city, but villas, palms, terrace walls
+      // and surf are sub-pixel past ~650 m. Hiding them at distance keeps the
+      // new landmass inside the old draw budget without a visible pop through
+      // the fog.
+      if (headland?.group) {
+        const nearCape = Math.min(
+          Math.hypot(px - headland.center.x, pz - headland.center.z),
+          Math.hypot(px - headland.island.x, pz - headland.island.z),
+        );
+        const detailRange = q === 'low' ? 420 : q === 'medium' ? 650 : q === 'ultra' ? 1100 : 850;
+        const showDetail = nearCape < detailRange;
+        if (headland._showDetail !== showDetail) {
+          headland._showDetail = showDetail;
+          for (const o of headland.group.children) {
+            if (o.userData.capeDetail) o.visible = showDetail;
+          }
+        }
       }
 
       // Night response for the street lighting and asphalt sheen.

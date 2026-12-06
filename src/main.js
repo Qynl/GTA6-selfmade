@@ -25,6 +25,7 @@ import { MissionSystem } from './game/missions.js';
 import { clamp, rand, dist2 } from './core/mathx.js';
 import { attachProfiler } from './core/perf.js';
 import { startLoadingScreen, stopLoadingScreen } from './ui/loading.js';
+import { getCityMap } from './ui/radar.js';
 
 const canvas = document.getElementById('scene');
 const bootEl = document.getElementById('boot');
@@ -144,7 +145,9 @@ async function boot() {
   await nextFrame();
 
   player = new Player({ scene: engine.scene, city, camera: engine.camera, state });
-  const worldId = `${CITY.cols}x${CITY.rows}`;
+  // Bumped for Cape Halcyon: pre-cape saves are moved to the Oceanfront rather
+  // than being trusted to a grid whose north edge is now a mountain road.
+  const worldId = `${CITY.cols}x${CITY.rows}-cape`;
   // A save made on a different grid is not a valid position any more: honour
   // the profile but put the player back on the Oceanfront.
   const start = state.mapId === worldId && state.lastPos && state.lastPos.x !== 0
@@ -327,6 +330,17 @@ async function boot() {
   const remaining = 1900 - (performance.now() - bootStarted);
   if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
   stopLoadingScreen();
+  // Build the elevation-shaded city map while the player is still on the menu,
+  // so the first radar frame near Cape Halcyon does not hitch.
+  const warmMap = () => {
+    try {
+      getCityMap();
+    } catch {
+      /* the map is optional; never block the game on it */
+    }
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(warmMap, { timeout: 5000 });
+  else setTimeout(warmMap, 2800);
   if (bootEl) {
     bootEl.classList.add('fade-out');
     setTimeout(() => {
@@ -1140,6 +1154,21 @@ function gameUpdate(dt) {
       combat.update(dt);
     }
     traffic.update(dt);
+    // Seed the cape's residents when the player first reaches the headland;
+    // the city crowd has usually claimed the ambient ped cap by then.
+    if (peds) {
+      const nearCape = Math.hypot(player.position.x - 790, player.position.z + 1085) < 165
+        || Math.hypot(player.position.x - 1490, player.position.z + 1300) < 165;
+      if (nearCape) {
+        let capeCrowd = 0;
+        for (const ped of peds.peds) {
+          if (ped.loop && (ped.loop.district === 'cape' || ped.loop.district === 'island')) capeCrowd++;
+        }
+        // Peds beyond 175 m are disposed, so refill when the player comes
+        // back to the headland rather than leaving it permanently empty.
+        if (capeCrowd < 4) peds.seedCape();
+      }
+    }
     peds.update(dt);
     effects.update(dt);
     city.update(dt, time, {

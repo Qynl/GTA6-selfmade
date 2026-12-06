@@ -377,7 +377,14 @@ export class Vehicle {
       if (dh > 0 && speedAbs > 6) this.speed *= 0.985;
     }
     this.groundY = gy;
-    this.position.y = damp(this.position.y, gy, 14, h);
+    // Slope grounding must be tight: at 100 km/h up a 10 % grade the old
+    // 14 Hz damping left the car 0.3 m buried in the hill. Curbs still get a
+    // tiny amount of smoothing from the damp, but the body now stays on soil.
+    this.position.y = damp(this.position.y, gy, 34, h);
+    // Damping alone leaves a fast car 10–15 cm under a climbing road. The body
+    // origin is the tyre contact reference, so never let it fall below the
+    // sampled ground; the slope pitch/roll samples the four wheels separately.
+    if (this.position.y < gy - 0.002) this.position.y = gy;
 
     // --- acceleration bookkeeping (for body roll/pitch) -------------------
     this._longAccel = damp(this._longAccel, (vLong - this._prevLong) / h, 8, h);
@@ -613,6 +620,32 @@ export class Vehicle {
   _visual(dt) {
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.heading;
+
+    // Cape Halcyon is not flat. Sample the ground under both axles and both
+    // sides, then pitch and roll the whole car so the tyres sit on the grade
+    // instead of the body floating over it. The city's curbs are tiny, so the
+    // same code costs nothing there.
+    if (!this.kinematic && this.world.groundHeightAt) {
+      const s = this.spec;
+      const fx = Math.sin(this.heading);
+      const fz = Math.cos(this.heading);
+      const rx = Math.cos(this.heading);
+      const rz = -Math.sin(this.heading);
+      const wb = Math.max(2.2, s.wheelbase || s.length * 0.55);
+      const track = Math.max(1.3, s.width * 0.82);
+      const gh = this.world.groundHeightAt;
+      const hFront = gh(this.position.x + fx * wb * 0.5, this.position.z + fz * wb * 0.5);
+      const hRear = gh(this.position.x - fx * wb * 0.5, this.position.z - fz * wb * 0.5);
+      const hRight = gh(this.position.x + rx * track * 0.5, this.position.z + rz * track * 0.5);
+      const hLeft = gh(this.position.x - rx * track * 0.5, this.position.z - rz * track * 0.5);
+      const pitch = Math.atan2(hFront - hRear, wb);
+      const roll = Math.atan2(hRight - hLeft, track);
+      this._slopePitch = damp(this._slopePitch || 0, pitch, 7, dt);
+      this._slopeRoll = damp(this._slopeRoll || 0, roll, 7, dt);
+      // Positive X rotation lowers +Z, so a nose-up grade needs a negative X.
+      this.mesh.rotation.x = -this._slopePitch;
+      this.mesh.rotation.z = this._slopeRoll;
+    }
 
     this._spinWheels(dt);
 

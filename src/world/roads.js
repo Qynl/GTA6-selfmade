@@ -88,10 +88,18 @@ const DISTRICT_LABEL = {
   midtown: 'Paradise Center',
   park: 'Botanic Park',
   marina: 'Marina',
+  cape: 'Cape Halcyon',
+  island: 'Isla Verano',
+  causeway: 'Causeway',
 };
 export const districtLabel = (d) => DISTRICT_LABEL[d] || d;
 
 export function districtAtWorld(x, z) {
+  // The second landmass has its own labels; the old grid clamp would file the
+  // whole cape under NORTHSHORE because it sits beyond the northern edge.
+  if (x > 1080 && x < 1465 && z > -1280 && z < -1200) return 'causeway';
+  if (x > 1250 && z < -1000 && z > -1600) return 'island';
+  if (z < CITY.minZ - 10 && x > 250) return 'cape';
   const i = clamp(Math.floor((x - CITY.minX) / CITY.pitchX), 0, CITY.cols - 1);
   const j = clamp(Math.floor((z - CITY.minZ) / CITY.pitchZ), 0, CITY.rows - 1);
   return districtAt(i, j);
@@ -245,6 +253,28 @@ export class RoadGraph {
         { x: CITY.maxX + 2.4, z: CITY.maxZ - 10 },
       ],
     });
+
+    // The cape's lookout and villa pads are the new land's public space; give
+    // them walk loops so pedestrians use the same path/ground logic as the
+    // city instead of leaving the headland as empty scenery. Points stay
+    // inside the flattened pad radius, so walkers never climb a cut face.
+    for (const [cx, cz, r, district] of [
+      [790, -1085, 10, 'cape'],
+      [850, -950, 7, 'cape'],
+      [1490, -1300, 8, 'island'],
+    ]) {
+      this.sidewalkLoops.push({
+        i: -1,
+        j: -1,
+        district,
+        points: [
+          { x: cx - r, z: cz - r },
+          { x: cx + r, z: cz - r },
+          { x: cx + r, z: cz + r },
+          { x: cx - r, z: cz + r },
+        ],
+      });
+    }
 
     // sidewalk loops: one closed rectangle per block, inset from the curb
     for (let j = 0; j < rows; j++) {
