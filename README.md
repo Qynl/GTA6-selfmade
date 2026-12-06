@@ -77,7 +77,7 @@ Your cash, rank, weapons and position are saved automatically in `localStorage`.
   direction, walk and seeded-pedestrian evidence. 356 short cape stations follow the coast-road
   centreline both ways, cars keep right-hand offsets and sample the road surface for height, and a
   slow turnaround closes the loop at each dead end. The lookout, shoulder and villa pads have their
-  own walk loops; the tiny pocket at (756, −988) is deliberate open-switchback cape content, not a
+  own walk loops; the tiny pocket at (734, −984) is deliberate open-switchback cape content, not a
   capture-only exception. Eight residents seed on the first approach, ambient walkers join them,
   and the crowd refills when the player returns after the 175 m pedestrian cull. A held-throttle
   lane assist gives the player a drivable, friction-braked climb without a scripted car or camera;
@@ -158,7 +158,7 @@ The graphics settings (pause menu or phone) offer **Performance / Balanced / Hig
 | Ultra | 1.5 | 4096 | on | 12 | 24 | 116 | 1300 m |
 
 Traffic is capped at 24 detailed cars. At Balanced the measured full frame at the Oceanfront spawn,
-looking south along the coast, is **286 draw calls / 3.784 M triangles at 1280 × 720** with 16 cars,
+looking south along the coast, is **271 draw calls / 3.8 M triangles at 1280 × 720** with 16 cars,
 80 pedestrians and near-only pedestrian shadow casters, including the shadow pass. These are the
 only city performance rows this build reproduces with the fixed camera below; older scene
 comparisons are not mixed into the headline. Cape villas, palms and terrace detail cull beyond 650 m at Balanced;

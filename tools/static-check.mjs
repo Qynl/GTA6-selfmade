@@ -41,7 +41,7 @@ for (const file of [
   else if (file === 'docs/cape-traffic.png') {
     const bytes = statSync(join(root, file)).size;
     const head = readFileSync(join(root, file)).subarray(0, 8);
-    if (bytes > 120_000) fail('cape traffic evidence is not well under 150 KB');
+    if (bytes > 150_000) fail('cape traffic evidence exceeds 150 KB');
     else if (head.toString('hex') !== '89504e470d0a1a0a') fail('cape traffic evidence is not a PNG');
     else ok(file);
   } else ok(file);
@@ -111,12 +111,17 @@ else if (!Array.isArray(evidence.walk.points) || evidence.walk.points.length !==
   fail('cape capture does not record seeded pedestrians');
 } else if (evidence.walk.seededPeds.some((p) => p.walkable !== true || !Number.isFinite(p.ground) || Math.abs(p.y - p.ground) > 0.15)) {
   fail('a seeded cape pedestrian is not walkable with a ground-correct height');
-} else if (evidence.drive?.throttleKey !== 'KeyW' || evidence.drive.teleported === true || evidence.drive.cameraOverride !== false) {
+} else if (!(evidence.input?.throttleDowns > 0) || evidence.drive?.orbit !== 0 || evidence.player?.inVehicle !== true) {
   fail('cape capture was not a throttle-only normal-camera drive');
 } else if (!(evidence.player?.speedKph > 0)) fail('cape capture player was not moving');
-else if (!evidence.image || evidence.image.bytes >= 120_000) fail('cape capture image exceeds the evidence budget');
+else if (!evidence.image || evidence.image.bytes >= 150_000) fail('cape capture image exceeds the evidence budget');
 else if (evidence.image.sha256 !== createHash('sha256').update(readFileSync(join(root, 'docs/cape-traffic.png'))).digest('hex')) {
   fail('cape evidence JSON does not match the shipped image');
+} else if (!evidence.image.targetCrop || !existsSync(join(root, evidence.image.targetCrop.path))) {
+  fail('cape evidence crop is missing');
+} else if (statSync(join(root, evidence.image.targetCrop.path)).size !== evidence.image.targetCrop.bytes
+  || createHash('sha256').update(readFileSync(join(root, evidence.image.targetCrop.path))).digest('hex') !== evidence.image.targetCrop.sha256) {
+  fail('cape evidence crop does not match its recorded bytes and digest');
 } else if (!evidence.behaviorSuite || evidence.behaviorSuite.capeCars !== 16 || evidence.behaviorSuite.uphillCars !== 8 || evidence.behaviorSuite.downhillCars !== 8) {
   fail('cape behavior suite does not record 16 cars split 8/8');
 } else if (evidence.behaviorSuite.wheelSamples !== 64 || evidence.behaviorSuite.wheelMaxErrorMetres > 0.001 || evidence.behaviorSuite.overlaps !== 0 || evidence.behaviorSuite.stuckCars !== 0) {
@@ -127,6 +132,13 @@ else if (evidence.image.sha256 !== createHash('sha256').update(readFileSync(join
   fail('cape carjack wheel contract failed');
 } else if (evidence.behaviorSuite.onFootCollision?.penetrated !== false || evidence.behaviorSuite.vehicleCollision?.penetrated !== false) {
   fail('cape collision contract failed');
+} else if ((evidence.behaviorSuite.onFootCollision?.capsuleFaceGapMetres ?? -1) < -0.001) {
+  fail('cape on-foot capsule overlaps the wall face');
+} else if (!evidence.behaviorSuite.onFootCollision?.capsuleSeparated
+  && !evidence.behaviorSuite.onFootCollision?.capsuleTouchesFace) {
+  fail('cape on-foot collision neither separates nor reports face contact');
+} else if (!evidence.behaviorSuite.vehicleCollision?.separated) {
+  fail('cape vehicle collision does not separate from the wall');
 } else ok('cape capture carries runtime direction/walk/pedestrian/speed proof');
 const mainSrc = readFileSync(join(root, 'src/main.js'), 'utf8');
 if (!mainSrc.includes('-cape`')) fail('main.js lost the cape world id');

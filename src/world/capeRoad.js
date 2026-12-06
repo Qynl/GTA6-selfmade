@@ -29,6 +29,9 @@ export const CAPE_ROAD = Object.freeze({
  */
 export const CAPE_TRAFFIC_ANCHOR = { x: 790, z: -988 };
 
+/** The one deliberate switchback shoulder pocket, shared by world and peds. */
+export const CAPE_POCKET = Object.freeze({ x: 734, z: -984, radius: 2.5 });
+
 /** The two places where the cape resident crowd wakes up. */
 export const CAPE_ACTIVATION = [
   { x: 790, z: -1085, radius: 165 },
@@ -41,7 +44,7 @@ export const CAPE_WALK_LOOPS = [
   { x: 790, z: -1140, radius: 5.5, district: 'cape' },
   // Deliberate cape content: a tiny shoulder pocket on the open switchback
   // gives the climb pedestrian life rather than scenery-only asphalt.
-  { x: 756, z: -988, radius: 2.5, district: 'cape' },
+  { ...CAPE_POCKET, district: 'cape' },
   // The old 850,-950 pad enclosed a villa collider; its corners were walkable
   // but a pedestrian crossing the edge hit the building. The villa keeps its
   // collider and the walkable crowd now uses the lookout and switchback pads.

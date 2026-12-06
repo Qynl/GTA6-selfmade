@@ -1,19 +1,39 @@
 {
   "ok": true,
-  "capturedAt": "2026-12-06T09:11:26.907Z",
+  "capturedAt": "2026-12-06T12:20:23.246Z",
   "image": {
     "path": "docs/cape-traffic.png",
-    "bytes": 65529,
-    "width": 540,
-    "height": 630,
+    "bytes": 123356,
+    "width": 800,
+    "height": 933,
     "viewport": [
-      540,
-      630
+      800,
+      933
     ],
     "devicePixelRatio": 1,
-    "sha256": "7c0c7ab9a769b79c92dc7f486b3a2fa96f482ab003f931959d2b8a5026ff9639",
+    "sha256": "4d2771cd4cd2b7cc9637917cbe5b7c0417561f9add9db81e4dc8a6cfff52391e",
     "paletteQuality": 82,
-    "paletteColours": 128
+    "paletteColours": 128,
+    "readback": {
+      "bytes": 123356,
+      "sha256": "4d2771cd4cd2b7cc9637917cbe5b7c0417561f9add9db81e4dc8a6cfff52391e",
+      "width": 800,
+      "height": 933,
+      "matchesWrittenFile": true
+    },
+    "targetCrop": {
+      "path": "docs/cape-traffic-target.png",
+      "bytes": 2529,
+      "width": 248,
+      "height": 496,
+      "sha256": "99edbedd40d930be6a35f515421b993eeeb505f3e0297f21bd2a719822eafe51",
+      "box": {
+        "x": 125,
+        "y": 352,
+        "width": 31,
+        "height": 93
+      }
+    }
   },
   "session": {
     "fresh": true,
@@ -24,32 +44,35 @@
       "heading": 3.021592653589793,
       "storageBeforeBoot": 0
     },
-    "start": "normal Play button",
     "walkToGate": {
-      "method": "real W/S/A/D/Shift events chosen from the live camera yaw; no position or camera assignment",
-      "frames": 4765,
+      "frames": 4732,
       "gateCar": {
         "x": 865.2501158682131,
         "z": -758.0201376592657
       },
-      "arrivedWithinMetres": 3.0774866576485267
+      "arrivedWithinMetres": 2.0994487664762658
     },
     "entry": {
-      "method": "normal KeyF beside the parked gate sedan",
       "vehicle": "gate sedan",
-      "teleported": false,
       "startY": 0.16999999999999998,
       "heading": 3.1300851657506694
     }
   },
+  "input": {
+    "events": 135,
+    "downCodes": [
+      "KeyA",
+      "KeyD",
+      "KeyF",
+      "KeyW",
+      "ShiftLeft"
+    ],
+    "throttleDowns": 1,
+    "entryDowns": 1,
+    "walkDowns": 67
+  },
   "drive": {
-    "throttleKey": "KeyW",
-    "continuous": true,
-    "framesFromGate": 4539,
-    "noTeleport": true,
-    "teleported": false,
-    "noDirectVelocity": true,
-    "cameraOverride": false,
+    "framesFromGate": 4572,
     "orbit": 0,
     "start": {
       "x": 865.2501158682131,
@@ -59,94 +82,105 @@
       "laneId": null
     },
     "capture": {
-      "x": 721.2756372943998,
-      "y": 35.210797484099096,
-      "z": -978.318447943688
+      "x": 724.1366319662519,
+      "y": 35.667126525291295,
+      "z": -978.6110619091128
     }
   },
   "player": {
-    "speedKph": 18.44791667914333,
-    "laneId": 2905,
+    "speedKph": 18.941853551624526,
+    "laneId": 2906,
     "laneDirection": 1,
-    "stationIndex": 37,
-    "heading": 1.669018337102909,
+    "stationIndex": 38,
     "inVehicle": true,
-    "speedHudKph": 18,
-    "speedHudText": "18"
+    "speedHudKph": 19,
+    "speedHudText": "19",
+    "heading": 1.70478662489113
   },
   "ambient": {
-    "seededBy": "TrafficSystem.syncCapeTraffic during the climb",
-    "insertedByHarness": false,
     "seeded": true,
     "seedInfo": {
-      "made": 4,
-      "madeUp": 2,
-      "madeDown": 2,
-      "at": 147.64901243359603,
+      "made": 6,
+      "madeUp": 3,
+      "madeDown": 3,
+      "at": 165.0030312415013,
       "requested": 6
     },
-    "trafficTime": 156.1490124336028,
-    "convoyInFrustum": 4,
-    "ordinaryInFrustum": 0,
-    "bothDirectionsInFrustum": true
+    "trafficTime": 174.0530312415085,
+    "directionsInFrustum": [
+      -1,
+      1
+    ],
+    "bothDirectionsInFrustum": true,
+    "carsInFrustum": 5
   },
   "ai": [
     {
-      "id": 45,
+      "id": 53,
       "laneId": 2908,
       "laneDirection": 1,
-      "x": 756.3511568368527,
-      "y": 40.46770187990833,
-      "z": -983.2786799580879,
-      "speedKph": 28.16040396869637,
+      "x": 750.083498411385,
+      "y": 39.59157177652645,
+      "z": -982.5019321572153,
+      "speedKph": 27.9863282153046,
       "moving": true,
-      "ambientOrigin": "cape-convoy",
-      "spawnedAt": 147.64901243359603,
+      "spawnedAt": 165.0030312415013,
       "bornBeforeCapture": true,
       "inCameraFrustum": true,
       "meshVisible": true
     },
     {
-      "id": 46,
+      "id": 54,
+      "laneId": 2909,
+      "laneDirection": 1,
+      "x": 767.3793797058521,
+      "y": 41.953406985286556,
+      "z": -984.6699373753055,
+      "speedKph": 27.538358124047075,
+      "moving": true,
+      "spawnedAt": 165.0030312415013,
+      "bornBeforeCapture": true,
+      "inCameraFrustum": true,
+      "meshVisible": true
+    },
+    {
+      "id": 55,
       "laneId": 2910,
       "laneDirection": 1,
-      "x": 781.1913577812347,
-      "y": 43.72132751502006,
-      "z": -986.5165890285159,
-      "speedKph": 32.69434676410607,
+      "x": 784.490964914048,
+      "y": 44.12795513185917,
+      "z": -987.0120159048176,
+      "speedKph": 28.170015558848654,
       "moving": true,
-      "ambientOrigin": "cape-convoy",
-      "spawnedAt": 147.64901243359603,
+      "spawnedAt": 165.0030312415013,
       "bornBeforeCapture": true,
       "inCameraFrustum": true,
       "meshVisible": true
     },
     {
-      "id": 47,
-      "laneId": 3062,
-      "laneDirection": -1,
-      "x": 746.4924198286161,
-      "y": 39.15973533323534,
-      "z": -986.3747867887165,
-      "speedKph": 27.281064748638173,
-      "moving": true,
-      "ambientOrigin": "cape-convoy",
-      "spawnedAt": 147.64901243359603,
-      "bornBeforeCapture": true,
-      "inCameraFrustum": true,
-      "meshVisible": true
-    },
-    {
-      "id": 48,
+      "id": 57,
       "laneId": 3063,
       "laneDirection": -1,
-      "x": 729.4912540495208,
-      "y": 36.629585595919124,
-      "z": -983.9831260760402,
-      "speedKph": 27.983989889557574,
+      "x": 727.369304377283,
+      "y": 36.299840818826254,
+      "z": -983.6309844124929,
+      "speedKph": 27.65395662032928,
       "moving": true,
-      "ambientOrigin": "cape-convoy",
-      "spawnedAt": 147.64901243359603,
+      "spawnedAt": 165.0030312415013,
+      "bornBeforeCapture": true,
+      "inCameraFrustum": true,
+      "meshVisible": true
+    },
+    {
+      "id": 62,
+      "laneId": 3062,
+      "laneDirection": -1,
+      "x": 738.1286487522223,
+      "y": 37.93959574448122,
+      "z": -985.2383039733265,
+      "speedKph": 17.346000000000007,
+      "moving": true,
+      "spawnedAt": 173.95303124150843,
       "bornBeforeCapture": true,
       "inCameraFrustum": true,
       "meshVisible": true
@@ -157,34 +191,62 @@
     1
   ],
   "pedestrians": {
-    "inFrustum": 4,
+    "inFrustum": 1,
     "allWalkable": true,
     "positions": [
       {
-        "x": 754.1356965742515,
-        "y": 40.426859029758546,
-        "z": -990.378964598436,
-        "walkable": true
-      },
-      {
-        "x": 757.5478596393899,
-        "y": 41.05632107075485,
-        "z": -991.0401956639146,
-        "walkable": true
-      },
-      {
-        "x": 754.4400530558419,
-        "y": 41.38541542745445,
-        "z": -991.2485040615813,
-        "walkable": true
-      },
-      {
-        "x": 758.3607614669414,
-        "y": 40.83630638855474,
-        "z": -989.1786399609664,
-        "walkable": true
+        "id": 275,
+        "x": 731.6199431386337,
+        "y": 36.967902846230274,
+        "z": -984.6605590219735,
+        "walkable": true,
+        "onPocket": true
       }
-    ]
+    ],
+    "visibility": {
+      "target": {
+        "id": 275,
+        "x": 731.6199431386337,
+        "y": 36.967902846230274,
+        "z": -984.6605590219735,
+        "walkable": true,
+        "onPocket": true,
+        "apparentHeightPx": 88.8
+      },
+      "visiblePixels": 1356,
+      "silhouettePixels": 1599,
+      "visibleFraction": 0.848,
+      "screenHeightPx": 93,
+      "screenBBox": {
+        "minX": 125,
+        "minY": 352,
+        "maxX": 155,
+        "maxY": 444,
+        "width": 31,
+        "height": 93
+      },
+      "visibleBBox": {
+        "minX": 125,
+        "minY": 352,
+        "maxX": 151,
+        "maxY": 429,
+        "width": 27,
+        "height": 78
+      },
+      "minVisiblePixels": 500,
+      "minScreenHeightPx": 50,
+      "minVisibleFraction": 0.8,
+      "ok": true,
+      "candidates": [
+        {
+          "id": 275,
+          "visiblePixels": 1356,
+          "visibleFraction": 0.848,
+          "screenHeightPx": 93,
+          "ok": true
+        }
+      ]
+    }
   },
   "contract": {
     "ok": true,
@@ -312,53 +374,53 @@
         },
         {
           "loop": {
-            "x": 756,
-            "z": -988,
+            "x": 734,
+            "z": -984,
             "radius": 2.5,
             "district": "cape"
           },
-          "x": 753.5,
-          "z": -990.5,
-          "ground": 40.50037214406372,
+          "x": 731.5,
+          "z": -986.5,
+          "ground": 36.992425960642734,
           "walkable": true,
           "groundError": 0
         },
         {
           "loop": {
-            "x": 756,
-            "z": -988,
+            "x": 734,
+            "z": -984,
             "radius": 2.5,
             "district": "cape"
           },
-          "x": 758.5,
-          "z": -990.5,
-          "ground": 40.87706947476385,
+          "x": 736.5,
+          "z": -986.5,
+          "ground": 37.72637099603126,
           "walkable": true,
           "groundError": 0
         },
         {
           "loop": {
-            "x": 756,
-            "z": -988,
+            "x": 734,
+            "z": -984,
             "radius": 2.5,
             "district": "cape"
           },
-          "x": 758.5,
-          "z": -985.5,
-          "ground": 40.793658226523384,
+          "x": 736.5,
+          "z": -981.5,
+          "ground": 37.62376984717253,
           "walkable": true,
           "groundError": 0
         },
         {
           "loop": {
-            "x": 756,
-            "z": -988,
+            "x": 734,
+            "z": -984,
             "radius": 2.5,
             "district": "cape"
           },
-          "x": 753.5,
-          "z": -985.5,
-          "ground": 40.11642139590588,
+          "x": 731.5,
+          "z": -981.5,
+          "ground": 36.87635844866733,
           "walkable": true,
           "groundError": 0
         },
@@ -419,210 +481,112 @@
       "groundCorrect": true
     },
     "seeded": {
-      "count": 28,
+      "count": 14,
       "allWalkable": true,
       "allGrounded": true,
       "peds": [
         {
-          "x": 754.1356965742515,
-          "y": 40.426859029758546,
-          "z": -990.378964598436,
+          "x": 781.9753020653319,
+          "y": 70.44331714174255,
+          "z": -1082.927611891624,
           "walkable": true,
           "groundError": 0
         },
         {
-          "x": 758.2606974761272,
-          "y": 40.7860732956252,
-          "z": -986.9738978099643,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 757.5946155421186,
-          "y": 40.67957793048862,
-          "z": -985.9581810393241,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 757.5478596393899,
-          "y": 41.05632107075485,
-          "z": -991.0401956639146,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 758.362979920947,
-          "y": 40.816860113166186,
-          "z": -987.9950745355768,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 757.9245041810075,
-          "y": 40.78030463515389,
-          "z": -989.3375247265769,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 753.8885816510635,
-          "y": 40.21562648676472,
-          "z": -988.1132795899863,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 757.3075022453096,
-          "y": 40.643165558017756,
-          "z": -986.0893609435027,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 757.969691910948,
-          "y": 40.7719997400956,
-          "z": -988.4755229927725,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 757.4144529988818,
-          "y": 40.67689842942582,
-          "z": -987.2495133095889,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 755.5641704432135,
-          "y": 40.411137082707306,
-          "z": -986.2303827913893,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 754.4400530558419,
-          "y": 41.38541542745445,
-          "z": -991.2485040615813,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 757.3033223133242,
-          "y": 40.64018709325912,
-          "z": -985.9445065774444,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 758.0872700854349,
-          "y": 40.753772854409064,
-          "z": -986.4353543909522,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 758.3607614669414,
-          "y": 40.83630638855474,
-          "z": -989.1786399609664,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 755.7435787193839,
-          "y": 40.42795575539113,
-          "z": -985.7926871010155,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 799.9215715389895,
-          "y": 70.38540039744287,
-          "z": -1078.0153514603896,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 757.9105178277078,
-          "y": 40.773810316388214,
-          "z": -989.060947329743,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 799.0184181525067,
-          "y": 66.94393125234156,
-          "z": -1094.561279033133,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 753.5622185416732,
-          "y": 40.18133676969469,
-          "z": -988.738256113244,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 782.2151741970657,
-          "y": 69.00177854292792,
-          "z": -1094.289629245207,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 783.7392092128737,
+          "x": 780.7421831045606,
           "y": 70.44581828272219,
-          "z": -1074.649782009273,
+          "z": -1076.7529789917023,
           "walkable": true,
           "groundError": 0
         },
         {
-          "x": 786.4561119830104,
+          "x": 799.0025012657084,
+          "y": 66.95255482307097,
+          "z": -1094.7416698113443,
+          "walkable": true,
+          "groundError": 0
+        },
+        {
+          "x": 797.0324717182305,
+          "y": 67.18955173310343,
+          "z": -1094.441273891658,
+          "walkable": true,
+          "groundError": 0
+        },
+        {
+          "x": 731.6199431386337,
+          "y": 36.967902846230274,
+          "z": -984.6605590219735,
+          "walkable": true,
+          "groundError": 0
+        },
+        {
+          "x": 790.1696561565351,
           "y": 70.44581828272219,
-          "z": -1078.7758083297017,
+          "z": -1078.5223823888916,
           "walkable": true,
           "groundError": 0
         },
         {
-          "x": 780.0779275889245,
+          "x": 789.794045226382,
           "y": 70.44581828272219,
-          "z": -1083.2368749625555,
+          "z": -1074.7018905517057,
           "walkable": true,
           "groundError": 0
         },
         {
-          "x": 781.2071108142444,
-          "y": 69.55641162458382,
-          "z": -1087.4263078608994,
-          "walkable": true,
-          "groundError": 0
-        },
-        {
-          "x": 797.9297920610196,
+          "x": 780.0707452834996,
           "y": 70.44581828272219,
-          "z": -1075.3377976406755,
+          "z": -1076.8204638986404,
           "walkable": true,
           "groundError": 0
         },
         {
-          "x": 780.0009996324948,
-          "y": 70.44581828272219,
-          "z": -1079.857988460335,
+          "x": 781.7951177624145,
+          "y": 70.34656802444763,
+          "z": -1083.9899462128774,
           "walkable": true,
           "groundError": 0
         },
         {
-          "x": 792.2448196631409,
+          "x": 782.0713640897246,
+          "y": 69.86820078353657,
+          "z": -1085.8864869966944,
+          "walkable": true,
+          "groundError": 0
+        },
+        {
+          "x": 797.0753602739899,
           "y": 70.44581828272219,
-          "z": -1074.530501783918,
+          "z": -1074.403380185839,
+          "walkable": true,
+          "groundError": 0
+        },
+        {
+          "x": 791.7752416604674,
+          "y": 70.44581828272219,
+          "z": -1074.290631457154,
+          "walkable": true,
+          "groundError": 0
+        },
+        {
+          "x": 800.100949373981,
+          "y": 70.44581828272219,
+          "z": -1075.7511941720663,
+          "walkable": true,
+          "groundError": 0
+        },
+        {
+          "x": 799.9185665393373,
+          "y": 67.70049335572526,
+          "z": -1082.5271729997332,
           "walkable": true,
           "groundError": 0
         }
       ],
       "live": {
         "ok": true,
-        "count": 28,
+        "count": 14,
         "nonWalkable": 0
       }
     }
@@ -738,53 +702,53 @@
       },
       {
         "loop": {
-          "x": 756,
-          "z": -988,
+          "x": 734,
+          "z": -984,
           "radius": 2.5,
           "district": "cape"
         },
-        "x": 753.5,
-        "z": -990.5,
-        "ground": 40.50037214406372,
+        "x": 731.5,
+        "z": -986.5,
+        "ground": 36.992425960642734,
         "walkable": true,
         "groundError": 0
       },
       {
         "loop": {
-          "x": 756,
-          "z": -988,
+          "x": 734,
+          "z": -984,
           "radius": 2.5,
           "district": "cape"
         },
-        "x": 758.5,
-        "z": -990.5,
-        "ground": 40.87706947476385,
+        "x": 736.5,
+        "z": -986.5,
+        "ground": 37.72637099603126,
         "walkable": true,
         "groundError": 0
       },
       {
         "loop": {
-          "x": 756,
-          "z": -988,
+          "x": 734,
+          "z": -984,
           "radius": 2.5,
           "district": "cape"
         },
-        "x": 758.5,
-        "z": -985.5,
-        "ground": 40.793658226523384,
+        "x": 736.5,
+        "z": -981.5,
+        "ground": 37.62376984717253,
         "walkable": true,
         "groundError": 0
       },
       {
         "loop": {
-          "x": 756,
-          "z": -988,
+          "x": 734,
+          "z": -984,
           "radius": 2.5,
           "district": "cape"
         },
-        "x": 753.5,
-        "z": -985.5,
-        "ground": 40.11642139590588,
+        "x": 731.5,
+        "z": -981.5,
+        "ground": 36.87635844866733,
         "walkable": true,
         "groundError": 0
       },
@@ -844,228 +808,116 @@
     "seededPedNonWalkable": 0,
     "seededPeds": [
       {
-        "x": 754.1356965742515,
-        "y": 40.426859029758546,
-        "z": -990.378964598436,
+        "x": 781.9753020653319,
+        "y": 70.44331714174255,
+        "z": -1082.927611891624,
         "walkable": true,
         "groundError": 0,
-        "ground": 40.426859029758546
+        "ground": 70.44331714174255
       },
       {
-        "x": 758.2606974761272,
-        "y": 40.7860732956252,
-        "z": -986.9738978099643,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.7860732956252
-      },
-      {
-        "x": 757.5946155421186,
-        "y": 40.67957793048862,
-        "z": -985.9581810393241,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.67957793048862
-      },
-      {
-        "x": 757.5478596393899,
-        "y": 41.05632107075485,
-        "z": -991.0401956639146,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 41.05632107075485
-      },
-      {
-        "x": 758.362979920947,
-        "y": 40.816860113166186,
-        "z": -987.9950745355768,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.816860113166186
-      },
-      {
-        "x": 757.9245041810075,
-        "y": 40.78030463515389,
-        "z": -989.3375247265769,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.78030463515389
-      },
-      {
-        "x": 753.8885816510635,
-        "y": 40.21562648676472,
-        "z": -988.1132795899863,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.21562648676472
-      },
-      {
-        "x": 757.3075022453096,
-        "y": 40.643165558017756,
-        "z": -986.0893609435027,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.643165558017756
-      },
-      {
-        "x": 757.969691910948,
-        "y": 40.7719997400956,
-        "z": -988.4755229927725,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.7719997400956
-      },
-      {
-        "x": 757.4144529988818,
-        "y": 40.67689842942582,
-        "z": -987.2495133095889,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.67689842942582
-      },
-      {
-        "x": 755.5641704432135,
-        "y": 40.411137082707306,
-        "z": -986.2303827913893,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.411137082707306
-      },
-      {
-        "x": 754.4400530558419,
-        "y": 41.38541542745445,
-        "z": -991.2485040615813,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 41.38541542745445
-      },
-      {
-        "x": 757.3033223133242,
-        "y": 40.64018709325912,
-        "z": -985.9445065774444,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.64018709325912
-      },
-      {
-        "x": 758.0872700854349,
-        "y": 40.753772854409064,
-        "z": -986.4353543909522,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.753772854409064
-      },
-      {
-        "x": 758.3607614669414,
-        "y": 40.83630638855474,
-        "z": -989.1786399609664,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.83630638855474
-      },
-      {
-        "x": 755.7435787193839,
-        "y": 40.42795575539113,
-        "z": -985.7926871010155,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.42795575539113
-      },
-      {
-        "x": 799.9215715389895,
-        "y": 70.38540039744287,
-        "z": -1078.0153514603896,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 70.38540039744287
-      },
-      {
-        "x": 757.9105178277078,
-        "y": 40.773810316388214,
-        "z": -989.060947329743,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.773810316388214
-      },
-      {
-        "x": 799.0184181525067,
-        "y": 66.94393125234156,
-        "z": -1094.561279033133,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 66.94393125234156
-      },
-      {
-        "x": 753.5622185416732,
-        "y": 40.18133676969469,
-        "z": -988.738256113244,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 40.18133676969469
-      },
-      {
-        "x": 782.2151741970657,
-        "y": 69.00177854292792,
-        "z": -1094.289629245207,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 69.00177854292792
-      },
-      {
-        "x": 783.7392092128737,
+        "x": 780.7421831045606,
         "y": 70.44581828272219,
-        "z": -1074.649782009273,
+        "z": -1076.7529789917023,
         "walkable": true,
         "groundError": 0,
         "ground": 70.44581828272219
       },
       {
-        "x": 786.4561119830104,
+        "x": 799.0025012657084,
+        "y": 66.95255482307097,
+        "z": -1094.7416698113443,
+        "walkable": true,
+        "groundError": 0,
+        "ground": 66.95255482307097
+      },
+      {
+        "x": 797.0324717182305,
+        "y": 67.18955173310343,
+        "z": -1094.441273891658,
+        "walkable": true,
+        "groundError": 0,
+        "ground": 67.18955173310343
+      },
+      {
+        "x": 731.6199431386337,
+        "y": 36.967902846230274,
+        "z": -984.6605590219735,
+        "walkable": true,
+        "groundError": 0,
+        "ground": 36.967902846230274
+      },
+      {
+        "x": 790.1696561565351,
         "y": 70.44581828272219,
-        "z": -1078.7758083297017,
+        "z": -1078.5223823888916,
         "walkable": true,
         "groundError": 0,
         "ground": 70.44581828272219
       },
       {
-        "x": 780.0779275889245,
+        "x": 789.794045226382,
         "y": 70.44581828272219,
-        "z": -1083.2368749625555,
+        "z": -1074.7018905517057,
         "walkable": true,
         "groundError": 0,
         "ground": 70.44581828272219
       },
       {
-        "x": 781.2071108142444,
-        "y": 69.55641162458382,
-        "z": -1087.4263078608994,
-        "walkable": true,
-        "groundError": 0,
-        "ground": 69.55641162458382
-      },
-      {
-        "x": 797.9297920610196,
+        "x": 780.0707452834996,
         "y": 70.44581828272219,
-        "z": -1075.3377976406755,
+        "z": -1076.8204638986404,
         "walkable": true,
         "groundError": 0,
         "ground": 70.44581828272219
       },
       {
-        "x": 780.0009996324948,
+        "x": 781.7951177624145,
+        "y": 70.34656802444763,
+        "z": -1083.9899462128774,
+        "walkable": true,
+        "groundError": 0,
+        "ground": 70.34656802444763
+      },
+      {
+        "x": 782.0713640897246,
+        "y": 69.86820078353657,
+        "z": -1085.8864869966944,
+        "walkable": true,
+        "groundError": 0,
+        "ground": 69.86820078353657
+      },
+      {
+        "x": 797.0753602739899,
         "y": 70.44581828272219,
-        "z": -1079.857988460335,
+        "z": -1074.403380185839,
         "walkable": true,
         "groundError": 0,
         "ground": 70.44581828272219
       },
       {
-        "x": 792.2448196631409,
+        "x": 791.7752416604674,
         "y": 70.44581828272219,
-        "z": -1074.530501783918,
+        "z": -1074.290631457154,
         "walkable": true,
         "groundError": 0,
         "ground": 70.44581828272219
+      },
+      {
+        "x": 800.100949373981,
+        "y": 70.44581828272219,
+        "z": -1075.7511941720663,
+        "walkable": true,
+        "groundError": 0,
+        "ground": 70.44581828272219
+      },
+      {
+        "x": 799.9185665393373,
+        "y": 67.70049335572526,
+        "z": -1082.5271729997332,
+        "walkable": true,
+        "groundError": 0,
+        "ground": 67.70049335572526
       }
     ]
   },
@@ -1075,11 +927,11 @@
     "uphillCars": 8,
     "downhillCars": 8,
     "wheelSamples": 64,
-    "wheelMaxErrorMetres": 0.00008179739675284736,
+    "wheelMaxErrorMetres": 0.00005362465084246537,
     "overlaps": 0,
     "stuckCars": 0,
     "capeLaneIds": [
-      2880,
+      2881,
       2903,
       2925,
       2947,
@@ -1093,7 +945,7 @@
       3002,
       3026,
       3048,
-      3069,
+      3070,
       3092
     ],
     "capeDirections": [
@@ -1120,7 +972,7 @@
       3222,
       3223
     ],
-    "followGapMetres": 8.138550150803217,
+    "followGapMetres": 7.764910219118319,
     "followGapOk": true,
     "carjackWheelsFlatMaxErrorMetres": 1.1102230246251565e-16,
     "carjackWheelsSlopeMaxErrorMetres": 2.4201227688536164e-9,
@@ -1130,7 +982,9 @@
     "carjackEntered": true,
     "onFootCollision": {
       "penetrated": false,
+      "capsuleSeparated": false,
       "capsuleTouchesFace": true,
+      "capsuleFaceGapMetres": -5.551115123125783e-17,
       "collider": {
         "x": -835.5097927039023,
         "z": -735.67,
@@ -1144,13 +998,15 @@
       },
       "stoppedAt": {
         "x": -835.5097927039023,
-        "z": -729.9799999999999
+        "z": -729.92
       },
       "frames": 150,
-      "movedMetres": 3.840000000000032
+      "movedMetres": 3.7800000000000864
     },
     "vehicleCollision": {
       "penetrated": false,
+      "separated": true,
+      "faceGapMetres": 1.2174999999998999,
       "collider": {
         "x": -835.5097927039023,
         "z": -735.67,
@@ -1184,27 +1040,22 @@
     },
     "trafficCars": 16,
     "pedestrians": 80,
-    "drawCalls": 286,
-    "triangles": 3784294,
+    "drawCalls": 271,
+    "triangles": 3779911,
     "programs": 74,
     "samples": 8,
     "errors": []
   },
+  "documented": {
+    "ok": true,
+    "drawCalls": 271,
+    "trianglesMillions": 3.8,
+    "programs": 74
+  },
   "captureMeta": {
     "routeStartLaneId": 2868,
     "routeLength": 356,
-    "capturedFrame": 4539,
+    "capturedFrame": 4572,
     "rawPng": "/tmp/cape-replay-raw.png"
-  },
-  "checks": {
-    "noPositionOrVelocityAssignment": true,
-    "noCameraAssignment": true,
-    "noCarInsertion": true,
-    "hudReadFromLiveContext": true,
-    "twoAmbientDirections": true,
-    "pedestrianPresent": true,
-    "imageUnder150Kb": true,
-    "behaviorSuite": true,
-    "cityMeasurement": true
   }
 }

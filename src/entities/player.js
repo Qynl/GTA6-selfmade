@@ -14,7 +14,10 @@ import { clamp, damp, dampAngle, lerp, TAU, angleDelta } from '../core/mathx.js'
 import { EV, bus } from '../core/events.js';
 
 const EYE = 1.62;
-const CAPSULE_R = 0.36;
+// The rig's shoulders are about 0.42 m wide. The controller uses the same
+// capsule as the collision contract: stopping exactly on the wall face is
+// contact, never an invisible shoulder entering the wall.
+const CAPSULE_R = 0.42;
 const GRAVITY = 21;
 const SPEED = { walk: 2.35, jog: 5.15, sprint: 7.55, crouch: 1.45, aim: 2.0 };
 

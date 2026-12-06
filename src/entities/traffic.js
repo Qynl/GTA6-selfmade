@@ -21,7 +21,7 @@ import { Vehicle } from './vehiclePhysics.js';
 import { VEHICLE_SPECS } from './vehicleModels.js';
 import { clamp, dampAngle, angleDelta, makeRng, moveToward, TAU } from '../core/mathx.js';
 import { CITY } from '../world/roads.js';
-import { CAPE_TRAFFIC_ANCHOR, isCapeActive } from '../world/capeRoad.js';
+import { CAPE_POCKET, CAPE_TRAFFIC_ANCHOR, isCapeActive } from '../world/capeRoad.js';
 
 const CAR_COLORS = [
   0xe8e6df, 0x0f1114, 0x9aa3ad, 0x8c1f2a, 0x1d3f6e, 0x2f5c46, 0xd9c9a8,
@@ -691,6 +691,7 @@ export class TrafficSystem {
     this._warned = false;
     this._capeTrafficSeeded = false;
     this._capeTrafficSeedInfo = null;
+    this._capeMixTimer = 0;
     this._tmp = { x: 0, z: 0 };
     this._laneCache = null;
     // Reused every frame; Vehicle physics reads the published slice.
@@ -989,6 +990,78 @@ export class TrafficSystem {
    * directions without spending the whole Balanced traffic budget on a remote
    * mountain road.
    */
+  /**
+   * Keep the live switchback frame populated in both directions. This is the
+   * normal traffic system filling a gap on the road ahead; it never runs from
+   * the capture harness and it only selects cape lanes the player is
+   * approaching. Without it a full city budget can leave the climb with
+   * downhill cars in frame and the uphill convoy already past the bend.
+   */
+  _ensureCapeTrafficMix(step) {
+    this._capeMixTimer -= step;
+    if (this._capeMixTimer > 0) return;
+    this._capeMixTimer = 0.75;
+    const pos = this._playerPos();
+    if (!pos || !isCapeActive(pos.x, pos.z)) return;
+    const route = (this.graph?.capeRoute || []).filter((lane) => lane && !lane.turn && lane.length > 0);
+    if (!route.length) return;
+    const p = this.player;
+    const heading = p?.vehicle?.heading ?? p?.heading ?? this._viewHeading() ?? 0;
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    const laneById = this.graph?.lanes || {};
+    const aimed = (car) => {
+      const dx = car.x - pos.x;
+      const dz = car.z - pos.z;
+      const distance = Math.hypot(dx, dz);
+      return distance > 12 && distance < 55 && dx * fx + dz * fz > 6;
+    };
+    for (const dir of [1, -1]) {
+      const present = this.cars.some((car) => {
+        if (!car || car.claimed) return false;
+        const lane = laneById[car.laneId];
+        return lane?.dir === dir && aimed(car);
+      });
+      if (present) continue;
+      const candidates = route
+        .filter((lane) => lane.dir === dir)
+        .map((lane) => {
+          const x = (lane.ax + lane.bx) * 0.5;
+          const z = (lane.az + lane.bz) * 0.5;
+          const dx = x - pos.x;
+          const dz = z - pos.z;
+          return { lane, distance: Math.hypot(dx, dz), ahead: dx * fx + dz * fz };
+        })
+        .filter((c) => c.distance > 16 && c.distance < 48 && c.ahead > 8)
+        .sort((a, b) => a.distance - b.distance);
+      for (const candidate of candidates) {
+        const lane = candidate.lane;
+        const t = 0.62;
+        const x = lane.ax + (lane.bx - lane.ax) * t;
+        const z = lane.az + (lane.bz - lane.az) * t;
+        if (!this._spotFree(x, z, 5.5)) continue;
+        if (this.cars.length >= this.maxCars) {
+          let far = -1;
+          let farD = -1;
+          for (let i = 0; i < this.cars.length; i++) {
+            const car = this.cars[i];
+            if (!car || car.claimed) continue;
+            const d = (car.x - pos.x) ** 2 + (car.z - pos.z) ** 2;
+            if (d > farD) { far = i; farD = d; }
+          }
+          if (far < 0) continue;
+          this._disposeCar(this.cars[far]);
+        }
+        const car = this._makeCar(lane, t, x, z, lane.heading, this._pickType(), CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)], 0.7);
+        if (car) {
+          car.ambientOrigin = 'cape-flow';
+          car.spawnedAt = this.time;
+        }
+        break;
+      }
+    }
+  }
+
   syncCapeTraffic() {
     const pos = this._playerPos();
     if (!pos || !isCapeActive(pos.x, pos.z)) {
@@ -1090,6 +1163,7 @@ export class TrafficSystem {
     const step = clamp(dt, 0, 0.05);
     if (step <= 0) return;
     this.time += step;
+    this._ensureCapeTrafficMix(step);
 
     const target = this.targetCount;
     this._spawnTimer -= step;
@@ -1638,6 +1712,12 @@ export class PedSystem {
     this._shadow = null;
     this._shadowDummy = new THREE.Object3D();
     this._capeSeeded = false;
+    // Mark the tiny switchback pocket once. Generic ambient spawning must not
+    // turn it into a pile; the cape seed owns exactly one resident there.
+    this._pocketLoop = (graph?.sidewalkLoops || []).find((loop) =>
+      loop.points?.some((point) => Math.hypot(point.x - CAPE_POCKET.x, point.z - CAPE_POCKET.z) < 4),
+    ) || null;
+    if (this._pocketLoop) this._pocketLoop.pocketReserved = true;
   }
 
   /** One instanced draw for every pedestrian's contact shadow. */
@@ -1708,7 +1788,7 @@ export class PedSystem {
     if (!pos || !isCapeActive(pos.x, pos.z)) return 0;
     let capeCrowd = 0;
     for (const ped of this.peds) {
-      if (ped.loop && (ped.loop.district === 'cape' || ped.loop.district === 'island')) capeCrowd++;
+      if (ped.alive && ped.loop && (ped.loop.district === 'cape' || ped.loop.district === 'island')) capeCrowd++;
     }
     if (capeCrowd === 0) this._capeSeeded = false;
     if (this._capeSeeded) {
@@ -1725,7 +1805,7 @@ export class PedSystem {
 
   /** Runtime proof for seeded residents: walkable and standing on their ground. */
   assertSeededWalkable() {
-    const capePeds = this.peds.filter((p) => p.loop?.district === 'cape' || p.loop?.district === 'island');
+    const capePeds = this.peds.filter((p) => p.alive && (p.loop?.district === 'cape' || p.loop?.district === 'island'));
     const bad = capePeds.filter((p) => {
       if (!this.city?.isWalkable || !this.city?.groundHeightAt) return true;
       if (!this.city.isWalkable(p.x, p.z, 0.35)) return true;
@@ -1755,9 +1835,13 @@ export class PedSystem {
     const nearest = (l) => Math.min(...l.points.map((p) => Math.hypot(p.x - px, p.z - pz)));
     loops.sort((a, b) => nearest(a) - nearest(b));
     const local = loops.filter((l) => nearest(l) < 220);
-    const pool = local.length ? local : loops;
+    const pocket = this._pocketLoop;
+    // Keep the tiny switchback pocket legible. The general cape seeding covers
+    // the long lookout pads; the pocket gets one resident rather than a pile of
+    // overlapping walkers at the same four corners.
+    const pool = (local.length ? local : loops).filter((l) => l !== pocket);
     let made = 0;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 8 && pool.length; i++) {
       const loop = pool[i % pool.length];
       const pts = loop.points;
       const edge = i % 4;
@@ -1790,56 +1874,21 @@ export class PedSystem {
     }
     // The open-switchback pocket is deliberate cape content, and it is the one
     // pad that remains in front of a normal chase camera as the player passes
-    // the shot. Keep two residents specifically on that pad so the frame's
-    // pedestrian claim never depends on which lookout pads happened to win the
-    // generic seed order.
-    const pocket = loops.find((l) =>
-      l.points?.some((p) => Math.hypot(p.x - 756, p.z + 988) < 3),
-    );
+    // the shot. Keep one resident there so the pocket reads as a person, not a
+    // pile of overlapping walkers.
     if (pocket?.points?.length >= 4) {
-      for (let i = 0; i < 2 && this.peds.length < this.maxPeds; i++) {
-        const a = pocket.points[i === 0 ? 0 : 2];
-        const b = pocket.points[i === 0 ? 1 : 3];
-        const t = i === 0 ? 0.28 : 0.7;
-        const x = a.x + (b.x - a.x) * t;
-        const z = a.z + (b.z - a.z) * t;
-        if (this.city?.isWalkable && !this.city.isWalkable(x, z, 0.35)) continue;
-        const mesh = createPedMesh(this._nextId * 7919 + Math.floor(Math.random() * 1000), { jog: false });
+      const a = pocket.points[0];
+      const b = pocket.points[3];
+      const x = a.x + (b.x - a.x) * 0.5;
+      const z = a.z + (b.z - a.z) * 0.35;
+      if (!this.city?.isWalkable || this.city.isWalkable(x, z, 0.35)) {
+        // Variant 5 wears a coral shirt, which stays legible against the
+        // shaded cliff face while the one pocket resident stands on the shoulder.
+        const mesh = createPedMesh(5, { jog: false });
         if (this.scene) this.scene.add(mesh);
         this._registerPed(mesh, {
           x,
           z,
-          heading: Math.atan2(b.x - a.x, b.z - a.z),
-          loop: pocket,
-          seg: i === 0 ? 0 : 2,
-          dir: i === 0 ? 1 : -1,
-          state: 'walk',
-          targetSpeed: 0.8,
-          side: i === 0 ? -0.5 : 0.5,
-        });
-        made++;
-      }
-      // One resident stands at the inside of the open switchback, in normal
-      // chase-camera view. This is cape content, not a capture-time injection:
-      // it is created by the same cape-life seed as every other resident.
-      const candidates = [
-        { x: 730, z: -978 },
-        { x: 735, z: -978 },
-        { x: 728, z: -982 },
-        { x: 725, z: -985 },
-        { x: 745, z: -982 },
-        { x: 740, z: -985 },
-        { x: 735, z: -988 },
-        { x: 750, z: -982 },
-        { x: 730, z: -990 },
-      ];
-      const near = candidates.find((p) => this.city?.isWalkable?.(p.x, p.z, 0.35));
-      if (near) {
-        const mesh = createPedMesh(this._nextId * 7919 + 17, { jog: false });
-        if (this.scene) this.scene.add(mesh);
-        this._registerPed(mesh, {
-          x: near.x,
-          z: near.z,
           heading: Math.PI / 2,
           loop: pocket,
           seg: 0,
@@ -2353,7 +2402,9 @@ export class PedSystem {
       return cache.pool;
     }
     const ranked = this._rankedLoops(x, z, 210).slice(0, 12);
-    const pool = ranked.length ? ranked.map((e) => e.loop) : this.graph.sidewalkLoops;
+    const rankedPool = ranked.map((e) => e.loop).filter((loop) => !loop.pocketReserved);
+    const fallbackPool = (this.graph.sidewalkLoops || []).filter((loop) => !loop.pocketReserved);
+    const pool = rankedPool.length ? rankedPool : fallbackPool;
     this._loopCache = { x, z, t: this.time, pool };
     return pool;
   }
@@ -2642,6 +2693,9 @@ export class PedSystem {
         const dx = car.x - ped.x;
         const dz = car.z - ped.z;
         if (dx * dx + dz * dz > 2.4 * 2.4) continue;
+        // A pedestrian on the shoulder is not in the lane. Only people who
+        // actually stepped onto asphalt can be struck by passing traffic.
+        if (this.graph.isRoad && !this.graph.isRoad(ped.x, ped.z)) continue;
         if (Math.abs(car.speed) < 5) continue;
         this._hitPed(ped, Math.min(160, Math.abs(car.speed) * 12), {
           x: Math.sin(car.heading),

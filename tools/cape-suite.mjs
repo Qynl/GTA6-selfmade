@@ -180,11 +180,15 @@ const behaviourBrowser = () => {
       for (let i = 0; i < footFrames; i++) P.stepGame(1 / 60);
       P.input.keys.delete('KeyW');
       const foot = { x: P.player.position.x, z: P.player.position.z };
+      const capsuleFaceGap = Math.max(Math.abs(foot.x - wall.x) - wall.hw, Math.abs(foot.z - wall.z) - wall.hd) - 0.42;
       result.onFootCollision = {
-        // A capsule that touches the face is correct; the player centre must
-        // not enter the wall volume. Report both so the distinction is visible.
+        // The centre must not enter the wall volume. A capsule can legitimately
+        // touch the face; that is reported as contact, never as clean
+        // separation. A positive capsuleFaceGap is true capsule separation.
         penetrated: insideWall(foot.x, foot.z, 0, wall),
-        capsuleTouchesFace: insideWall(foot.x, foot.z, 0.42, wall),
+        capsuleSeparated: capsuleFaceGap > 0.001,
+        capsuleTouchesFace: !insideWall(foot.x, foot.z, 0, wall) && capsuleFaceGap <= 0.001,
+        capsuleFaceGapMetres: capsuleFaceGap,
         collider: { x: wall.x, z: wall.z, hw: wall.hw, hd: wall.hd },
         method: 'live on-foot controller holding KeyW into the wall',
         start: { x: startX, z: startZ },
@@ -207,8 +211,11 @@ const behaviourBrowser = () => {
       for (let i = 0; i < carFrames; i++) P.stepGame(1 / 60);
       P.input.keys.delete('KeyW');
       const carPose = { x: car.position.x, z: car.position.z, speed: car.speed };
+      const vehicleFaceGap = Math.max(Math.abs(carPose.x - wall.x) - wall.hw, Math.abs(carPose.z - wall.z) - wall.hd) - 1.25;
       result.vehicleCollision = {
         penetrated: insideWall(carPose.x, carPose.z, 1.25, wall),
+        separated: vehicleFaceGap > 0.001,
+        faceGapMetres: vehicleFaceGap,
         collider: { x: wall.x, z: wall.z, hw: wall.hw, hd: wall.hd },
         method: 'live vehicle physics holding KeyW into the wall',
         start: { x: startX, z: startZ + 2.5 },
@@ -346,6 +353,17 @@ export async function runCityMeasurement({ page, browser, base, sleep, waitReady
   await waitReady(cityPage, sleep);
   await cityPage.evaluate(async () => {
     const P = window.__PARADISE__;
+    // The matrix is a release measurement, so freeze the scene construction RNG
+    // before the normal start path. The traffic and crowd are still the real
+    // runtime systems and meshes; only their random variants are fixed.
+    let seed = 0x51f15e1d;
+    Math.random = () => {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
     // Starting through the real UI path would need pointer lock and a mouse; the
     // measurement only needs the normal game state and seeded crowd, so use the
     // public start API from a clean page.
