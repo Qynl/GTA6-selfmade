@@ -2,9 +2,9 @@ name: Publish site
 
 # The live site is served from `gh-pages` (Settings -> Pages -> Deploy from a
 # branch). Build the packaged site on every push to `rivals-web`, commit it to
-# `gh-pages`, then ask GitHub Pages for a fresh build. A push made with the
-# workflow token does not trigger a Pages build by itself, so the build is
-# requested explicitly.
+# `gh-pages`, then request a Pages build explicitly so deployment does not
+# depend on whether the token push triggers one. A changed push can start its
+# own build, so the explicit request is a safety net and may race with it.
 
 on:
   push:
@@ -33,6 +33,7 @@ jobs:
       - run: npm run build
 
       - name: Commit the built site to gh-pages
+        id: publish
         run: |
           set -euo pipefail
           git fetch origin gh-pages --depth=1
@@ -42,14 +43,17 @@ jobs:
           git -C /tmp/pages-site add -A
           if git -C /tmp/pages-site diff --cached --quiet; then
             echo "Site output is unchanged."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git -C /tmp/pages-site -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "Publish ${GITHUB_SHA}"
           git -C /tmp/pages-site push origin HEAD:gh-pages
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Request a Pages build
+        if: steps.publish.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent

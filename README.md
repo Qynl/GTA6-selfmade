@@ -175,8 +175,8 @@ plume. Contact shading comes from baked vertex/AO plus a merged ground-contact
 mesh, not a projected shadow map.
 It is a separate scene group from the training range, so each mode has its own
 geometry and collision while sharing lighting and the generated sky. Public
-reference images used only for visual comparison live under `refs/`; none of
-them are shipped as game assets.
+reference images used only for visual comparison live in the local `refs/`
+folder; none of them are shipped as game assets.
 
 ## Scope notes
 
@@ -225,9 +225,10 @@ The live site is served from the `gh-pages` branch:
 - `dist/.nojekyll` — keeps Pages from running Jekyll over the build
 
 `.github/workflows/deploy.yml` runs that build on every push to `rivals-web`,
-commits the result to `gh-pages`, and asks GitHub Pages for a fresh build. A
-push made with the workflow token does not trigger a Pages build by itself, so
-the workflow requests one explicitly. `main` is the repository's untouched
+commits the result to `gh-pages`, and asks GitHub Pages for a fresh build. The
+explicit request means deployment does not depend on whether the token push
+triggers a Pages build; a changed push can start its own build, so the request
+is a safety net and may race with it. `main` is the repository's untouched
 default branch; you never touch it.
 
 The repository is configured with **Settings → Pages → Deploy from a branch**,
@@ -239,12 +240,21 @@ environment only permits the `gh-pages` branch.
 GitHub Pages serves a project site at
 `https://<user>.github.io/<repository>/`, so the prefix is the repository name.
 The intended `https://qynl.github.io/games/rivals/` needs a repository named
-`games`. `Qynl/games` already exists but has no Pages site, so either publish the
-whole packaged `dist/` (launcher at the root, game in `rivals/`) to that
-repository's Pages branch and enable Pages there, or free the name first
-(rename the existing `games` repository) and then rename this one. No code
-changes are needed for a rename: the build uses relative asset URLs and always
-packages the game under `rivals/`.
+`games`. `Qynl/games` already exists, has no Pages site, and carries other
+branches (`arena/*`, `creator`, `ChatgptCreator`), so do not rename or
+repurpose it without checking those branches first. There are two clean
+routes:
+
+- **Move the project** to `Qynl/games`: publish the whole packaged `dist/`
+  (launcher at the root, game in `rivals/`) to that repository's Pages branch,
+  enable Pages there, and point this workflow at that repository. A one-time
+  upload is not enough; future pushes must publish there too.
+- **Free the name**: after confirming the existing `games` branches are safe,
+  rename that repository, then rename this one to `games`. The workflow follows
+  the repository name, so automatic deploys keep working.
+
+No code changes are needed for a rename: the build uses relative asset URLs and
+always packages the game under `rivals/`.
 
 The static game itself needs no secrets, and direct P2P online works from the
 Pages build with no extra service. The optional relay route needs the Node
