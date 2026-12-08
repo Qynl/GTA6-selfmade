@@ -2,332 +2,575 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#08060c" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07090d" />
+    <title>QYNL Games — browser games, no installs</title>
     <meta
       name="description"
-      content="PARADISE VICE - an original open-world tropical crime sandbox running at 1:1 real-world scale in your browser."
+      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS with real skin cases, 352 wraps, slide-jump movement and first-to-5 duels."
     />
-    <title>PARADISE VICE</title>
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307090d'/%3E%3Cpath d='M22 11.5A6.5 6.5 0 1 0 22 21.5V16h-4' fill='none' stroke='%23ffc531' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
     <style>
-      /* Critical loading styles, inlined so the illustrated screen paints instantly. */
+      :root {
+        --gold: #ffc531;
+        --gold-soft: #ffd873;
+        --paper: #f5f1e6;
+        --ink: #07090d;
+        --muted: rgba(245, 241, 230, 0.62);
+        --line: rgba(245, 241, 230, 0.14);
+        --ui: 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
       html,
       body {
         margin: 0;
-        padding: 0;
-        height: 100%;
-        background: #05060a;
-        overflow: hidden;
-        color: #e9f2ff;
-        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        -webkit-font-smoothing: antialiased;
+        background: var(--ink);
+        color: var(--paper);
       }
-      #boot {
+      body {
+        font-family: var(--ui);
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .bg {
         position: fixed;
         inset: 0;
-        z-index: 90;
+        z-index: 0;
         overflow: hidden;
-        background: #08060c;
-        opacity: 1;
-        transition: opacity 0.75s ease;
       }
-      #boot.fade-out {
-        opacity: 0;
-      }
-      #boot .boot-art {
-        position: absolute;
-        inset: 0;
-      }
-      #boot .boot-slide {
-        position: absolute;
-        inset: 0;
+      .bg img {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: 50% 42%;
-        opacity: 0;
-        transform: scale(1.04);
-        transition: opacity 1.15s ease;
-        filter: saturate(1.06) contrast(1.02);
+        object-position: center 42%;
+        transform: scale(1.02);
       }
-      #boot .boot-slide.is-active {
-        opacity: 1;
-        animation: boot-drift 12s ease-out forwards;
-      }
-      @keyframes boot-drift {
-        0% {
-          transform: scale(1.03) translate3d(0, 0, 0);
-        }
-        100% {
-          transform: scale(1.115) translate3d(-1.4%, -1.1%, 0);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #boot .boot-slide.is-active {
-          animation: none;
-        }
-      }
-      #boot .boot-shade {
+      .bg i {
         position: absolute;
         inset: 0;
-        pointer-events: none;
         background:
-          linear-gradient(90deg, rgba(6, 4, 10, 0.88) 0%, rgba(6, 4, 10, 0.55) 36%, rgba(6, 4, 10, 0.06) 64%, rgba(6, 4, 10, 0.34) 100%),
-          linear-gradient(0deg, rgba(6, 4, 10, 0.96) 0%, rgba(6, 4, 10, 0.52) 26%, rgba(6, 4, 10, 0) 56%),
-          linear-gradient(180deg, rgba(6, 4, 10, 0.62) 0%, rgba(6, 4, 10, 0) 24%);
+          linear-gradient(
+            90deg,
+            rgba(5, 7, 11, 0.97) 0%,
+            rgba(5, 7, 11, 0.9) 32%,
+            rgba(5, 7, 11, 0.42) 62%,
+            rgba(5, 7, 11, 0.62) 100%
+          ),
+          linear-gradient(180deg, rgba(5, 7, 11, 0.85) 0%, rgba(5, 7, 11, 0.04) 30%, rgba(5, 7, 11, 0.62) 100%);
       }
-      #boot .boot-grain {
+      .bg i::after {
+        content: '';
         position: absolute;
         inset: 0;
-        pointer-events: none;
-        opacity: 0.13;
-        mix-blend-mode: overlay;
-        background-image: radial-gradient(rgba(255, 255, 255, 0.9) 0.5px, transparent 0.5px);
-        background-size: 3px 3px;
+        background: radial-gradient(60% 60% at 18% 45%, rgba(124, 196, 242, 0.1), transparent 70%);
       }
-      #boot .boot-top {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: 2;
+      .shell {
+        position: relative;
+        z-index: 1;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        padding: clamp(18px, 2.4vw, 30px) clamp(20px, 4.5vw, 68px) clamp(16px, 2.4vw, 26px);
+        gap: clamp(18px, 3vw, 38px);
+      }
+      .top {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 18px;
-        padding: clamp(20px, 3vw, 38px) clamp(22px, 3.4vw, 52px);
-        font-size: 9.5px;
-        letter-spacing: 0.34em;
-        text-transform: uppercase;
-        color: rgba(234, 243, 255, 0.62);
+        flex-wrap: wrap;
       }
-      #boot .boot-brand {
+      .mark {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-weight: 900;
+        letter-spacing: 2.4px;
+        font-size: clamp(17px, 1.7vw, 21px);
+        line-height: 1;
+      }
+      .mark span {
+        font-weight: 800;
+        letter-spacing: 4.2px;
+        font-size: 0.62em;
+        color: var(--muted);
+        border-left: 1px solid var(--line);
+        padding-left: 10px;
+      }
+      .top-right {
         display: flex;
         align-items: center;
-        gap: 12px;
-        color: #fff;
-        letter-spacing: 0.4em;
+        gap: 22px;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 2.2px;
+        color: var(--muted);
       }
-      #boot .boot-badge {
-        display: grid;
-        place-items: center;
-        width: 30px;
-        height: 30px;
-        border: 1px solid rgba(255, 255, 255, 0.55);
-        font-family: 'Haettenschweiler', 'Arial Narrow Bold', Impact, system-ui, sans-serif;
-        font-size: 14px;
-        letter-spacing: 0;
-        transform: skewX(-6deg);
+      .top-link {
+        color: var(--paper);
+        border-bottom: 1px solid rgba(245, 241, 230, 0.3);
+        padding-bottom: 3px;
+        transition: color 0.2s, border-color 0.2s;
       }
-      #boot .boot-main {
-        position: absolute;
-        left: 0;
-        bottom: 0;
-        z-index: 2;
-        width: min(780px, 94vw);
-        padding: 0 clamp(22px, 4vw, 64px) clamp(34px, 6vh, 62px);
+      .top-link:hover,
+      .top-link:focus-visible {
+        color: var(--gold);
+        border-color: var(--gold);
+        outline: none;
       }
-      #boot .boot-kicker {
-        margin: 0 0 14px;
-        font-size: 9.5px;
-        letter-spacing: 0.46em;
-        text-transform: uppercase;
-        color: #ffb2c6;
-        text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
-      }
-      #boot .boot-title {
-        margin: 0;
-        font-family: 'Haettenschweiler', 'Arial Narrow Bold', Impact, system-ui, sans-serif;
-        font-size: clamp(58px, 9.4vw, 152px);
-        line-height: 0.8;
-        letter-spacing: 0.01em;
-        transform: skewX(-7deg);
-        transform-origin: left bottom;
-        background: linear-gradient(180deg, #fff 6%, #ffe3f2 34%, #ff9ec4 58%, #ff5c8e 73%, #8a4bff 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        filter: drop-shadow(0 12px 44px rgba(255, 46, 136, 0.34));
-      }
-      #boot .boot-tag {
-        margin: 20px 0 0;
-        font-size: 12.5px;
-        letter-spacing: 0.06em;
-        color: rgba(234, 243, 255, 0.78);
-        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
-      }
-      #boot .boot-progress {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        margin-top: 26px;
-        max-width: 560px;
-      }
-      #boot .boot-bar {
-        position: relative;
+      .hero {
         flex: 1;
-        height: 3px;
-        border-radius: 99px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 0.72fr);
+        align-items: center;
+        gap: clamp(28px, 5vw, 84px);
+        padding: clamp(4px, 2vw, 20px) 0;
+      }
+      .copy {
+        max-width: 600px;
+      }
+      .kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 3px;
+        color: var(--gold);
+      }
+      .kicker i {
+        width: 26px;
+        height: 1px;
+        background: var(--gold);
+        display: inline-block;
+      }
+      .copy h1 {
+        margin: 18px 0 0;
+        font-size: clamp(40px, 6.1vw, 88px);
+        line-height: 0.94;
+        letter-spacing: -2.5px;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
+      .copy h1 em {
+        font-style: normal;
+        color: var(--gold);
+        display: inline-block;
+      }
+      .lede {
+        max-width: 470px;
+        margin: 22px 0 0;
+        font-size: clamp(13px, 1.15vw, 15px);
+        line-height: 1.7;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 26px;
+      }
+      .chips span {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 7px 11px;
+        font-size: 8px;
+        font-weight: 800;
+        letter-spacing: 1.8px;
+        color: rgba(245, 241, 230, 0.72);
+      }
+      .game {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 430px;
+        justify-self: end;
+        border: 1px solid rgba(245, 241, 230, 0.2);
+        border-radius: 18px;
         overflow: hidden;
-        background: rgba(255, 255, 255, 0.16);
+        background: rgba(8, 10, 15, 0.66);
+        -webkit-backdrop-filter: blur(18px);
+        backdrop-filter: blur(18px);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        transition: transform 0.35s, border-color 0.35s, box-shadow 0.35s;
       }
-      #boot .boot-bar i {
-        display: block;
+      .game:hover,
+      .game:focus-visible {
+        transform: translateY(-5px);
+        border-color: rgba(255, 197, 49, 0.6);
+        box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 197, 49, 0.15);
+        outline: none;
+      }
+      .game-art {
+        position: relative;
+        aspect-ratio: 16 / 10;
+        overflow: hidden;
+        background: #0b0d12;
+      }
+      .game-art img {
+        width: 100%;
         height: 100%;
-        width: 4%;
-        border-radius: 99px;
-        background: linear-gradient(90deg, #40e2ff, #ff8ab8 55%, #ff2e88);
-        box-shadow: 0 0 18px rgba(255, 46, 136, 0.75);
-        transition: width 0.4s ease;
+        object-fit: cover;
+        object-position: 50% 16%;
+        transition: transform 0.6s;
       }
-      #boot .boot-pct {
-        min-width: 42px;
-        text-align: right;
-        font-size: 10.5px;
-        letter-spacing: 0.18em;
-        font-variant-numeric: tabular-nums;
-        color: #fff;
+      .game:hover .game-art img {
+        transform: scale(1.04);
       }
-      #boot .boot-row {
+      .game-art::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, transparent 45%, rgba(8, 10, 15, 0.85) 100%);
+      }
+      .live {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        z-index: 1;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        background: var(--gold);
+        color: #151007;
+        font-size: 8px;
+        font-weight: 900;
+        letter-spacing: 1.8px;
+        padding: 6px 9px;
+        border-radius: 5px;
+      }
+      .live i {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #151007;
+        animation: pulse 2s infinite;
+      }
+      .season {
+        position: absolute;
+        right: 14px;
+        bottom: 12px;
+        z-index: 1;
+        font-size: 8px;
+        letter-spacing: 1.7px;
+        font-weight: 800;
+        color: rgba(245, 241, 230, 0.72);
+      }
+      .game-body {
+        padding: 20px 22px 22px;
+        display: flex;
+        flex-direction: column;
+      }
+      .game-kicker {
+        font-size: 8px;
+        font-weight: 900;
+        letter-spacing: 2.4px;
+        color: var(--gold);
+      }
+      .game h2 {
+        margin: 8px 0 0;
+        font-size: clamp(28px, 2.6vw, 38px);
+        font-weight: 900;
+        letter-spacing: 1px;
+        line-height: 1;
+      }
+      .game h2 span {
+        color: var(--gold);
+      }
+      .game p {
+        margin: 12px 0 0;
+        font-size: 12.5px;
+        line-height: 1.62;
+        color: var(--muted);
+      }
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        list-style: none;
+        padding: 0;
+        margin: 14px 0 0;
+      }
+      .tags li {
+        font-size: 7.5px;
+        letter-spacing: 1.4px;
+        font-weight: 800;
+        color: rgba(245, 241, 230, 0.6);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 5px 7px;
+      }
+      .play {
+        margin-top: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--gold);
+        color: #161006;
+        font-weight: 900;
+        letter-spacing: 2.4px;
+        font-size: 10px;
+        padding: 14px 16px;
+        border-radius: 8px;
+        transition: background 0.2s;
+      }
+      .play i {
+        font-style: normal;
+        font-size: 16px;
+        line-height: 0;
+        transition: transform 0.2s;
+      }
+      .game:hover .play,
+      .game:focus-visible .play {
+        background: var(--gold-soft);
+      }
+      .game:hover .play i,
+      .game:focus-visible .play i {
+        transform: translateX(3px);
+      }
+      .ticker {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        padding: 14px 0;
+      }
+      .ticker div {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 0 18px;
+        border-left: 1px solid var(--line);
+      }
+      .ticker div:first-child {
+        border-left: 0;
+        padding-left: 0;
+      }
+      .ticker b {
+        font-size: clamp(20px, 2.1vw, 28px);
+        font-weight: 900;
+        color: var(--paper);
+      }
+      .ticker span {
+        font-size: 8px;
+        font-weight: 800;
+        letter-spacing: 1.8px;
+        color: var(--muted);
+      }
+      .foot {
         display: flex;
         justify-content: space-between;
         gap: 16px;
-        max-width: 560px;
-        margin-top: 10px;
-        font-size: 9px;
-        letter-spacing: 0.28em;
-        text-transform: uppercase;
-        color: rgba(234, 243, 255, 0.5);
+        flex-wrap: wrap;
+        font-size: 7.5px;
+        letter-spacing: 1.6px;
+        font-weight: 700;
+        color: rgba(245, 241, 230, 0.38);
       }
-      #boot .boot-tip {
-        max-width: 540px;
-        margin: 22px 0 0;
-        font-size: 11px;
-        line-height: 1.6;
-        color: rgba(234, 243, 255, 0.56);
-        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.25;
+        }
       }
-      #boot .boot-tip b {
-        margin-right: 10px;
-        font-size: 9px;
-        letter-spacing: 0.3em;
-        color: #ffb2c6;
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
       }
-      #boot .boot-meta {
-        position: absolute;
-        right: clamp(22px, 3.4vw, 52px);
-        bottom: clamp(38px, 6vh, 64px);
-        z-index: 2;
-        text-align: right;
-        text-transform: uppercase;
-        color: rgba(234, 243, 255, 0.55);
-        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+      .copy > *,
+      .game,
+      .ticker,
+      .foot {
+        animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
       }
-      #boot .boot-locale {
-        font-size: 9px;
-        letter-spacing: 0.3em;
-        margin-bottom: 8px;
+      .copy > :nth-child(2) {
+        animation-delay: 0.05s;
       }
-      #boot .boot-count {
-        font-family: 'Haettenschweiler', 'Arial Narrow Bold', Impact, system-ui, sans-serif;
-        font-size: 38px;
-        line-height: 0.9;
-        letter-spacing: 0.04em;
-        color: #fff;
+      .copy > :nth-child(3) {
+        animation-delay: 0.1s;
       }
-      #boot .boot-count .boot-total {
-        font-size: 17px;
-        color: rgba(255, 255, 255, 0.35);
+      .copy > :nth-child(4) {
+        animation-delay: 0.15s;
       }
-      #boot .boot-foot {
-        position: absolute;
-        left: 50%;
-        bottom: 12px;
-        z-index: 2;
-        transform: translateX(-50%);
-        font-size: 8.5px;
-        letter-spacing: 0.22em;
-        white-space: nowrap;
-        text-transform: uppercase;
-        color: rgba(234, 243, 255, 0.24);
+      .game {
+        animation-delay: 0.12s;
       }
-      #boot .boot-webgl {
-        display: none;
-        max-width: 520px;
-        margin-top: 22px;
-        text-align: left;
-        line-height: 1.6;
-        font-size: 13px;
-        color: #ffb0c8;
-        border-left: 2px solid #ff2e88;
-        padding-left: 14px;
+      .ticker {
+        animation-delay: 0.2s;
       }
-      @media (max-width: 760px) {
-        #boot .boot-meta,
-        #boot .boot-foot {
+      .foot {
+        animation-delay: 0.24s;
+      }
+      @media (max-width: 900px) {
+        .hero {
+          grid-template-columns: 1fr;
+          align-items: start;
+          gap: 28px;
+          padding: 8px 0 0;
+        }
+        .copy {
+          max-width: none;
+        }
+        .copy h1 {
+          font-size: clamp(40px, 11vw, 64px);
+          letter-spacing: -2px;
+        }
+        .game {
+          justify-self: start;
+          max-width: none;
+        }
+        .game-art {
+          aspect-ratio: 16 / 9;
+        }
+        .ticker {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px 0;
+        }
+        .ticker div:nth-child(3) {
+          border-left: 0;
+          padding-left: 0;
+        }
+        .top-note {
           display: none;
         }
-        #boot .boot-main {
-          padding-bottom: 30px;
+      }
+      @media (max-width: 560px) {
+        .shell {
+          padding: 16px 18px 18px;
         }
-        #boot .boot-tip {
-          max-width: 92vw;
-          font-size: 10.5px;
+        .top-right {
+          gap: 14px;
+        }
+        .mark {
+          font-size: 16px;
+        }
+        .mark span {
+          letter-spacing: 3px;
+        }
+        .copy h1 {
+          font-size: clamp(36px, 12.4vw, 54px);
+        }
+        .lede {
+          font-size: 12.5px;
+        }
+        .chips span {
+          font-size: 7px;
+        }
+        .game-body {
+          padding: 18px;
+        }
+        .foot {
+          font-size: 7px;
+          line-height: 1.7;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
         }
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-Bw50zLq7.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/three-l0qX597W.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-B6Sk_qYg.css">
   </head>
   <body>
-    <canvas id="scene"></canvas>
-    <div id="ui-root"></div>
-
-    <div id="boot">
-      <div class="boot-art" aria-hidden="true">
-        <img class="boot-slide is-active" src="./loading/panel-boulevard.jpg" alt="" fetchpriority="high" />
-        <img class="boot-slide" src="./loading/panel-night.jpg" alt="" />
-        <img class="boot-slide" src="./loading/panel-beach.jpg" alt="" />
-        <img class="boot-slide" src="./loading/panel-portrait.jpg" alt="" />
-      </div>
-      <div class="boot-shade"></div>
-      <div class="boot-grain"></div>
-
-      <div class="boot-top">
-        <div class="boot-brand"><span class="boot-badge">PV</span><span>Paradise Vice</span></div>
-        <div class="boot-state">Leonida Coast &middot; 2026</div>
-      </div>
-
-      <main class="boot-main">
-        <p class="boot-kicker">An original open-world crime sandbox</p>
-        <h1 class="boot-title">PARADISE<br />VICE</h1>
-        <p class="boot-tag">Paradise has a price.</p>
-        <div class="boot-progress">
-          <div class="boot-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <i id="boot-fill"></i>
-          </div>
-          <span class="boot-pct" id="boot-pct">0%</span>
-        </div>
-        <div class="boot-row">
-          <span id="boot-status">Booting engine</span>
-          <span id="boot-world">World 14 &times; 16 blocks</span>
-        </div>
-        <p class="boot-tip"><b>TIP</b><span id="boot-tip">Press E on the promenade to pick up the beach ball.</span></p>
-        <div id="webgl-error" class="boot-webgl">
-          This build needs WebGL 2. Your browser or GPU did not provide it. Try Chrome, Edge or Firefox with
-          hardware acceleration enabled.
-        </div>
-      </main>
-
-      <aside class="boot-meta">
-        <div class="boot-locale" id="boot-locale">Oceanfront &middot; 19:42</div>
-        <div class="boot-count"><span id="boot-slide-index">01</span> <span class="boot-total">/ 04</span></div>
-      </aside>
-
-      <div class="boot-foot">All art, cities, people and music are original &middot; No runtime network requests</div>
+    <div class="bg" aria-hidden="true">
+      <img src="./rivals/art/home-bg.jpg" alt="" />
+      <i></i>
     </div>
 
+    <div class="shell">
+      <header class="top">
+        <a class="mark" href="./" aria-label="QYNL Games home">QYNL<span>GAMES</span></a>
+        <div class="top-right">
+          <span class="top-note">BROWSER GAMES · NO INSTALLS</span>
+          <a class="top-link" href="https://github.com/Qynl/GTA6-selfmade" target="_blank" rel="noreferrer"
+            >GITHUB ↗</a
+          >
+        </div>
+      </header>
+
+      <main class="hero">
+        <div class="copy">
+          <span class="kicker"><i></i>QYNL GAMES · THE LIBRARY</span>
+          <h1>Games that<br /><em>load instantly.</em></h1>
+          <p class="lede">
+            A small browser arcade with hand-built games. No downloads, no accounts, no launcher — pick a game
+            and it runs in the tab.
+          </p>
+          <div class="chips">
+            <span>3D IN THE BROWSER</span>
+            <span>ORIGINAL ART &amp; AUDIO</span>
+            <span>FAN-MADE</span>
+          </div>
+        </div>
+
+        <a class="game" href="./rivals/">
+          <div class="game-art">
+            <img
+              src="./rivals/art/home-agent.jpg"
+              alt="RIVALS operator in white and gold armour holding a gold rifle"
+            />
+            <span class="live"><i></i>LIVE</span>
+            <span class="season">SEASON 01 · CLOUDBREAK</span>
+          </div>
+          <div class="game-body">
+            <span class="game-kicker">ARENA FPS · 1V1</span>
+            <h2>RIV<span>Λ</span>LS</h2>
+            <p>
+              White-grid Arena duels, slide-jump movement, scoped sniping and a full-screen Armory with real skin
+              cases and 352 wraps.
+            </p>
+            <ul class="tags">
+              <li>145 SKINS</li>
+              <li>3 CASES</li>
+              <li>WRAPS</li>
+              <li>MASTERY</li>
+            </ul>
+            <span class="play">PLAY RIVALS <i>→</i></span>
+          </div>
+        </a>
+      </main>
+
+      <div class="ticker" aria-label="RIVALS content at a glance">
+        <div><b>145</b><span>CASE SKINS</span></div>
+        <div><b>352</b><span>WRAPS</span></div>
+        <div><b>3</b><span>SKIN CASES</span></div>
+        <div><b>10</b><span>WEAPONS</span></div>
+      </div>
+
+      <footer class="foot">
+        <span>FAN-MADE · NOT AFFILIATED WITH ROBLOX CORPORATION OR THE RIVALS DEVELOPERS</span>
+        <span>QYNL GAMES · 2026</span>
+      </footer>
+    </div>
   </body>
 </html>

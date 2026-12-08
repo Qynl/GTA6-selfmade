@@ -4,22 +4,46 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#7cc4f2" />
-    <title>RIVALS — Training Range</title>
-    <meta name="description" content="A fan-made, backend-free browser recreation of the RIVALS training range: slide-jump movement, hitscan gunplay, scoped sniping and duelling bots." />
+    <title>RIVALS — QYNL Games</title>
+    <meta name="description" content="RIVALS at QYNL Games: a fan-made browser FPS with real skin cases, 145 case skins, 352 wraps, a full-screen Armory, slide-jump movement, a 20-tier Arena Pass and first-to-5 duels online or against the Arena bot." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310151d'/%3E%3Cpath d='M8 21l6-11 4 7 2-3 4 7z' fill='%23ffcc33'/%3E%3C/svg%3E" />
-    <script type="module" crossorigin src="./assets/index-Dy2eUJ1f.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Bknjf4dC.css">
+    <script type="module" crossorigin src="./assets/index-DiP8vmrE.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CpNYqxIb.css">
   </head>
   <body>
     <div id="app">
       <div id="loader">
-        <div class="loader-inner">
-          <div class="loader-logo">RIVALS</div>
-          <div class="loader-bar"><span></span></div>
-          <div class="loader-text">ASSEMBLING THE RANGE…</div>
+        <div class="ld-bg"><img src="./art/loading-duel.jpg" alt="" /></div>
+        <div class="ld-shade"></div>
+
+        <div class="ld-top">
+          <div class="ld-brand">RIV<span>Λ</span>LS</div>
+          <div class="ld-mode"><i></i>ARENA DUELS</div>
+        </div>
+
+        <div class="ld-center">
+          <div class="ld-title">RIV<span>Λ</span>LS</div>
+          <div class="ld-sub">ARENA DUELS</div>
+          <div class="ld-rule"></div>
+          <div class="ld-tip"><span>TIP</span><b id="ldTip">Slide-jump: sprint, slide, then jump at the end of the slide — it keeps your momentum.</b></div>
+        </div>
+
+        <div class="ld-bottom">
+          <div class="ld-row">
+            <span id="ldStatus">BUILDING THE ARENA</span>
+            <span id="ldPct">0%</span>
+          </div>
+          <div class="ld-track"><i id="ldBar"></i></div>
+          <div class="ld-chips">
+            <span>Assault rifle · 12 dmg</span>
+            <span>0.10s fire delay</span>
+            <span>Slide jump</span>
+            <span>Double jump</span>
+            <span>Theatre replays</span>
+          </div>
         </div>
       </div>
     </div>
