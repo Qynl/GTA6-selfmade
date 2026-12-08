@@ -212,31 +212,32 @@ npm run preview    # serve the packaged site: / is the launcher, /rivals/ the ga
 
 ## Deploy to GitHub Pages
 
-The site is a static Vite build. `npm run build` typechecks, builds the game and
-then packages the Pages artifact:
+The live site is a static build published from the `gh-pages` branch. `npm run
+build` typechecks, builds the game and packages the site:
 
 - `dist/index.html` — the **QYNL Games** launcher at the site root
 - `dist/rivals/` — the game, with every asset relative to its own folder
+- `dist/.nojekyll` — keeps Pages from running Jekyll over the build
 
-The `rivals-web` branch is what deploys. `.github/workflows/deploy.yml` runs
-`npm run build` and publishes `dist/` with GitHub's Pages actions on every push
-to that branch. `main` is the repository's untouched default branch and
-`gh-pages` is an old build snapshot nothing uses; you never touch either.
+`.github/workflows/deploy.yml` runs that build on every push to `rivals-web`,
+commits the result to `gh-pages`, and asks GitHub Pages for a fresh build. A
+push made with the workflow token does not trigger a Pages build by itself, so
+the workflow requests one explicitly. `main` is the repository's untouched
+default branch; you never touch it.
 
 **One-time setup**
 
 1. Rename the repository to `games` under **Settings → General → Repository
-   name**. GitHub keeps redirects from the old `GTA6-selfmade` URLs, and the
+   name**. GitHub keeps redirects from the old `GTA6-selfmade` URLs, so the
    site becomes `https://qynl.github.io/games/` with the game at
    `https://qynl.github.io/games/rivals/`.
 2. Open **Settings → Pages**:
    https://github.com/Qynl/games/settings/pages
-3. Set **Build and deployment → Source** to **GitHub Actions**.
-   Do not pick “Deploy from a branch”: `main` has no site and `rivals-web` is
-   uncompiled TypeScript, so the page would come up blank.
-4. If the **Deploy to GitHub Pages** run failed at its **Setup Pages** step with
-   a 404 before Pages existed, open **Actions → Deploy to GitHub Pages →
-   Re-run all jobs**.
+3. Set **Build and deployment → Source** to **Deploy from a branch**, with
+   branch **gh-pages** and folder **/(root)**. The workflow publishes the built
+   site there. Do not switch the source to GitHub Actions: this repository's
+   `github-pages` environment only permits the `gh-pages` branch.
+4. Push to `rivals-web` (or run **Actions → Publish site → Run workflow**).
 5. When the run is green, the launcher is at https://qynl.github.io/games/ and
    the game at https://qynl.github.io/games/rivals/.
 

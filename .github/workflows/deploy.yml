@@ -1,7 +1,10 @@
-name: Deploy to GitHub Pages
+name: Publish site
 
-# Deploys the game from the `rivals-web` branch using GitHub's Pages actions.
-# One-time setup: Settings -> Pages -> Source: GitHub Actions (see README).
+# The live site is served from `gh-pages` (Settings -> Pages -> Deploy from a
+# branch). Build the packaged site on every push to `rivals-web`, commit it to
+# `gh-pages`, then ask GitHub Pages for a fresh build. A push made with the
+# workflow token does not trigger a Pages build by itself, so the build is
+# requested explicitly.
 
 on:
   push:
@@ -9,16 +12,17 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: pages
+  group: publish-site
   cancel-in-progress: false
 
+permissions:
+  contents: write
+  pages: write
+
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,23 +31,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Commit the built site to gh-pages
+        run: |
+          set -euo pipefail
+          git fetch origin gh-pages --depth=1
+          git worktree add --detach /tmp/pages-site FETCH_HEAD
+          git -C /tmp/pages-site rm -rf .
+          cp -R dist/. /tmp/pages-site/
+          git -C /tmp/pages-site add -A
+          if git -C /tmp/pages-site diff --cached --quiet; then
+            echo "Site output is unchanged."
+            exit 0
+          fi
+          git -C /tmp/pages-site -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Publish ${GITHUB_SHA}"
+          git -C /tmp/pages-site push origin HEAD:gh-pages
+
+      - name: Request a Pages build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent
