@@ -19,7 +19,8 @@ still included as a fallback for strict networks.
 Everything visual and audible is generated in code or made for this project —
 geometry, textures, weapon models, the lobby art and audio. No RIVALS assets
 are shipped, and the static game needs no account. Public reference screenshots
-used only to judge the Arena live under `refs/` and are not loaded by the game. Cosmetics, currencies and
+used only to judge the Arena live under the local-only `refs/` folder (not
+committed) and are not loaded by the game. Cosmetics, currencies and
 pass progress live in this browser's `localStorage`.
 
 > Not affiliated with, endorsed by, or connected to Roblox Corporation or the
@@ -27,8 +28,8 @@ pass progress live in this browser's `localStorage`.
 
 ## Play
 
-The game is a static Vite site. Once GitHub Pages is enabled for the branch,
-open https://qynl.github.io/GTA6-selfmade/rivals/ and press the big **ARENA DUEL** card
+The game is a static Vite site. Open
+https://qynl.github.io/GTA6-selfmade/rivals/ and press the big **ARENA DUEL** card
 for a local first-to-5 against the Arena bot, **ONLINE 1V1** for a direct
 WebRTC match, or **TRAINING RANGE** for the endless practice range. The lobby's
 LOCKER, STORE and PASS tabs hold the cosmetics and progression.
@@ -238,11 +239,12 @@ environment only permits the `gh-pages` branch.
 GitHub Pages serves a project site at
 `https://<user>.github.io/<repository>/`, so the prefix is the repository name.
 The intended `https://qynl.github.io/games/rivals/` needs a repository named
-`games`; `Qynl/games` already exists, so publish this build into that repository
-under `rivals/`, or free the name first (rename the existing `games`
-repository) and then rename this one. No code changes are needed for a rename:
-the build uses relative asset URLs and always packages the game under
-`rivals/`.
+`games`. `Qynl/games` already exists but has no Pages site, so either publish the
+whole packaged `dist/` (launcher at the root, game in `rivals/`) to that
+repository's Pages branch and enable Pages there, or free the name first
+(rename the existing `games` repository) and then rename this one. No code
+changes are needed for a rename: the build uses relative asset URLs and always
+packages the game under `rivals/`.
 
 The static game itself needs no secrets, and direct P2P online works from the
 Pages build with no extra service. The optional relay route needs the Node
