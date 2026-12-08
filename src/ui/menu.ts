@@ -2,6 +2,8 @@ import type { GameSettings, WeaponId, WeaponSlot } from '../core/types';
 import type { SaveData } from '../core/settings';
 import { MELEE_IDS, PRIMARY_IDS, SECONDARY_IDS, UTILITY_IDS, WEAPONS } from '../weapons/data';
 import { weaponIcon } from './icons';
+import { HomePanel } from './home';
+import type { CaseOpenCurrency, CaseOpenResult, WrapOpenResult } from '../core/armory';
 
 export type ScreenName =
   | 'main'
@@ -17,6 +19,24 @@ export interface MenuCallbacks {
   onPlay: () => void;
   onDuel: () => void;
   onDuelRematch: () => void;
+  onSettings: (patch: Partial<GameSettings>) => void;
+  onLoadout: (slot: WeaponSlot, id: WeaponId) => void;
+  onTheatre: () => void;
+  onBuySkin: (id: string) => string;
+  onEquipSkin: (id: string) => void;
+  onEquipWrap: (id: string) => void;
+  onBuyWrap: (id: string) => string;
+  onOpenWrapBox: (boxId: string) => WrapOpenResult | string;
+  onOpenCase: (caseId: string, payWith: CaseOpenCurrency) => CaseOpenResult | string;
+  onBuyCaseBundle: () => string;
+  onClaimMastery: (weaponId: string, level: number) => string;
+  onClaimContract: (weaponId: string, milestoneId: string) => string;
+  onClaimPassTier: (tier: number) => string;
+  onClaimDaily: () => string;
+  onNewDay: () => void;
+  onOnlineP2PHost: (name: string) => void;
+  onOnlineP2PJoin: (name: string, invite: string) => void;
+  onOnlineP2PAnswer: (answer: string) => void;
   onNetHost: (url: string, name: string) => void;
   onNetJoin: (url: string, name: string, code: string) => void;
   onNetBack: () => void;
@@ -26,9 +46,6 @@ export interface MenuCallbacks {
   onRestart: () => void;
   onQuit: () => void;
   onRespawn: () => void;
-  onSettings: (patch: Partial<GameSettings>) => void;
-  onLoadout: (slot: WeaponSlot, id: WeaponId) => void;
-  onTheatre: () => void;
 }
 
 export interface ScoreRow {
@@ -88,6 +105,7 @@ export class Menus {
   private current: ScreenName | 'none' = 'none';
   private scoreOpen = false;
   private scoreEl: HTMLElement;
+  private home: HomePanel;
 
   constructor(root: HTMLElement, settings: GameSettings, save: SaveData, callbacks: MenuCallbacks) {
     this.root = root;
@@ -103,6 +121,31 @@ export class Menus {
       if (el.id) this.screens[el.id.replace('scr-', '')] = el;
     }
     this.scoreEl = this.layer.querySelector('#scr-score') as HTMLElement;
+    this.home = new HomePanel(
+      this.layer.querySelector('#homeRoot') as HTMLElement,
+      settings,
+      save,
+      {
+        onPlay: () => callbacks.onPlay(),
+        onDuel: () => callbacks.onDuel(),
+        onOnline: () => this.show('online'),
+        onTheatre: () => callbacks.onTheatre(),
+        onSettings: () => this.show('settings', 'main'),
+        onLoadout: () => this.show('loadout', 'main'),
+        onBuySkin: (id) => callbacks.onBuySkin(id),
+        onEquipSkin: (id) => callbacks.onEquipSkin(id),
+        onEquipWrap: (id) => callbacks.onEquipWrap(id),
+        onBuyWrap: (id) => callbacks.onBuyWrap(id),
+        onOpenWrapBox: (boxId) => callbacks.onOpenWrapBox(boxId),
+        onOpenCase: (caseId, payWith) => callbacks.onOpenCase(caseId, payWith),
+        onBuyCaseBundle: () => callbacks.onBuyCaseBundle(),
+        onClaimMastery: (weaponId, level) => callbacks.onClaimMastery(weaponId, level),
+        onClaimContract: (weaponId, milestoneId) => callbacks.onClaimContract(weaponId, milestoneId),
+        onClaimPassTier: (tier) => callbacks.onClaimPassTier(tier),
+        onClaimDaily: () => callbacks.onClaimDaily(),
+        onNewDay: () => callbacks.onNewDay(),
+      },
+    );
     this.bind();
     this.syncSettings();
     this.syncLoadout();
@@ -157,70 +200,8 @@ export class Menus {
     return `
       <!-- MAIN -->
       <div class="screen has-art" id="scr-main">
-        <div class="menu-bg" aria-hidden="true"><img src="./art/loading-duel.jpg" alt="" /><i></i></div>
-        <div class="screen-inner">
-          <div class="menu-hero">
-            <div>
-              <div class="brand">
-                <div class="brand-kicker">RIVALS · FAN RECREATION</div>
-                <div class="brand-logo">RIV<span>Λ</span>LS</div>
-                <div class="brand-sub">
-                  An Arena-inspired browser FPS: 12-damage assault rifle with a learnable spray,
-                  0.1 s fire delay, slide-jump and double-jump tech, cinematic kill cams and an
-                  in-engine theatre for your saved matches. No account, no download — and a real-time
-                  1v1 relay you can host with one command.
-                </div>
-                <div class="brand-tags">
-                  <span class="tag">Slide jumping</span>
-                  <span class="tag">Learnable recoil</span>
-                  <span class="tag">Kill cams</span>
-                  <span class="tag">Theatre replays</span>
-                  <span class="tag">Online 1v1</span>
-                </div>
-              </div>
-              <div class="menu-actions">
-                <button class="btn btn-primary" data-act="duel">Play 1v1 duel · first to 5</button>
-                <div class="btn-row">
-                  <button class="btn btn-ghost btn-small" data-act="play" style="flex:1.2">Training range</button>
-                  <button class="btn btn-ghost btn-small" data-act="theatre" style="flex:1">Theatre</button>
-                </div>
-                <div class="btn-row">
-                  <button class="btn btn-ghost btn-small" data-act="online" style="flex:1.2">Online 1v1</button>
-                  <button class="btn btn-ghost btn-small" data-act="loadout-main" style="flex:1">Loadout</button>
-                  <button class="btn btn-ghost btn-small" data-act="settings-main" style="flex:1">Settings</button>
-                </div>
-              </div>
-              <div class="site-foot">
-                <span>Fan-made. Not affiliated with Roblox Corporation or the RIVALS developers.</span>
-                <span>v1.3 · online 1v1</span>
-              </div>
-            </div>
-
-            <div class="panel">
-              <h3>Controls</h3>
-              <div class="controls-list">
-                <kbd>WASD</kbd><span>Move (auto-sprint is on)</span>
-                <kbd>Mouse</kbd><span>Aim · LMB fire · RMB aim / scope</span>
-                <kbd>C / Ctrl</kbd><span>Slide (hold while sprinting)</span>
-                <kbd>Space</kbd><span>Jump — press again with Fists for a double jump</span>
-                <kbd>1–4</kbd><span>Weapons · wheel cycles</span>
-                <kbd>R</kbd><span>Reload</span>
-                <kbd>F</kbd><span>Quick melee</span>
-                <kbd>G</kbd><span>Quick utility (grenade)</span>
-                <kbd>V</kbd><span>Save the last 30 seconds to the Theatre</span>
-                <kbd>Tab</kbd><span>Scoreboard</span>
-                <kbd>Esc</kbd><span>Pause &amp; settings</span>
-              </div>
-              <h3 style="margin-top:16px">Movement tech</h3>
-              <div class="controls-list">
-                <kbd>C → Space</kbd><span>Slide-jump — keeps ~all momentum</span>
-                <kbd>Ramp + jump</kbd><span>Ramp super-jump</span>
-                <kbd>Grenade</kbd><span>Grenade-jump (no self-damage)</span>
-                <kbd>Hold Space</kbd><span>Bunny-hop chain on landing</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <div class="menu-bg" aria-hidden="true"><img src="./art/home-bg.jpg" alt="" /><i></i></div>
+        <div id="homeRoot"></div>
       </div>
 
       <!-- PAUSE -->
@@ -252,26 +233,78 @@ export class Menus {
 
       <!-- ONLINE LOBBY -->
       <div class="screen" id="scr-online">
-        <div class="screen-inner" style="display:flex;justify-content:center">
-          <div class="panel online-card">
-            <div class="duel-kicker">REAL-TIME · 1V1 · FIRST TO 5</div>
-            <h2>ONLINE DUEL</h2>
-            <p>Host a room and send the code. Both players need the relay running — <code>npm run server</code> next to the game.</p>
-            <label class="net-field"><span>RELAY</span><input id="netUrl" spellcheck="false" autocomplete="off" /></label>
-            <label class="net-field"><span>CALLSIGN</span><input id="netName" maxlength="14" autocomplete="off" /></label>
-            <div class="net-actions">
-              <button class="btn btn-primary" data-act="net-host">HOST ROOM</button>
-              <div class="net-join">
-                <input id="netCode" placeholder="CODE" maxlength="4" autocomplete="off" spellcheck="false" />
-                <button class="btn btn-ghost" data-act="net-join">JOIN</button>
+        <div class="screen-inner online-shell">
+          <div class="online-head">
+            <button class="online-back" data-act="net-back" aria-label="Back">←</button>
+            <div class="online-title">
+              <span class="duel-kicker">STATIC-SITE READY · WEBRTC</span>
+              <h2>ONLINE 1V1</h2>
+            </div>
+            <div class="online-mode-switch">
+              <button class="on" data-net-mode="p2p">DIRECT P2P</button>
+              <button data-net-mode="relay">RELAY</button>
+            </div>
+          </div>
+          <p class="online-sub">Direct is truly peer-to-peer: no game server, no subscription and no server to keep alive. It works from a static GitHub&nbsp;Pages build — trade one code each way and play.</p>
+
+          <section class="net-panel" data-net-panel="p2p">
+            <label class="net-field"><span>CALLSIGN</span><input id="netName" maxlength="14" autocomplete="off" spellcheck="false" /></label>
+            <div class="p2p-grid">
+              <div class="p2p-half">
+                <h3>HOST</h3>
+                <p>Generate an invite, send it to your rival, then paste their reply.</p>
+                <button class="btn btn-primary btn-small" data-act="p2p-host">CREATE INVITE</button>
+                <label class="code-field">
+                  <span>1 · SEND THIS INVITE</span>
+                  <textarea id="p2pInvite" readonly spellcheck="false" placeholder="Your invite code appears here"></textarea>
+                  <button type="button" class="net-copy" data-act="copy-invite">COPY</button>
+                </label>
+                <label class="code-field">
+                  <span>2 · PASTE THEIR REPLY</span>
+                  <textarea id="p2pAnswerIn" spellcheck="false" placeholder="Paste your rival's reply code"></textarea>
+                </label>
+                <button class="btn btn-ghost btn-small" data-act="p2p-answer">START MATCH</button>
+              </div>
+              <div class="p2p-or"><span>OR</span></div>
+              <div class="p2p-half">
+                <h3>JOIN</h3>
+                <p>Paste the host's invite, then send your reply code back to them.</p>
+                <label class="code-field">
+                  <span>1 · PASTE THE INVITE</span>
+                  <textarea id="p2pInviteIn" spellcheck="false" placeholder="Paste the host's invite code"></textarea>
+                </label>
+                <button class="btn btn-primary btn-small" data-act="p2p-join">GENERATE REPLY</button>
+                <label class="code-field">
+                  <span>2 · SEND THIS REPLY</span>
+                  <textarea id="p2pAnswerOut" readonly spellcheck="false" placeholder="Your reply code appears here"></textarea>
+                  <button type="button" class="net-copy" data-act="copy-answer">COPY</button>
+                </label>
               </div>
             </div>
-            <div class="net-status" id="netStatus">HOST A ROOM OR ENTER A CODE</div>
+            <div class="net-status" id="netStatus">PICK HOST OR JOIN</div>
             <div class="net-room" id="netRoom" hidden>
-              <span>ROOM CODE</span><b id="netRoomCode">----</b>
+              <span>DIRECT SESSION</span><b id="netRoomCode">P2P</b>
               <button class="net-copy" data-act="net-copy">COPY</button>
             </div>
-            <button class="btn btn-ghost btn-small" data-act="net-back">BACK</button>
+          </section>
+
+          <section class="net-panel relay-panel" data-net-panel="relay" hidden>
+            <div class="relay-head"><h3>RELAY ROOM</h3><p>Server-arbitrated rooms through a Node relay. Use this when you want a four-character code instead of copy-paste signalling.</p></div>
+            <label class="net-field"><span>RELAY</span><input id="netUrl" spellcheck="false" autocomplete="off" /></label>
+            <label class="net-field"><span>CALLSIGN</span><input id="netRelayName" maxlength="14" autocomplete="off" spellcheck="false" /></label>
+            <div class="net-actions">
+              <button class="btn btn-primary btn-small" data-act="net-host">HOST ROOM</button>
+              <div class="net-join">
+                <input id="netCode" placeholder="CODE" maxlength="4" autocomplete="off" spellcheck="false" />
+                <button class="btn btn-ghost btn-small" data-act="net-join">JOIN</button>
+              </div>
+            </div>
+            <p class="relay-note">Self-host <code>server/index.mjs</code> and point the field at its WSS URL. Rooms hold exactly two players.</p>
+          </section>
+
+          <div class="online-foot">
+            <span>DIRECT uses WebRTC with a public STUN lookup. A strict symmetric NAT can block it; fall back to the relay in that case.</span>
+            <button class="btn btn-ghost btn-small" data-act="net-back">BACK TO LOBBY</button>
           </div>
         </div>
       </div>
@@ -429,15 +462,54 @@ export class Menus {
           case 'play': this.callbacks.onPlay(); break;
           case 'duel': this.callbacks.onDuel(); break;
           case 'online': this.show('online'); break;
+          case 'p2p-host': {
+            const name = this.callsign();
+            this.setP2PInvite('');
+            this.setP2PAnswer('');
+            this.callbacks.onOnlineP2PHost(name);
+            break;
+          }
+          case 'p2p-join': {
+            const invite = (this.layer.querySelector('#p2pInviteIn') as HTMLTextAreaElement | null)?.value ?? '';
+            if (invite.trim().length < 20) {
+              this.setNetStatus('PASTE THE FULL HOST INVITE FIRST', true);
+              break;
+            }
+            this.setP2PAnswer('');
+            this.callbacks.onOnlineP2PJoin(this.callsign(), invite.trim());
+            break;
+          }
+          case 'p2p-answer': {
+            const answer = (this.layer.querySelector('#p2pAnswerIn') as HTMLTextAreaElement | null)?.value ?? '';
+            if (answer.trim().length < 20) {
+              this.setNetStatus('PASTE THE FULL REPLY CODE FIRST', true);
+              break;
+            }
+            this.callbacks.onOnlineP2PAnswer(answer.trim());
+            break;
+          }
+          case 'copy-invite':
+          case 'copy-answer': {
+            const field = act === 'copy-invite' ? '#p2pInvite' : '#p2pAnswerOut';
+            const code = (this.layer.querySelector(field) as HTMLTextAreaElement | null)?.value ?? '';
+            if (code) void navigator.clipboard?.writeText(code);
+            this.setNetStatus('CODE COPIED · SEND IT TO YOUR RIVAL');
+            break;
+          }
+          case 'net-mode': {
+            const mode = (actionEl as HTMLElement).dataset.netMode === 'relay' ? 'relay' : 'p2p';
+            this.setOnlineMode(mode);
+            break;
+          }
           case 'net-host': {
             const url = (this.layer.querySelector('#netUrl') as HTMLInputElement | null)?.value ?? '';
-            const name = (this.layer.querySelector('#netName') as HTMLInputElement | null)?.value ?? 'PLAYER';
+            const name = (this.layer.querySelector('#netRelayName') as HTMLInputElement | null)?.value ?? 'PLAYER';
             this.callbacks.onNetHost(url, name);
             break;
           }
           case 'net-join': {
             const url = (this.layer.querySelector('#netUrl') as HTMLInputElement | null)?.value ?? '';
-            const name = (this.layer.querySelector('#netName') as HTMLInputElement | null)?.value ?? 'PLAYER';
+            const name = (this.layer.querySelector('#netRelayName') as HTMLInputElement | null)?.value ?? 'PLAYER';
             const code = (this.layer.querySelector('#netCode') as HTMLInputElement | null)?.value ?? '';
             if (code.trim().length < 4) {
               this.setNetStatus('ENTER THE 4-CHARACTER ROOM CODE', true);
@@ -576,6 +648,16 @@ export class Menus {
 
   updateSave(save: SaveData): void {
     this.save = save;
+    this.home.refresh();
+  }
+
+  /** Repaint the lobby after the economy or pass state changed. */
+  syncProgression(): void {
+    this.home.refresh();
+  }
+
+  showHomeTab(tab: 'play' | 'locker' | 'store' | 'cases' | 'pass'): void {
+    this.home.setTab(tab);
   }
 
   show(screen: ScreenName, returnTo: ScreenName = 'main'): void {
@@ -583,6 +665,7 @@ export class Menus {
     if (screen !== 'settings' && screen !== 'loadout') this.returnScreen = screen;
     if (screen === 'settings') this.syncSettings();
     if (screen === 'loadout') this.syncLoadout();
+    if (screen === 'main') this.home.refresh();
     this.current = screen;
     for (const key of Object.keys(this.screens)) {
       this.screens[key].classList.toggle('show', key === screen);
@@ -644,6 +727,8 @@ export class Menus {
     online = false,
     forfeit = false,
     target = 5,
+    rewardXp = 0,
+    rewardCoins = 0,
   ): void {
     const title = this.layer.querySelector('#duelResult');
     const kicker = this.layer.querySelector('#duelKicker');
@@ -673,6 +758,9 @@ export class Menus {
         : won
           ? 'First to five. The range is yours — run it back or take the tape to the Theatre.'
           : 'The bot took the set. Every round resets; review the tape and queue again.';
+      if (rewardXp > 0 || rewardCoins > 0) {
+        sub.textContent += ` · +${rewardXp} XP · +${rewardCoins} COINS`;
+      }
     }
     this.show('duel');
   }
@@ -701,13 +789,48 @@ export class Menus {
   }
 
   setNetName(name: string): void {
-    const input = this.layer.querySelector('#netName') as HTMLInputElement | null;
-    if (input) input.value = name;
+    for (const id of ['#netName', '#netRelayName'] as const) {
+      const input = this.layer.querySelector(id) as HTMLInputElement | null;
+      if (input) input.value = name;
+    }
   }
 
   setRelayUrl(url: string): void {
     const input = this.layer.querySelector('#netUrl') as HTMLInputElement | null;
     if (input && !input.value) input.value = url;
+  }
+
+  private callsign(): string {
+    const input = this.layer.querySelector('#netName') as HTMLInputElement | null;
+    return (input?.value ?? 'PLAYER').trim().slice(0, 14) || 'PLAYER';
+  }
+
+  setOnlineMode(mode: 'p2p' | 'relay'): void {
+    for (const btn of Array.from(this.layer.querySelectorAll('[data-net-mode]')) as HTMLElement[]) {
+      btn.classList.toggle('on', btn.dataset.netMode === mode);
+    }
+    for (const panel of Array.from(this.layer.querySelectorAll('[data-net-panel]')) as HTMLElement[]) {
+      panel.hidden = panel.dataset.netPanel !== mode;
+    }
+    this.setNetStatus(mode === 'p2p' ? 'PICK HOST OR JOIN' : 'HOST A ROOM OR ENTER A CODE');
+  }
+
+  setP2PInvite(code: string): void {
+    const field = this.layer.querySelector('#p2pInvite') as HTMLTextAreaElement | null;
+    if (field) field.value = code;
+  }
+
+  setP2PAnswer(code: string): void {
+    const field = this.layer.querySelector('#p2pAnswerOut') as HTMLTextAreaElement | null;
+    if (field) field.value = code;
+  }
+
+  resetOnlineInputs(): void {
+    const ids = ['#p2pInvite', '#p2pInviteIn', '#p2pAnswerIn', '#p2pAnswerOut'] as const;
+    for (const id of ids) {
+      const field = this.layer.querySelector(id) as HTMLTextAreaElement | null;
+      if (field) field.value = '';
+    }
   }
 
   setScoreboardMode(rounds: boolean): void {
@@ -744,6 +867,7 @@ export class Menus {
   }
 
   destroy(): void {
+    this.home.destroy();
     this.layer.remove();
   }
 }

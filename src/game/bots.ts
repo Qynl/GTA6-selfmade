@@ -137,7 +137,7 @@ function makeNameTexture(name: string, accent: number): THREE.CanvasTexture {
 
 function box(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.castShadow = true;
+  m.castShadow = false;
   m.receiveShadow = true;
   return m;
 }
@@ -387,7 +387,7 @@ export class BotManager implements BotManagerAPI {
       headMat, headMat, headMat, headMat, faceMat, headMat,
     ]);
     head.position.y = 0.17;
-    head.castShadow = true;
+    head.castShadow = false;
     head.receiveShadow = true;
     headGroup.add(head);
 

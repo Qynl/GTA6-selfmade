@@ -19,6 +19,11 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    host: '0.0.0.0',
+    port: 4173,
+    allowedHosts: ['.agent37.app', '.style.dev', '.freebuff.site', 'localhost', '127.0.0.1'],
+  },
   build: {
     target: 'esnext',
     assetsInlineLimit: 0,

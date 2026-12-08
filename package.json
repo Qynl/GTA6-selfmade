@@ -1,13 +1,13 @@
 {
   "name": "rivals-web",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "RIVALS Web — a fan-made browser FPS with the training range, first-to-5 duels and a real-time 1v1 relay.",
+  "description": "RIVALS Web — a fan-made browser FPS with an operator-skin lobby, Arena Pass, daily store, slide/air-tuck movement and serverless WebRTC 1v1.",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "server": "node server/index.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/package-site.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0 --port 4173"
   },

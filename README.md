@@ -1,15 +1,26 @@
 # RIVALS — Web (Arena duels + training range)
 
-A fan-made browser FPS built around the look and movement feel of RIVALS on
-Roblox: a compact white-grid Arena floating above clouds, gold viewmodels,
-slide-jump movement, scoped sniping, learnable AR recoil, first-to-5 duels,
-cinematic kill cams and a small real-time 1v1 relay. The separate training
-range keeps the 64 m shooting bays for movement and aim practice.
+A fan-made browser FPS built around the look and feel of RIVALS on Roblox: a
+compact white-grid Arena floating above clouds, gold viewmodels, slide-jump and
+air-tuck movement, a proper scoped sniper optic, learnable AR recoil,
+first-to-5 duels, cinematic kill cams, an in-engine Theatre and a lobby with
+operator skins, skin tickets, a 20-tier Arena Pass and a daily rotating store.
+The separate training range keeps the 64 m shooting bays for movement and aim
+practice.
+
+The project is published as **QYNL Games**. The site root is a small games
+launcher and the game itself lives one level down at `/rivals/`.
+
+Online 1v1 is serverless by default: two browsers connect directly over WebRTC
+and trade one short invite code each way, so the static build on GitHub Pages
+can play real matches with no relay to host. A small Node WebSocket relay is
+still included as a fallback for strict networks.
 
 Everything visual and audible is generated in code or made for this project —
-geometry, textures, weapon models and audio. No RIVALS assets are downloaded,
-and the static game needs no account. The optional online mode uses a tiny Node
-WebSocket server included in `server/`.
+geometry, textures, weapon models, the lobby art and audio. No RIVALS assets
+are shipped, and the static game needs no account. Public reference screenshots
+used only to judge the Arena live under `refs/` and are not loaded by the game. Cosmetics, currencies and
+pass progress live in this browser's `localStorage`.
 
 > Not affiliated with, endorsed by, or connected to Roblox Corporation or the
 > RIVALS developers. A fan project for movement/gunplay practice.
@@ -17,16 +28,17 @@ WebSocket server included in `server/`.
 ## Play
 
 The game is a static Vite site. Once GitHub Pages is enabled for the branch,
-open https://qynl.github.io/GTA6-selfmade/ and press **PLAY 1V1 DUEL** for a
-local first-to-5 against the Arena bot, **ONLINE 1V1** for a relay room, or
-**TRAINING RANGE** for the endless practice range.
+open https://qynl.github.io/games/rivals/ and press the big **ARENA DUEL** card
+for a local first-to-5 against the Arena bot, **ONLINE 1V1** for a direct
+WebRTC match, or **TRAINING RANGE** for the endless practice range. The lobby's
+LOCKER, STORE and PASS tabs hold the cosmetics and progression.
 
 | Input | Action |
 | --- | --- |
 | `W A S D` | Move (sprint is on by default) |
 | `Shift` | Walk / slow down |
-| `Ctrl` / `C` | Slide |
-| `Space` | Jump — hold it to bunny-hop on landing |
+| `Ctrl` / `C` | Slide on the ground · air-tuck in the air |
+| `Space` | Jump — hold it to bunny-hop on landing, tap for a lower jump |
 | `Space` ×2 (Fists) | Double jump |
 | `Space` after an air swap | Triple jump (RIVALS' swap-jump tech) |
 | `LMB` | Fire |
@@ -44,14 +56,26 @@ persist in `localStorage`.
 
 ## Online 1v1
 
-The relay owns health, round scores, the 1:30 round clock and the first-to-5
-match. Each round is won by elimination, or at 0:00 by the side with the higher
-total HP (an exact tie awards the point randomly). Each browser owns its
-movement and fires a local ray against the other player's avatar; a confirmed
-hit is sent to the relay, which applies it to the target's HP. This is a small
-fan relay, not a competitive anti-cheat service.
+Online is a hosted-free, peer-to-peer first-to-5. The browser that presses
+**CREATE INVITE** is the authority: it owns both HP pools, round scores, the
+1:30 clock and the match result, and sends the other player the same
+`roundStart` / `live` / `roundEnd` / `matchEnd` messages the old relay used.
+Gameplay state travels on an unordered WebRTC data channel, so a dropped packet
+never queues the next frame behind a retransmit.
 
-Run both processes in development:
+**Direct P2P (works on a static site)**
+
+1. Host presses **CREATE INVITE** and sends the long `RVS1…` signalling code to the other player.
+2. The other player pastes it, presses **GENERATE REPLY**, and sends the reply code back.
+3. Host pastes the reply and presses **START MATCH**.
+
+That is the whole handshake: WebRTC finds a direct route using a public STUN
+lookup, with no game server, no account and no relay process. The trade-off is
+manual signalling (there is no server to carry the codes), and a strict
+symmetric NAT without TURN can block a direct route — use the Relay tab in that
+case.
+
+**Relay fallback** still exists in `server/index.mjs`:
 
 ```bash
 npm install
@@ -59,21 +83,19 @@ npm run server   # WebSocket relay on 0.0.0.0:8787 (/ws)
 npm run dev      # Vite on :3000, proxies /ws to the relay
 ```
 
-Open the game in two tabs (or on two machines on the same network), pick
-**ONLINE 1V1**, and either **HOST ROOM** or enter the host's four-character
-code. The lobby defaults to the same origin's `/ws`; change the relay field to
-`wss://your-relay.example/ws` for a deployed page. The GitHub Pages build can
-serve the game, but it cannot run the relay — host `server/index.mjs` somewhere
-Node runs (HTTPS/WSS in front of it for a public page).
+Open the online screen, switch to **RELAY**, and either host a room or enter the
+host's four-character code. The lobby defaults to the same origin's `/ws`;
+change the field to `wss://your-relay.example/ws` for a deployed page. The relay
+also owns HP, round scores and the clock — it is a small fan service, not a
+competitive anti-cheat service.
 
-The room starts both players on opposite spawns of the mirrored Arena, resets
-health and loadout each round, and ends the set at five round wins. Both clients see an
-interpolated opponent with a nameplate, health bar, walk/slide/death poses and a
-held weapon that follows their loadout, plus gunfire tracers, knife swings,
-grenade throws/blasts, emotes and a live score card. Gear or Escape opens a
-match menu with Resume and Forfeit; a forfeit settles the set 5–0 for the other
-player, and the relay also settles a decided match if the loser disconnects
-during the result delay.
+Both routes start the players on opposite spawns of the asymmetric Arena, reset
+health and loadout each round, and end the set at five round wins. Both clients
+see an interpolated opponent with a nameplate, health bar, walk/slide/death
+poses and a held weapon that follows their loadout, plus gunfire tracers, knife
+swings, grenade throws/blasts, emotes and a live score card. Gear or Escape
+opens a match menu with Resume and Forfeit; a forfeit settles the set 5–0 for
+the other player, and a disconnect during a live round also awards the set.
 
 ## Movement tech
 
@@ -83,13 +105,47 @@ movement rather than Roblox's default humanoid:
 - **Slide** — crouch while moving to drop into a slide with a speed boost and
   low friction. Slide down ramps to keep accelerating.
 - **Slide jump** — jump out of a slide to convert slide speed into a long jump.
-- **Slide cancel** — release crouch to stand and keep the momentum.
+- **Slide cancel** — tap crouch again mid-slide to hop out of it with your speed intact.
+- **Air tuck (air crouch)** — hold crouch in the air to pull the capsule into a
+  ball: the eye drops, you fall faster and air-strafing turns sharper. Land
+  with crouch still held and it drops straight into a slide.
+- **Variable jump** — tap jump for a clipped hop, hold it for the full floaty
+  Rivals arc; releasing early cuts the rise.
+- **Smooth landing camera** — step-ups, ramp seams and landings are damped
+  visually instead of snapping the eye, while aiming stays frame-exact.
 - **Bunny-hop** — hold jump; landing auto-jumps while you keep air-strafing.
 - **Ramp jumps** — ramps are real colliders, so you can launch off the lip.
 - **Double jump** — the Fists grant a second jump in mid-air.
 - **Triple jump** — swapping weapons in mid-air grants one extra jump, with the
   same momentum rules as the double jump.
 - **Grenade jump** — the frag has no self-damage but a strong vertical shove.
+
+### Scoped sniping
+
+Right mouse snaps the sniper into a 6× optic in about a tenth of a second. The
+scope has a proper lens mask, mil-dot ladder, range marks and a slow breathing
+sway that only appears while scoped; the FOV and sensitivity both scale with the
+ADS blend, so the same flick works in and out of the optic. Releasing right
+mouse returns movement tech immediately.
+
+## Cosmetics, tickets and the Arena Pass
+
+The lobby is a full RIVALS-style dashboard: PLAY / LOCKER / STORE / PASS.
+
+- **14 original operator skins**, from Standard Issue through Ion Prime, Toxic
+  Wave, Aurora Shift and Obsidian Prime. Equipping one recolours the lacquer,
+  gold trim, gloves and glow on every weapon viewmodel at once.
+- **Skin tickets** are the premium-looking currency you earn in-game. The daily
+  drop and the pass pay them out; the Locker shows exactly what each skin costs.
+- **Arena Pass** — 20 tiers, no premium track, every reward earnable. XP comes
+  from eliminations (+18), wins (+150), losses (+55) and the daily drop (+100).
+  Tier 5 / 10 / 15 / 20 unlock Ion Prime, Toxic Wave, Aurora Shift and Obsidian
+  Prime; the other tiers pay coins and tickets.
+- **Daily store** — four date-seeded offers that rotate at local midnight, plus
+  a seven-day login streak that scales the daily drop. Buying a skin puts it in
+  the Locker; pass-exclusive skins never appear in the store.
+
+All economy data lives in the same `localStorage` save as settings and mastery.
 
 ## Arsenal
 
@@ -102,22 +158,35 @@ synthesized gunfire are all in.
 ## Arena layout
 
 The duel map is an original, code-built recreation of the publicly documented
-Arena shape: a long open-top white-grid box floating in cloud, identical
-mirrored spawns in opposite corners looking across the diagonal, low chamfered
-corner cover, a solid ramp and two stepping platforms on the right leading to
-the raised centre, a hollowed wall on the left, and layered cover blocks in the
-midfield. It is a separate scene group from the training range, so each mode
-has its own geometry and collision while sharing lighting and sky.
+Arena shape: a long open-top white-grid box floating in cloud, compact raised
+spawn pads at the two short ends, a layered central cross/table with two
+traversable tunnels, a hollow north-west block, one L-shaped north-east return,
+a single heavy south-east mass, unequal diagonal covers and large open lanes.
+The plan is deliberately asymmetric; no corner pavilions or mirrored clusters
+remain. Structural faces are assembled from a surface-only
+chamfered 1 m kit: one raised face per exposed metre with a hairline reveal, a
+4 mm chamfer, fine four-point star texture and a dark core, merged per
+material instead of filled with hidden interior triangles. The floor is one
+textured 1 m paver plane with the same star rhythm. The sky is a one-shot
+1024x512 gradient/cloud-sea bake behind real instanced sculpted cumulus and
+cloud-sea volumes, so the hero cloud has geometry rather than a soft shader
+plume. Contact shading comes from baked vertex/AO plus a merged ground-contact
+mesh, not a projected shadow map.
+It is a separate scene group from the training range, so each mode has its own
+geometry and collision while sharing lighting and the generated sky. Public
+reference images used only for visual comparison live under `refs/`; none of
+them are shipped as game assets.
 
 ## Scope notes
 
 This is a 1:1-**feel** fan recreation based on public RIVALS reference material,
-not a byte-for-byte copy of the Roblox game. It currently ships two hand-built
-maps (Arena and a training range), 1v1 local and 1v1 online first-to-5, the
-fixed four-slot loadout with all ten weapons, and original procedural art and
-audio. RIVALS' full map catalogue, 5v5 rotation, account progression,
-store/economy and cosmetics are not included; the HUD, movement and gunplay are
-tuned toward the reference gameplay rather than extracted from it.
+not a byte-for-byte copy of the Roblox game. It ships two hand-built maps (Arena
+and a training range), 1v1 local and 1v1 online first-to-5 over direct P2P or
+the optional relay, the fixed four-slot loadout with all ten weapons, a full
+cosmetic lobby with skins, tickets, the 20-tier pass and daily store, and
+original procedural art and audio. RIVALS' full map catalogue, 5v5 rotation and
+cloud-synced account progression are not included; the HUD, movement and gunplay
+are tuned toward the reference gameplay rather than extracted from it.
 
 ## Tech
 
@@ -125,9 +194,11 @@ tuned toward the reference gameplay rather than extracted from it.
 - Hand-written OBB capsule collision and raycasts (no physics dependency)
 - Procedural canvas textures, box-model weapons and WebAudio synthesis
 - Bots with line-of-sight, reaction delay, strafing, slide-dashes and hunting
-- WebSocket relay (`ws`) with server-arbitrated HP, 1:30 round clocks,
-  timeout health tiebreaks and first-to-5 rounds
-- Static build with a relative base: works from any GitHub Pages sub-path
+- Serverless WebRTC 1v1 (host-authoritative, unordered fast channel) plus the
+  optional `ws` relay with server-arbitrated HP and round clocks
+- Deterministic, date-seeded store rotation and a localStorage economy
+- Static build with a relative base: the launcher and `/rivals/` work from any
+  GitHub Pages sub-path
 
 ## Development
 
@@ -135,29 +206,40 @@ tuned toward the reference gameplay rather than extracted from it.
 npm install
 npm run dev        # http://localhost:3000
 npm run server     # online relay, separate terminal
-npm run build      # typecheck + production build into dist/
-npm run preview    # serve the production build
+npm run build      # typecheck + build + package the site into dist/
+npm run preview    # serve the packaged site: / is the launcher, /rivals/ the game
 ```
 
 ## Deploy to GitHub Pages
 
-The game lives on `rivals-web`. The workflow in `.github/workflows/deploy.yml`
-builds it and publishes it with GitHub's Pages actions on every push to that
-branch. `main` is the repository's untouched default branch and `gh-pages` is
-an old build snapshot nothing uses; you never touch either.
+The site is a static Vite build. `npm run build` typechecks, builds the game and
+then packages the Pages artifact:
+
+- `dist/index.html` — the **QYNL Games** launcher at the site root
+- `dist/rivals/` — the game, with every asset relative to its own folder
+
+The `rivals-web` branch is what deploys. `.github/workflows/deploy.yml` runs
+`npm run build` and publishes `dist/` with GitHub's Pages actions on every push
+to that branch. `main` is the repository's untouched default branch and
+`gh-pages` is an old build snapshot nothing uses; you never touch either.
 
 **One-time setup**
 
-1. Open **Settings → Pages**:
-   https://github.com/Qynl/GTA6-selfmade/settings/pages
-2. Set **Build and deployment → Source** to **GitHub Actions**.
+1. Rename the repository to `games` under **Settings → General → Repository
+   name**. GitHub keeps redirects from the old `GTA6-selfmade` URLs, and the
+   site becomes `https://qynl.github.io/games/` with the game at
+   `https://qynl.github.io/games/rivals/`.
+2. Open **Settings → Pages**:
+   https://github.com/Qynl/games/settings/pages
+3. Set **Build and deployment → Source** to **GitHub Actions**.
    Do not pick “Deploy from a branch”: `main` has no site and `rivals-web` is
    uncompiled TypeScript, so the page would come up blank.
-3. The **Deploy to GitHub Pages** run already listed in the Actions tab failed
-   at its **Setup Pages** step with a 404, only because Pages did not exist yet.
-   Open **Actions → Deploy to GitHub Pages → Re-run all jobs**.
-4. When the run is green, play at https://qynl.github.io/GTA6-selfmade/.
+4. If the **Deploy to GitHub Pages** run failed at its **Setup Pages** step with
+   a 404 before Pages existed, open **Actions → Deploy to GitHub Pages →
+   Re-run all jobs**.
+5. When the run is green, the launcher is at https://qynl.github.io/games/ and
+   the game at https://qynl.github.io/games/rivals/.
 
-The static game itself needs no secrets. Online mode additionally needs the
-relay process reachable over WSS; set its URL in the lobby, or keep the Pages
-build offline-only.
+The static game itself needs no secrets, and direct P2P online works from the
+Pages build with no extra service. The optional relay route needs the Node
+process reachable over WSS; set its URL in the Relay tab.

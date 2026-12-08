@@ -88,13 +88,21 @@ button { font-family: inherit; cursor: pointer; }
 .ld-title span { color: var(--gold); text-shadow: 0 6px 0 rgba(0, 0, 0, 0.4), 0 0 40px rgba(255, 190, 40, 0.45); }
 .ld-sub { margin-top: 12px; font-size: clamp(9px, 1.2vw, 13px); font-weight: 800; letter-spacing: 8px; color: rgba(255, 255, 255, 0.86); }
 .ld-rule { width: 64px; height: 3px; margin: 18px auto 16px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
-.ld-tip { max-width: 580px; min-height: 40px; margin: 0 auto; font-size: 11px; line-height: 1.65; font-weight: 600; color: rgba(255, 255, 255, 0.74); transition: opacity 0.2s ease; }
+.ld-tip { max-width: 580px; min-height: 40px; margin: 0 auto; font-size: 11px; line-height: 1.65; font-weight: 600; color: rgba(255, 255, 255, 0.74); transition: opacity 0.2s ease; white-space: normal; overflow-wrap: anywhere; }
 .ld-tip span {
   display: inline-block; margin-right: 8px; padding: 2px 6px; border-radius: 3px;
   background: rgba(255, 197, 49, 0.16); color: var(--gold);
   font-size: 8px; font-weight: 900; letter-spacing: 1.6px;
 }
-.ld-tip b { font-weight: 600; }
+.ld-tip b { font-weight: 600; white-space: normal; }
+@media (max-width: 560px) {
+  .ld-center { padding: 0 18px; }
+  .ld-tip { font-size: 10px; line-height: 1.6; padding: 0 6px; }
+  .ld-chips { gap: 5px; }
+  .ld-chips span { font-size: 6.5px; letter-spacing: 1px; padding: 2px 5px; }
+  .ld-top { top: 18px; left: 18px; right: 18px; }
+  .ld-bottom { left: 18px; right: 18px; bottom: 18px; }
+}
 .ld-bottom { position: absolute; left: 32px; right: 32px; bottom: 26px; }
 .ld-row { display: flex; justify-content: space-between; font-size: 8.5px; font-weight: 800; letter-spacing: 2px; color: rgba(255, 255, 255, 0.62); margin-bottom: 8px; }
 .ld-track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }

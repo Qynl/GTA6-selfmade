@@ -12,8 +12,7 @@ import type { MatKind } from '../core/types';
 
 type TexKind =
   | MatKind
-  | 'sky'
-  | 'cloud'
+  | 'paver'
   | 'concrete'
   | 'goldmetal'
   | 'wood'
@@ -31,7 +30,7 @@ function makeCanvas(w: number, h = w): HTMLCanvasElement {
 function finish(canvas: HTMLCanvasElement, repeat = true): THREE.Texture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 16;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
@@ -160,36 +159,42 @@ function arenaTexture(dark = false): THREE.Texture {
   const S = 256;
   const c = makeCanvas(S);
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = dark ? '#d9dae0' : '#f2f2f5';
+  ctx.fillStyle = dark ? '#d7d9e0' : '#f5f5f8';
   ctx.fillRect(0, 0, S, S);
-  grain(ctx, S, S, dark ? 8 : 5);
+  grain(ctx, S, S, dark ? 8 : 4);
 
-  // Broad, very soft panel shading, then crisp thin seams.
+  // Broad, very soft panel shading, then fine light seams. The reference grid
+  // is a subtle white-panel rhythm, not dark graph paper: the previous 7 px
+  // seams/40 px crosses were too heavy at overview distance.
   const shade = ctx.createLinearGradient(0, 0, 0, S);
-  shade.addColorStop(0, 'rgba(255,255,255,0.32)');
+  shade.addColorStop(0, 'rgba(255,255,255,0.3)');
   shade.addColorStop(0.5, 'rgba(255,255,255,0)');
-  shade.addColorStop(1, 'rgba(90,94,108,0.07)');
+  shade.addColorStop(1, 'rgba(96,102,122,0.04)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, S, S);
-  ctx.strokeStyle = dark ? '#b9bac4' : '#d5d6de';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(1.5, 1.5, S - 3, S - 3);
+  ctx.strokeStyle = dark ? '#7f8597' : '#9ba2b4';
+  ctx.lineWidth = 3.7;
+  ctx.strokeRect(1.6, 1.6, S - 3.2, S - 3.2);
   ctx.strokeStyle = 'rgba(255,255,255,0.5)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(5, 5, S - 10, S - 10);
+  ctx.strokeRect(4.5, 4.5, S - 9, S - 9);
 
-  // Intersection cross marks.
-  ctx.strokeStyle = dark ? '#a9aab5' : '#b8b9c4';
-  ctx.globalAlpha = 0.62;
-  ctx.lineWidth = 3;
-  const arm = 9;
+  // Intersection marks in the reference are four-point stars/plus signs, not
+  // Four-point star joints: diagonal rays with a small square centre. This is
+  // the signature mark in the reference, visible from both the spawn eye line
+  // and the top-down overview.
+  ctx.strokeStyle = dark ? '#6f7488' : '#6b7185';
+  ctx.globalAlpha = 0.9;
+  ctx.lineWidth = 2.6;
   const cross = (x: number, y: number) => {
     ctx.beginPath();
-    ctx.moveTo(x - arm, y);
-    ctx.lineTo(x + arm, y);
-    ctx.moveTo(x, y - arm);
-    ctx.lineTo(x, y + arm);
+    ctx.moveTo(x - 6, y - 6);
+    ctx.lineTo(x + 6, y + 6);
+    ctx.moveTo(x - 6, y + 6);
+    ctx.lineTo(x + 6, y - 6);
     ctx.stroke();
+    ctx.fillStyle = dark ? '#686d81' : '#70768a';
+    ctx.fillRect(x - 2, y - 2, 4, 4);
   };
   cross(0, 0);
   cross(S, 0);
@@ -197,6 +202,39 @@ function arenaTexture(dark = false): THREE.Texture {
   cross(S, S);
   ctx.globalAlpha = 1;
   return finish(c);
+}
+
+function paverTexture(): THREE.Texture {
+  // One real floor paver. The geometry gives a hairline gap; a very faint
+  // edge line keeps the 1 m rhythm readable at gameplay and capture distance.
+  const S = 256;
+  const c = makeCanvas(S);
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#f3f4f7';
+  ctx.fillRect(0, 0, S, S);
+  grain(ctx, S, S, 3);
+  const vign = ctx.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.72);
+  vign.addColorStop(0, 'rgba(255,255,255,0.10)');
+  vign.addColorStop(1, 'rgba(92,99,116,0.07)');
+  ctx.fillStyle = vign;
+  ctx.fillRect(0, 0, S, S);
+  // Quiet continuous 1 m joint, visible without reading as graph paper.
+  ctx.strokeStyle = 'rgba(112,120,138,0.20)';
+  ctx.lineWidth = 1.9;
+  ctx.strokeRect(1, 1, S - 2, S - 2);
+  ctx.strokeStyle = 'rgba(112,118,134,0.38)';
+  ctx.lineWidth = 1.2;
+  const x = S / 2;
+  const y = S / 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 3.5, y - 3.5);
+  ctx.lineTo(x + 3.5, y + 3.5);
+  ctx.moveTo(x - 3.5, y + 3.5);
+  ctx.lineTo(x + 3.5, y - 3.5);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(98,104,120,0.4)';
+  ctx.fillRect(x - 1, y - 1, 2, 2);
+  return finish(c, false);
 }
 
 function metalTexture(): THREE.Texture {
@@ -396,50 +434,6 @@ function woodTexture(): THREE.Texture {
   return finish(c);
 }
 
-/** Big soft cumulus billboard, feathered alpha (screenshot-style clouds). */
-function cloudTexture(): THREE.Texture {
-  const S = 512;
-  const c = makeCanvas(S);
-  const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, S, S);
-
-  const blob = (x: number, y: number, r: number, a: number) => {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255,255,255,${a})`);
-    g.addColorStop(0.55, `rgba(252,253,255,${a * 0.86})`);
-    g.addColorStop(0.82, `rgba(238,244,252,${a * 0.4})`);
-    g.addColorStop(1, 'rgba(228,238,250,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  };
-
-  // Layered puffs give a cauliflower top and a flatter, shaded base.
-  blob(S * 0.5, S * 0.56, S * 0.30, 0.95);
-  blob(S * 0.31, S * 0.6, S * 0.22, 0.9);
-  blob(S * 0.7, S * 0.6, S * 0.21, 0.9);
-  blob(S * 0.43, S * 0.4, S * 0.20, 0.95);
-  blob(S * 0.6, S * 0.42, S * 0.17, 0.92);
-  blob(S * 0.24, S * 0.46, S * 0.14, 0.8);
-  blob(S * 0.79, S * 0.47, S * 0.13, 0.8);
-  blob(S * 0.5, S * 0.33, S * 0.14, 0.9);
-  blob(S * 0.36, S * 0.29, S * 0.10, 0.85);
-  // Shaded underside.
-  ctx.globalCompositeOperation = 'source-atop';
-  const shade = ctx.createLinearGradient(0, S * 0.5, 0, S * 0.86);
-  shade.addColorStop(0, 'rgba(255,255,255,0)');
-  shade.addColorStop(1, 'rgba(150,176,206,0.42)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, S * 0.32, S, S * 0.62);
-  ctx.globalCompositeOperation = 'source-over';
-
-  const tex = finish(c, false);
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  return tex;
-}
-
 export function getTexture(kind: TexKind): THREE.Texture {
   const hit = cache.get(kind);
   if (hit) return hit;
@@ -450,6 +444,9 @@ export function getTexture(kind: TexKind): THREE.Texture {
       break;
     case 'tileDark':
       tex = tileTexture('#b3b4be', '#8f909c', '#e2e2e8', '#7e8090', 0.6);
+      break;
+    case 'paver':
+      tex = paverTexture();
       break;
     case 'arena':
       tex = arenaTexture(false);
@@ -487,13 +484,6 @@ export function getTexture(kind: TexKind): THREE.Texture {
       break;
     case 'wood':
       tex = woodTexture();
-      break;
-    case 'cloud':
-      tex = cloudTexture();
-      break;
-    case 'sky':
-      // Sky is drawn with a shader in map.ts; this fallback keeps the union total.
-      tex = tileTexture('#9ed0f2', '#8ec2e8', '#cfeaff', '#7fb6e0');
       break;
     default:
       tex = tileTexture('#e9e9ee', '#b0b1bd', '#ffffff', '#a4a5b2');
@@ -541,44 +531,4 @@ export function makeMaterial(
     mat.emissiveIntensity = 0.14;
   }
   return mat;
-}
-
-/** Sky dome shader material: deep blue zenith, pale horizon, soft sun bloom. */
-export function skyMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    toneMapped: false,
-    uniforms: {
-      zenith: { value: new THREE.Color('#4c8fd4') },
-      mid: { value: new THREE.Color('#84bfeb') },
-      horizon: { value: new THREE.Color('#e9f4fc') },
-      sunDir: { value: new THREE.Vector3(0.52, 0.68, 0.32).normalize() },
-    },
-    vertexShader: /* glsl */ `
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 zenith;
-      uniform vec3 mid;
-      uniform vec3 horizon;
-      uniform vec3 sunDir;
-      varying vec3 vDir;
-      void main() {
-        float h = clamp(vDir.y, -1.0, 1.0);
-        vec3 col = mix(horizon, mid, smoothstep(-0.02, 0.28, h));
-        col = mix(col, zenith, smoothstep(0.18, 0.95, h));
-        float sun = pow(max(dot(normalize(vDir), normalize(sunDir)), 0.0), 320.0);
-        float glow = pow(max(dot(normalize(vDir), normalize(sunDir)), 0.0), 18.0);
-        col += vec3(1.0, 0.95, 0.85) * sun * 0.55;
-        col += vec3(1.0, 0.94, 0.82) * glow * 0.055;
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  });
 }

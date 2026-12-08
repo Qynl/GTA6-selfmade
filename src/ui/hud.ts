@@ -117,6 +117,9 @@ export class Hud {
         <div class="scope-line-h"></div>
         <div class="scope-dot"></div>
         <div class="scope-ticks"></div>
+        <div class="scope-chevrons"></div>
+        <div class="scope-zoom">6×</div>
+        <div class="scope-range">50<br />100<br />150</div>
       </div>
 
       <div class="hud-bottom">

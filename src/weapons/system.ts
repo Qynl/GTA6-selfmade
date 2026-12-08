@@ -26,6 +26,8 @@ export interface WeaponDeps {
   /** Only present in an online duel; absent in the training range and local duels. */
   remote?: RemoteTargetAPI;
   onRemoteHit?: (damage: number, head: boolean) => void;
+  /** Resolve the equipped finish's synthesized pitch for local sound playback. */
+  skinPitch?: (weapon: WeaponId) => number;
   /** Mirrors every trigger pull to the relay for the opponent's tracers. */
   onShot?: (origin: THREE.Vector3, dir: THREE.Vector3, weapon: WeaponStats) => void;
   audio: AudioAPI;
@@ -125,7 +127,7 @@ export class WeaponSystem {
       emissive: 0x141a10,
     });
     this.grenadeMesh = new THREE.Mesh(geo, mat);
-    this.grenadeMesh.castShadow = true;
+    this.grenadeMesh.castShadow = false;
     this.grenadeMesh.visible = false;
     deps.scene.add(this.grenadeMesh);
     deps.viewmodel.setWeapon(this.equipped);
@@ -261,7 +263,7 @@ export class WeaponSystem {
       this.scoped = false;
       this.deps.viewmodel.setWeapon(w.id);
       this.deps.viewmodel.setScope(false);
-      this.deps.audio.equip(w.id);
+      this.deps.audio.equip(w.id, this.deps.skinPitch?.(w.id));
       // Swapping onto fists/bow mid-air re-arms the double jump (see Player).
       if (w.doubleJump) this.deps.player.allowSwapJump();
     }
@@ -280,7 +282,8 @@ export class WeaponSystem {
     this.burstLeft = 0;
     this.deps.viewmodel.setWeapon(meleeId);
     this.deps.viewmodel.melee();
-    this.deps.audio.equip(meleeId);
+    this.deps.audio.equip(meleeId, this.deps.skinPitch?.(meleeId));
+    this.deps.audio.meleeSwing(this.deps.skinPitch?.(meleeId));
     if (melee.doubleJump) this.deps.player.allowSwapJump();
     this.performMelee(melee);
   }
@@ -297,7 +300,7 @@ export class WeaponSystem {
     this.burstLeft = 0;
     this.deps.viewmodel.setWeapon(utilId);
     this.deps.viewmodel.throwGrenade();
-    this.deps.audio.equip(utilId);
+    this.deps.audio.equip(utilId, this.deps.skinPitch?.(utilId));
     this.throwGrenade(util);
   }
 
@@ -340,7 +343,9 @@ export class WeaponSystem {
 
     // --- ADS --------------------------------------------------------------
     const wantAds = input.aim && w.ranged && this.equipT <= 0 && !this.reloading;
-    const adsSpeed = wantAds ? 9.5 : 7;
+    // Scoped rifles snap in faster so quick-scopes stay viable; releasing is
+    // equally crisp so the movement tech comes back immediately.
+    const adsSpeed = wantAds ? (w.scoped ? 14 : 11.5) : w.scoped ? 11 : 8.5;
     this.adsT = damp(this.adsT, wantAds ? 1 : 0, adsSpeed, dt);
     if (this.adsT < 0.002) this.adsT = 0;
     const wasScoped = this.scoped;
@@ -391,7 +396,7 @@ export class WeaponSystem {
         // Melee / knife.
         if (input.firePressed && this.cooldown <= 0) {
           this.deps.viewmodel.melee();
-          this.deps.audio.meleeSwing();
+          this.deps.audio.meleeSwing(this.deps.skinPitch?.(w.id));
           this.performMelee(w);
         }
       }
@@ -438,7 +443,7 @@ export class WeaponSystem {
     this.adsT = Math.min(this.adsT, 0.2);
     this.scoped = false;
     this.deps.viewmodel.setScope(false);
-    this.deps.audio.reload(w.id);
+    this.deps.audio.reload(w.id, this.deps.skinPitch?.(w.id));
   }
 
   private finishReload(w: WeaponStats): void {
@@ -449,7 +454,7 @@ export class WeaponSystem {
     a.reserve -= take;
     this.reloading = false;
     this.reloadT = 0;
-    this.deps.audio.reloadDone(w.id);
+    this.deps.audio.reloadDone(w.id, this.deps.skinPitch?.(w.id));
   }
 
   private fireHitscan(w: WeaponStats, _input: InputSnapshot): void {
@@ -461,7 +466,7 @@ export class WeaponSystem {
       this.burstTimer = w.burstDelay;
     }
     this.deps.viewmodel.fire(1);
-    this.deps.audio.shot(w.id);
+    this.deps.audio.shot(w.id, this.deps.skinPitch?.(w.id));
 
     const player = this.deps.player;
     const eye = player.eye(_v1);
@@ -652,14 +657,13 @@ export class WeaponSystem {
       this.deps.effects.damageNumber(hitPoint, Math.round(dmg), crit);
       this.hitmarkerT = 0.22;
       this.hitmarkerCrit = crit;
-      this.deps.audio.meleeHit(crit);
+      this.deps.audio.meleeHit(crit, this.deps.skinPitch?.(w.id));
       this.onDamage?.(Math.round(dmg), crit);
       this.deps.onRemoteHit?.(dmg, crit);
       return;
     }
 
     if (!best) {
-      this.deps.audio.meleeSwing();
       return;
     }
 
@@ -687,7 +691,7 @@ export class WeaponSystem {
     const killed = this.deps.bots.damage(best, dmg, crit);
     this.hitmarkerT = 0.22;
     this.hitmarkerCrit = crit;
-    this.deps.audio.meleeHit(crit);
+    this.deps.audio.meleeHit(crit, this.deps.skinPitch?.(w.id));
     this.onDamage?.(Math.round(dmg), crit);
     if (killed) {
       this.deps.effects.killBurst(hitPoint);
@@ -721,7 +725,7 @@ export class WeaponSystem {
       alive: true,
       weapon: w,
     });
-    this.deps.audio.meleeSwing();
+    this.deps.audio.meleeSwing(this.deps.skinPitch?.(w.id));
     this.onAction?.('grenade');
     this.onFire?.();
     this.cooldown = Math.max(this.cooldown, 0.6);
@@ -747,7 +751,7 @@ export class WeaponSystem {
             const vn = g.vel.dot(hit.normal);
             g.vel.addScaledVector(hit.normal, -1.35 * vn).multiplyScalar(0.62);
             if (Math.abs(vn) > 1.4) {
-              this.deps.audio.grenadeBounce();
+              this.deps.audio.grenadeBounce(this.deps.skinPitch?.(g.weapon.id));
               this.deps.effects.impact(hit.point, hit.normal, 'metal');
             }
             g.bounces++;
@@ -773,7 +777,7 @@ export class WeaponSystem {
     const pos = g.pos;
     const radius = TUNING.grenadeRadius;
     this.deps.effects.explosion(pos, radius);
-    this.deps.audio.explosion();
+    this.deps.audio.explosion(this.deps.skinPitch?.(g.weapon.id));
     this.onShake?.(0.9);
     this.onGrenadeExplode?.(pos.clone());
 

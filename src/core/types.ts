@@ -82,6 +82,10 @@ export interface BoxDef {
   render?: boolean;
   /** Optional emissive strength for glowing pads. */
   glow?: number;
+  /** World metres per texture repeat. Defaults to the map's base tile. */
+  uv?: number;
+  /** Build the rendered face from beveled ~1 m modules (Arena). */
+  bevel?: boolean;
 }
 
 export interface MapDef {
@@ -121,11 +125,11 @@ export interface AudioAPI {
   setMasterVolume(v: number): void;
   setSfxVolume(v: number): void;
   setMusicVolume(v: number): void;
-  shot(id: WeaponId): void;
+  shot(id: WeaponId, pitch?: number): void;
   dryFire(): void;
-  reload(id: WeaponId): void;
-  reloadDone(id: WeaponId): void;
-  equip(id: WeaponId): void;
+  reload(id: WeaponId, pitch?: number): void;
+  reloadDone(id: WeaponId, pitch?: number): void;
+  equip(id: WeaponId, pitch?: number): void;
   hitmarker(crit: boolean): void;
   hitmarkerKill(): void;
   footstep(speed: number): void;
@@ -134,11 +138,11 @@ export interface AudioAPI {
   land(impact: number): void;
   slide(): void;
   whizz(): void;
-  explosion(): void;
-  meleeSwing(): void;
-  meleeHit(crit: boolean): void;
+  explosion(pitch?: number): void;
+  meleeSwing(pitch?: number): void;
+  meleeHit(crit: boolean, pitch?: number): void;
   scope(on: boolean): void;
-  grenadeBounce(): void;
+  grenadeBounce(pitch?: number): void;
   uiClick(): void;
   uiHover(): void;
   countdownTick(): void;
@@ -185,6 +189,10 @@ export interface ViewmodelAPI {
   setScope(on: boolean): void;
   /** 0 disables idle breathing/sway on the viewmodel. */
   setSwayScale(scale: number): void;
+  /** Apply the equipped cosmetic skin's palette and finish to the viewmodel. */
+  setSkin(skin: import('./progression').SkinDef): void;
+  /** Apply a universal wrap over the current skin (or the stock finish). */
+  setWrap(wrap: import('./armory').WrapDef | undefined): void;
 }
 
 /* ------------------------------------------------------------------------- */

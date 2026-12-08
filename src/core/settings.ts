@@ -48,6 +48,38 @@ export interface SaveData {
   kills: number;
   deaths: number;
   name: string;
+  /* --- cosmetics / economy ---------------------------------------------- */
+  coins: number;
+  tickets: number;
+  /** RIVALS-style earned currency: Keys are the main currency. */
+  keys: number;
+  /** Non-purchasable stand-in for Robux, earned by playing. */
+  robux: number;
+  /** Prepaid case openings from the discounted three-case bundle. */
+  caseCredits: number;
+  /** Lifetime Arena Pass XP. */
+  xp: number;
+  ownedSkins: string[];
+  equippedSkin: string;
+  /** Per-weapon skin selection. A weapon with no entry uses the stock finish. */
+  equippedWeaponSkins: Record<string, string>;
+  ownedWraps: string[];
+  equippedWrap: string;
+  /** Lifetime seconds equipped with each weapon, for contract/mastery playtime. */
+  weaponPlaytime: Record<string, number>;
+  /** Claimed mastery levels per weapon. */
+  masteryClaimed: Record<string, number[]>;
+  /** Claimed RIVALS contract milestone ids per weapon. */
+  contractClaimed: Record<string, string[]>;
+  /** Pass tiers whose reward has been collected. */
+  claimedTiers: number[];
+  /** Day stamp of the last login reward. */
+  dailyClaimed: string;
+  loginStreak: number;
+  /** Day the current shop offers were rolled for. */
+  shopDay: string;
+  /** Skin ids already bought from the current day's shop. */
+  shopBought: string[];
 }
 
 export const DEFAULT_SAVE: SaveData = {
@@ -61,6 +93,25 @@ export const DEFAULT_SAVE: SaveData = {
   kills: 0,
   deaths: 0,
   name: 'Player',
+  coins: 250,
+  tickets: 30,
+  keys: 25,
+  robux: 750,
+  caseCredits: 0,
+  xp: 0,
+  ownedSkins: ['standard'],
+  equippedSkin: 'standard',
+  equippedWeaponSkins: {},
+  ownedWraps: [],
+  equippedWrap: '',
+  weaponPlaytime: {},
+  masteryClaimed: {},
+  contractClaimed: {},
+  claimedTiers: [],
+  dailyClaimed: '',
+  loginStreak: 0,
+  shopDay: '',
+  shopBought: [],
 };
 
 function isObject(v: unknown): v is Record<string, unknown> {

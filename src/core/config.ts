@@ -19,41 +19,48 @@ export const TUNING = {
   maxSlopeDeg: 54,
 
   // --- gravity / jumping ---------------------------------------------------
-  gravity: 26.5,
-  jumpVelocity: 9.65, // ~1.76 m apex — the floaty Roblox jump read
+  gravity: 27.2,
+  jumpVelocity: 9.8, // ~1.76 m apex — the floaty Roblox jump read
   /** Extra launch off a ramp lip (ground normal below ~20 degrees). */
   rampJumpBoost: 3.1,
-  doubleJumpVelocity: 8.2, // added on top of current vertical velocity
-  coyoteTime: 0.12,
-  jumpBuffer: 0.14,
+  doubleJumpVelocity: 8.35, // added on top of current vertical velocity
+  coyoteTime: 0.13,
+  jumpBuffer: 0.15,
+  /** Releasing jump early clips the arc — variable-height jumps feel smooth. */
+  jumpCutWindow: 0.16,
+  jumpCutGravity: 1.9,
   // Roblox keeps a chunk of momentum in the air; we allow a little extra on
   // slide-jumps, which is the single most important Rivals movement tech.
-  airControl: 0.7,
-  airAccel: 30,
-  airWishCap: 3.4,
-  airDrag: 0.06,
-  terminalVelocity: 58,
+  airControl: 0.78,
+  airAccel: 34,
+  airWishCap: 3.7,
+  airDrag: 0.05,
+  terminalVelocity: 60,
+  // Air crouch ("tuck"): tighter ball, faster fall, sharper strafes.
+  airCrouchGravity: 1.28,
+  airCrouchControl: 1.32,
+  airCrouchDrag: 0.025,
 
   // --- ground movement -----------------------------------------------------
   walkSpeed: 6.1,
   sprintSpeed: 8.35, // auto-sprint on by default, like every Rivals player has it
-  groundAccel: 88,
-  groundFriction: 11.2,
-  strafeSpeedScale: 0.92,
+  groundAccel: 94,
+  groundFriction: 11.0,
+  strafeSpeedScale: 0.93,
   backwardSpeedScale: 0.86,
 
   // --- slide ---------------------------------------------------------------
-  slideBoost: 1.4, // ~11.7 m/s at sprint entry
-  slideMaxSpeed: 12.8,
+  slideBoost: 1.42, // ~11.9 m/s at sprint entry
+  slideMaxSpeed: 13.1,
   /** Linear deceleration while sliding (m/s^2) — Rivals slides keep their speed. */
-  slideFriction: 2.9,
-  slideDuration: 1.05,
+  slideFriction: 2.55,
+  slideDuration: 1.25,
   slideMinEntry: 5.4,
   slideJumpPreserve: 1.0,
-  slideJumpCap: 13.6,
+  slideJumpCap: 14.1,
   slideCooldown: 0.0, // Rivals has no slide cooldown
-  slideSteer: 1.35,
-  rampSlideAccel: 15.5,
+  slideSteer: 1.4,
+  rampSlideAccel: 16.5,
 
   // --- bunny hop -----------------------------------------------------------
   bhopWindow: 0.1,
@@ -67,8 +74,11 @@ export const TUNING = {
   sensBase: 0.00082,
   pitchLimit: Math.PI / 2 - 0.02,
   bobFrequency: 9.4,
-  bobAmount: 0.028,
+  bobAmount: 0.026,
   landingDip: 0.075,
+  /** Visual-only vertical damping so step-ups and ramps do not snap the eye. */
+  eyeSmoothGround: 26,
+  eyeSmoothAir: 70,
 
   // --- combat --------------------------------------------------------------
   maxHealth: 100,

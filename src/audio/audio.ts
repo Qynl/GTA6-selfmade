@@ -91,6 +91,7 @@ export class AudioEngine implements AudioAPI {
   private voices = 0;
   private shotTimes: number[] = [];
   private lastFootstep = 0;
+  private shotPitch = 1;
   private ambientWanted = false;
   private ambientNodes: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
 
@@ -226,9 +227,9 @@ export class AudioEngine implements AudioAPI {
 
     const filt = ctx.createBiquadFilter();
     filt.type = o.type ?? 'lowpass';
-    filt.frequency.setValueAtTime(Math.max(20, o.freq), t0);
+    filt.frequency.setValueAtTime(Math.max(20, o.freq * this.shotPitch), t0);
     if (o.freqEnd !== undefined) {
-      filt.frequency.exponentialRampToValueAtTime(Math.max(20, o.freqEnd), t0 + o.dur);
+      filt.frequency.exponentialRampToValueAtTime(Math.max(20, o.freqEnd * this.shotPitch), t0 + o.dur);
     }
     filt.Q.value = o.q ?? 0.8;
 
@@ -255,9 +256,9 @@ export class AudioEngine implements AudioAPI {
     const t0 = ctx.currentTime + (o.delay ?? 0);
     const osc = ctx.createOscillator();
     osc.type = o.type ?? 'sine';
-    osc.frequency.setValueAtTime(Math.max(20, o.freq), t0);
+    osc.frequency.setValueAtTime(Math.max(20, o.freq * this.shotPitch), t0);
     if (o.freqEnd !== undefined) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.freqEnd), t0 + o.dur);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.freqEnd * this.shotPitch), t0 + o.dur);
     }
     const g = ctx.createGain();
     const peak = Math.max(0.0004, o.gain);
@@ -281,13 +282,15 @@ export class AudioEngine implements AudioAPI {
   /* Guns                                                                */
   /* ------------------------------------------------------------------ */
 
-  shot(id: WeaponId): void {
+  shot(id: WeaponId, pitch = 1): void {
     const b = this.ready();
     if (!b) return;
     const now = performance.now();
     this.shotTimes = this.shotTimes.filter((t) => now - t < SHOT_WINDOW_MS);
     if (this.shotTimes.length >= SHOT_BUDGET) return;
     this.shotTimes.push(now);
+    const previousPitch = this.shotPitch;
+    this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
 
     switch (id) {
       case 'assault':
@@ -329,7 +332,7 @@ export class AudioEngine implements AudioAPI {
         break;
       case 'fists':
       case 'knife':
-        this.meleeSwing();
+        this.meleeSwing(pitch);
         break;
       case 'grenade':
         this.noiseHit({ freq: 900, freqEnd: 2400, type: 'bandpass', q: 0.6, dur: 0.22, gain: 0.2, attack: 0.03, reverb: 0.1 });
@@ -338,6 +341,7 @@ export class AudioEngine implements AudioAPI {
         this.noiseHit({ freq: 2400, freqEnd: 800, dur: 0.08, gain: 0.4 });
         this.toneHit({ freq: 150, freqEnd: 60, dur: 0.1, gain: 0.4 });
     }
+    this.shotPitch = previousPitch;
   }
 
   dryFire(): void {
@@ -345,27 +349,33 @@ export class AudioEngine implements AudioAPI {
     this.toneHit({ freq: 320, freqEnd: 180, dur: 0.05, gain: 0.08, type: 'square', reverb: 0.05 });
   }
 
-  reload(id: WeaponId): void {
+  reload(id: WeaponId, pitch = 1): void {
     const heavy = id === 'shotgun' || id === 'sniper' || id === 'revolver';
     const t = heavy ? 1.3 : 0.9;
+    this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
     this.click(1800, 0.03, 0.13, 0.02);
     this.noiseHit({ freq: 900, freqEnd: 500, type: 'bandpass', dur: 0.12, gain: 0.12, delay: 0.06, reverb: 0.08 });
     this.click(2600, 0.025, 0.11, t * 0.44);
     this.noiseHit({ freq: 1400, freqEnd: 700, type: 'bandpass', dur: 0.16, gain: 0.1, delay: t * 0.5, reverb: 0.1 });
     if (heavy) this.click(1200, 0.04, 0.12, t * 0.72);
+    this.shotPitch = 1;
   }
 
-  reloadDone(id: WeaponId): void {
+  reloadDone(id: WeaponId, pitch = 1): void {
     const heavy = id === 'shotgun' || id === 'sniper' || id === 'revolver';
+    this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
     this.click(heavy ? 2200 : 3200, 0.028, 0.18);
     this.click(heavy ? 1500 : 2400, 0.02, 0.12, 0.07);
     this.toneHit({ freq: heavy ? 220 : 320, freqEnd: 120, dur: 0.06, gain: 0.08, type: 'triangle' });
+    this.shotPitch = 1;
   }
 
-  equip(id: WeaponId): void {
+  equip(id: WeaponId, pitch = 1): void {
     const metal = id !== 'fists';
+    this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
     this.noiseHit({ freq: 1200, freqEnd: 500, type: 'bandpass', dur: 0.09, gain: 0.1, reverb: 0.06 });
     if (metal) this.click(2200, 0.02, 0.1);
+    this.shotPitch = 1;
   }
 
   /* ------------------------------------------------------------------ */
@@ -439,23 +449,29 @@ export class AudioEngine implements AudioAPI {
     });
   }
 
-  explosion(): void {
+  explosion(pitch = 1): void {
+    this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
     this.noiseHit({ freq: 900, freqEnd: 90, type: 'lowpass', q: 0.9, dur: 0.85, gain: 0.85, reverb: 0.5 });
     this.toneHit({ freq: 68, freqEnd: 24, dur: 0.8, gain: 0.9, reverb: 0.4 });
     this.noiseHit({ freq: 3200, freqEnd: 500, type: 'bandpass', dur: 0.25, gain: 0.2, delay: 0.02, reverb: 0.3 });
     for (let i = 0; i < 4; i++) {
       this.click(1400 + Math.random() * 1800, 0.03, 0.07, 0.15 + Math.random() * 0.45);
     }
+    this.shotPitch = 1;
   }
 
-  meleeSwing(): void {
+  meleeSwing(pitch = 1): void {
+    this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
     this.noiseHit({ freq: 1400, freqEnd: 380, type: 'bandpass', q: 1.2, dur: 0.18, gain: 0.18, attack: 0.02, reverb: 0.05 });
+    this.shotPitch = 1;
   }
 
-  meleeHit(crit: boolean): void {
+  meleeHit(crit: boolean, pitch = 1): void {
+    this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
     this.toneHit({ freq: 150, freqEnd: 58, dur: 0.16, gain: crit ? 0.5 : 0.36, reverb: 0.08 });
     this.noiseHit({ freq: 1800, freqEnd: 500, type: 'lowpass', dur: 0.1, gain: crit ? 0.32 : 0.22, reverb: 0.06 });
     if (crit) this.click(3200, 0.03, 0.16);
+    this.shotPitch = 1;
   }
 
   scope(on: boolean): void {
@@ -463,9 +479,11 @@ export class AudioEngine implements AudioAPI {
     this.toneHit({ freq: on ? 640 : 420, freqEnd: on ? 880 : 300, dur: 0.06, gain: 0.04, type: 'sine' });
   }
 
-  grenadeBounce(): void {
+  grenadeBounce(pitch = 1): void {
+    this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
     this.toneHit({ freq: 720, freqEnd: 480, dur: 0.09, gain: 0.08, type: 'triangle', reverb: 0.2 });
     this.noiseHit({ freq: 2400, type: 'bandpass', dur: 0.03, gain: 0.06 });
+    this.shotPitch = 1;
   }
 
   uiClick(): void {

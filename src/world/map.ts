@@ -1,11 +1,15 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BoxDef, MatKind, MapDef } from '../core/types';
-import { getTexture, makeMaterial, skyMaterial } from '../render/textures';
+import { makeMaterial } from '../render/textures';
+import { createCloudSea, createVolumetricSky } from '../render/sky';
+import { createCloudSeaVolume, createCloudVolume } from '../render/cloudVolume';
+import { buildChamferShell } from './moduleKit';
 
 /**
- * The RIVALS training range.
+ * The RIVALS Arena and training range.
  *
- * Layout (metres, floor top = y 0, walled arena 64 x 64):
+ * Layout (metres, floor top = y 0, walled arena 26 x 38):
  *  - south spawn apron, central raised platform with ramps on both sides
  *  - east lane: three ascending ramp jumps up to a 7.2 m catwalk
  *  - west lane: long low slide corridor, plus a ramp up to a 3.4 m perch
@@ -17,20 +21,185 @@ import { getTexture, makeMaterial, skyMaterial } from '../render/textures';
  * rendered mesh and the collider are always identical.
  */
 
-const TILE = 1.6; // metres per texture repeat
+const TILE = 0.5; // metres per texture repeat — reference-scale fine grid
 
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
 
 function materialFor(kind: MatKind): THREE.MeshStandardMaterial {
   const hit = materialCache.get(kind);
   if (hit) return hit;
-  const mat = makeMaterial(kind);
+  const mat = makeMaterial(kind, kind === 'arena' || kind === 'arenaDark' ? { roughness: 0.7, metalness: 0.02 } : undefined);
   materialCache.set(kind, mat);
   return mat;
 }
 
+const bevelMaterialCache = new Map<string, THREE.MeshLambertMaterial>();
+let moduleStarMap: THREE.CanvasTexture | null = null;
+
+/** A quiet 1 m star joint, not the floor paver's large X. */
+function getModuleStarMap(): THREE.CanvasTexture {
+  if (moduleStarMap) return moduleStarMap;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#f7f9fc';
+  ctx.fillRect(0, 0, 128, 128);
+  // Quiet 1 m joint, continuous across adjacent modules.
+  ctx.strokeStyle = 'rgba(92,102,121,0.42)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0.5, 0.5, 127, 127);
+  ctx.strokeStyle = 'rgba(82,91,109,0.62)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(58, 64);
+  ctx.lineTo(70, 64);
+  ctx.moveTo(64, 58);
+  ctx.lineTo(64, 70);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(66,75,94,1)';
+  ctx.fillRect(63, 63, 2, 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  moduleStarMap = tex;
+  return tex;
+}
+
+function bevelMaterialFor(kind: MatKind): THREE.MeshLambertMaterial {
+  const hit = bevelMaterialCache.get(kind);
+  if (hit) return hit;
+  const mat = new THREE.MeshLambertMaterial({ color: 0xf3f6fb, vertexColors: true });
+  // RIVALS walls are smooth cast white volumes with a small, quiet star
+  // rhythm. Do not reuse the floor paver's large X on vertical faces.
+  mat.map = getModuleStarMap();
+  if (kind !== 'arena') mat.color.setHex(0xe8edf6);
+  mat.needsUpdate = true;
+  bevelMaterialCache.set(kind, mat);
+  return mat;
+}
+
+
+let aoTexture: THREE.CanvasTexture | null = null;
+function getAOTexture(): THREE.CanvasTexture {
+  if (aoTexture) return aoTexture;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+  g.addColorStop(0, 'rgba(28,40,62,0.62)');
+  g.addColorStop(0.58, 'rgba(38,52,76,0.34)');
+  g.addColorStop(1, 'rgba(46,60,84,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  aoTexture = tex;
+  return tex;
+}
+
+/** One soft contact blob per grounded construction box. */
+function addContactAO(ctx: BuildCtx, def: BoxDef): void {
+  if (def.render === false) return;
+  const bottom = def.pos[1] - def.size[1] / 2;
+  if (bottom < -0.05 || bottom > 0.32) return;
+  if (def.size[1] < 0.12 || def.size[1] > 5.2) return;
+  const w = def.size[0] + 1.3;
+  const d = def.size[2] + 1.3;
+  if (w * d > 120) return;
+  const g = new THREE.PlaneGeometry(w, d);
+  g.rotateX(-Math.PI / 2);
+  if (def.rot) g.rotateY(def.rot[1]);
+  g.translate(def.pos[0], 0.049, def.pos[2]);
+  (ctx.ao ??= []).push(g);
+}
+
+/** A real modular face: surface-only 1 m chamfered panels over a dark core. */
+function addModularBox(ctx: BuildCtx, def: BoxDef): void {
+  const [sx, sy, sz] = def.size;
+  // One low-poly shell per construction box. Only exposed panels are emitted;
+  // the old kit filled the interior with rounded cubes.
+  const modules = buildChamferShell(sx, sy, sz, 0.002, 0.004, def.pos[1] - sy / 2);
+  // The dark core is visible only through the hairline reveals; it keeps the
+  // inside of a hollow wall from showing sky and gives the seam its depth.
+  const coreGeo = new THREE.BoxGeometry(
+    Math.max(0.01, sx - 0.012),
+    Math.max(0.01, sy - 0.012),
+    Math.max(0.01, sz - 0.012),
+  );
+  const batch = (ctx.bevelBatch ??= {
+    modules: new Map<MatKind, THREE.BufferGeometry[]>(),
+    cores: [] as THREE.BufferGeometry[],
+  });
+  const qi = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(def.rot?.[0] ?? 0, def.rot?.[1] ?? 0, def.rot?.[2] ?? 0),
+  );
+  const mat4 = new THREE.Matrix4().compose(
+    new THREE.Vector3(def.pos[0], def.pos[1], def.pos[2]),
+    qi,
+    new THREE.Vector3(1, 1, 1),
+  );
+  // Modules and cores are accumulated in world space and merged once per
+  // material at the end of the map build.
+  modules.applyMatrix4(mat4);
+  coreGeo.applyMatrix4(mat4);
+  const list = batch.modules.get(def.mat ?? 'tile') ?? [];
+  list.push(modules);
+  batch.modules.set(def.mat ?? 'tile', list);
+  batch.cores.push(coreGeo);
+}
+
+/** Merge the accumulated modular geometry. Called once after an Arena build. */
+export function flushBevelBatches(ctx: BuildCtx): void {
+  const batch = ctx.bevelBatch;
+  if (!batch) return;
+  for (const [kind, geos] of batch.modules) {
+    const merged = mergeGeometries(geos, false);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, bevelMaterialFor(kind));
+    ctx.group.add(mesh);
+    for (const g of geos) g.dispose();
+  }
+  if (batch.cores.length) {
+    const merged = mergeGeometries(batch.cores, false);
+    if (merged) {
+      const core = new THREE.Mesh(merged, materialFor('arenaDark'));
+      ctx.group.add(core);
+    }
+    for (const g of batch.cores) g.dispose();
+  }
+  if (ctx.ao?.length) {
+    const merged = mergeGeometries(ctx.ao, false);
+    if (merged) {
+      const ao = new THREE.Mesh(
+        merged,
+        new THREE.MeshBasicMaterial({
+          map: getAOTexture(),
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        }),
+      );
+      ao.name = 'Arena Contact AO';
+      ao.renderOrder = 1;
+      ctx.group.add(ao);
+    }
+    for (const g of ctx.ao) g.dispose();
+    ctx.ao = undefined;
+  }
+  ctx.bevelBatch = undefined;
+}
+
 /** Stretch BoxGeometry UVs so the tiling texture keeps a world-space scale. */
-function scaleUVs(geo: THREE.BoxGeometry, size: [number, number, number]): void {
+function scaleUVs(geo: THREE.BoxGeometry, size: [number, number, number], tile = TILE): void {
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   const pairs: Array<[number, number]> = [
     [size[2], size[1]], // +x
@@ -43,43 +212,53 @@ function scaleUVs(geo: THREE.BoxGeometry, size: [number, number, number]): void 
   let i = 0;
   for (const [u, v] of pairs) {
     for (let k = 0; k < 4; k++) {
-      uv.setXY(i, uv.getX(i) * (u / TILE), uv.getY(i) * (v / TILE));
+      uv.setXY(i, uv.getX(i) * (u / tile), uv.getY(i) * (v / tile));
       i++;
     }
   }
   uv.needsUpdate = true;
 }
 
-interface BuildCtx {
+interface BevelBatch {
+  modules: Map<MatKind, THREE.BufferGeometry[]>;
+  cores: THREE.BufferGeometry[];
+}
+
+export interface BuildCtx {
   group: THREE.Group;
   boxes: BoxDef[];
   dummySpots: [number, number, number][];
   botSpawns: [number, number, number][];
+  bevelBatch?: BevelBatch;
+  ao?: THREE.BufferGeometry[];
 }
 
-function addBox(ctx: BuildCtx, def: BoxDef): BoxDef {
+export function addBox(ctx: BuildCtx, def: BoxDef): BoxDef {
   ctx.boxes.push(def);
   if (def.render === false) return def;
+  addContactAO(ctx, def);
+  if (def.bevel) {
+    addModularBox(ctx, def);
+    return def;
+  }
   const geo = new THREE.BoxGeometry(def.size[0], def.size[1], def.size[2]);
-  scaleUVs(geo, def.size);
+  scaleUVs(geo, def.size, def.uv);
   const mesh = new THREE.Mesh(geo, materialFor(def.mat ?? 'tile'));
   mesh.position.set(def.pos[0], def.pos[1], def.pos[2]);
   if (def.rot) mesh.rotation.set(def.rot[0], def.rot[1], def.rot[2]);
-  mesh.castShadow = def.collide !== false;
-  mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
   ctx.group.add(mesh);
   return def;
 }
 
-function newContext(group: THREE.Group): BuildCtx {
+export function newContext(group: THREE.Group): BuildCtx {
   const ctx: BuildCtx = { group, boxes: [], dummySpots: [], botSpawns: [] };
   return ctx;
 }
 
 /** Flat-topped block. `y` is the TOP surface. */
-function slab(
+export function slab(
   ctx: BuildCtx,
   x: number,
   z: number,
@@ -147,221 +326,61 @@ function ramp(
   });
 }
 
-/**
- * A solid triangular ramp: a real wedge mesh with an exact-slope collision
- * slab. Arena's silhouettes are made of these chunky angled blocks, not thin
- * floating ramp plates.
- */
-function wedge(
-  ctx: BuildCtx,
-  x: number,
-  z: number,
-  width: number,
-  run: number,
-  rise: number,
-  y0 = 0,
-  mat: MatKind = 'arena',
-  riseToward: 'neg' | 'pos' = 'neg',
-): BoxDef {
-  const angle = Math.atan2(rise, run);
-  const length = Math.hypot(run, rise);
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const colliderThickness = 0.38;
-  const sign = riseToward === 'neg' ? 1 : -1;
-  const cy = y0 + rise / 2 - (colliderThickness / 2) * cos;
-  const cz = z - sign * (colliderThickness / 2) * sin;
-  addBox(ctx, {
-    pos: [x, cy, cz],
-    size: [width, colliderThickness, length],
-    rot: [riseToward === 'neg' ? angle : -angle, 0, 0],
-    mat,
-    render: false,
-  });
-
-  const lowZ = riseToward === 'neg' ? run / 2 : -run / 2;
-  const highZ = -lowZ;
-  const hw = width / 2;
-  const p: number[] = [];
-  const uv: number[] = [];
-  const tri = (
-    ax: number, ay: number, az: number,
-    bx: number, by: number, bz: number,
-    cx: number, cyy: number, czz: number,
-  ) => {
-    p.push(ax, ay, az, bx, by, bz, cx, cyy, czz);
-    uv.push(ax / TILE, az / TILE, bx / TILE, bz / TILE, cx / TILE, czz / TILE);
-  };
-
-  // Sloped top (two triangles, split the long way for clean UVs).
-  tri(-hw, rise, highZ, -hw, 0, lowZ, hw, 0, lowZ);
-  tri(-hw, rise, highZ, hw, 0, lowZ, hw, rise, highZ);
-  // Vertical high back.
-  tri(-hw, 0, highZ, -hw, rise, highZ, hw, rise, highZ);
-  tri(-hw, 0, highZ, hw, rise, highZ, hw, 0, highZ);
-  // Triangular sides.
-  tri(-hw, 0, lowZ, -hw, rise, highZ, -hw, 0, highZ);
-  tri(hw, 0, lowZ, hw, 0, highZ, hw, rise, highZ);
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, materialFor(mat));
-  mesh.position.set(x, y0, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.matrixAutoUpdate = false;
-  mesh.updateMatrix();
-  ctx.group.add(mesh);
-  return ctx.boxes[ctx.boxes.length - 1];
-}
-
 /* -------------------------------------------------------------------------- */
 /* Environment                                                                */
 /* -------------------------------------------------------------------------- */
 
-function buildSky(scene: THREE.Scene): void {
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), skyMaterial());
-  sky.frustumCulled = false;
-  scene.add(sky);
-
-  const cloudTex = getTexture('cloud');
-  const cloudMat = new THREE.MeshBasicMaterial({
-    map: cloudTex,
-    transparent: true,
-    depthWrite: false,
-    fog: false,
-    toneMapped: false,
-    opacity: 0.96,
-  });
-
-  // Towering cumulus walls, like the screenshots' clouds.
-  const clouds: Array<[number, number, number, number, number]> = [
-    [-150, 92, 210, 320, 170],
-    [190, 78, 160, 280, 150],
-    [240, 110, -120, 300, 160],
-    [-200, 84, -170, 260, 140],
-    [10, 150, 330, 420, 200],
-    [-90, 130, -330, 300, 160],
-    [330, 125, 40, 240, 130],
-    [-330, 118, 40, 250, 140],
-  ];
-  for (const [x, y, z, w, h] of clouds) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cloudMat);
-    mesh.position.set(x, y, z);
-    mesh.lookAt(0, y * 0.18, 0);
-    mesh.renderOrder = -1;
-    scene.add(mesh);
-  }
-
-  // Higher, fainter layer for parallax depth.
-  const highMat = cloudMat.clone();
-  highMat.opacity = 0.5;
-  for (let i = 0; i < 5; i++) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(220, 110), highMat);
-    const a = (i / 5) * Math.PI * 2 + 0.6;
-    mesh.position.set(Math.cos(a) * 380, 200 + i * 12, Math.sin(a) * 380);
-    mesh.lookAt(0, 60, 0);
-    mesh.renderOrder = -2;
-    scene.add(mesh);
-  }
-
-  // Closer cumulus banks visible above Arena's open roof. They give the duel
-  // map the floating-above-the-clouds staging of the reference without a
-  // skybox image.
-  const nearClouds: Array<[number, number, number, number, number]> = [
-    [-58, 26, -42, 68, 42],
-    [62, 31, 38, 74, 48],
-    [18, 21, 92, 62, 36],
-    [-24, 19, -94, 70, 42],
-    [94, 24, -4, 78, 46],
-  ];
-  for (const [x, y, z, w, h] of nearClouds) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cloudMat);
-    mesh.position.set(x, y, z);
-    mesh.lookAt(0, 14, 0);
-    mesh.renderOrder = -1;
-    scene.add(mesh);
-  }
-
-  // Low banks just beneath the edge of the box give the floating Arena a cloud
-  // shelf from the exterior flythrough rather than leaving it in empty blue.
-  const shelfClouds: Array<[number, number, number, number, number]> = [
-    [62, -3, 44, 90, 42],
-    [-62, -4, 32, 86, 40],
-    [8, -5, -66, 100, 44],
-    [24, -2, 72, 82, 36],
-  ];
-  for (const [x, y, z, w, h] of shelfClouds) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cloudMat);
-    mesh.position.set(x, y, z);
-    mesh.lookAt(0, 2, 0);
-    mesh.renderOrder = -1;
-    scene.add(mesh);
-  }
-
-  // A soft cloud sea far below the floating Arenas. From the intro camera and
-  // through the open roof it reads as an endless deck of clouds, like RIVALS'
-  // Arena side-view reference, without adding any moving geometry.
-  const seaMat = new THREE.MeshBasicMaterial({
-    map: cloudTex,
-    transparent: true,
-    depthWrite: false,
-    fog: false,
-    toneMapped: false,
-    opacity: 0.42,
-  });
-  const seaSpots: Array<[number, number, number, number]> = [
-    [0, -18, -70, 180],
-    [-85, -22, -20, 150],
-    [90, -20, 0, 170],
-    [0, -26, 70, 210],
-    [-40, -16, 60, 130],
-    [55, -15, -65, 140],
-  ];
-  for (const [x, y, z, size] of seaSpots) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size * 0.7), seaMat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, y, z);
-    mesh.renderOrder = -3;
-    scene.add(mesh);
-  }
+function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void {
+  const sunDirection = new THREE.Vector3(46, 42, -30).normalize();
+  // The baked sky sphere is turned 4.71 rad; the sea light and scene sun use
+  // the same yaw so every shadow and highlight comes from one sun.
+  const seaSun = sunDirection.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 4.71);
+  scene.add(createVolumetricSky(renderer, sunDirection));
+  scene.add(createCloudSea(renderer, seaSun));
+  scene.add(createCloudVolume());
+  scene.add(createCloudSeaVolume());
 }
 
 function buildLights(scene: THREE.Scene): void {
-  const hemi = new THREE.HemisphereLight(0xbfe0ff, 0xe8e8ee, 1.05);
+  // Cool sky bounce in the shadows, bright warm sun on the tops. Lower ambient
+  // than before gives the tall centre a readable shadow side against the white
+  // sunlit planes without turning the map grey.
+  const hemi = new THREE.HemisphereLight(0xe3eeff, 0xefebf4, 0.96);
   hemi.position.set(0, 40, 0);
   scene.add(hemi);
+  // A small white ambient lift keeps shaded white concrete from turning navy
+  // in the ground-level views, matching the reference's high-key exposure.
+  scene.add(new THREE.AmbientLight(0xffffff, 0.16));
 
-  const sun = new THREE.DirectionalLight(0xfff2dd, 2.0);
-  sun.position.set(38, 62, 26);
+  // Sun from the top-right of the overview framing. The reference's block
+  // shadows fall down-left, and the white tops stay warm against cool sky fill.
+  const sun = new THREE.DirectionalLight(0xfff8f0, 2.45);
+  sun.position.set(30, 42, 46);
   sun.target.position.set(0, 0, 0);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 180;
-  sun.shadow.camera.left = -48;
-  sun.shadow.camera.right = 48;
-  sun.shadow.camera.top = 48;
-  sun.shadow.camera.bottom = -48;
-  sun.shadow.bias = -0.0008;
-  sun.shadow.normalBias = 0.035;
-  sun.shadow.radius = 2.2;
+  sun.castShadow = false;
   scene.add(sun);
   scene.add(sun.target);
 
-  const fill = new THREE.DirectionalLight(0xd9ecff, 0.55);
-  fill.position.set(-30, 24, -34);
+  const fill = new THREE.DirectionalLight(0xdfeaff, 0.2);
+  fill.position.set(-34, 22, 30);
   scene.add(fill);
 
-  scene.fog = new THREE.Fog(0xd7ecfa, 160, 620);
+  // Broad sky bounce on the near/exterior faces. Without it the side of the
+  // floating box facing away from the sun reads grey, while every wall in the
+  // reference stays a bright white-blue.
+  const skyFill = new THREE.DirectionalLight(0xf8fbff, 0.16);
+  skyFill.position.set(18, 20, 60);
+  scene.add(skyFill);
+
+  // No fog. The arena and sky are close enough that fog only bleached the
+  // reference's saturated blue background into white haze.
+  scene.fog = null;
 }
 
 /** Shared sky and lighting. Built once for every map group. */
-export function buildEnvironment(scene: THREE.Scene): void {
+export function buildEnvironment(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void {
   buildLights(scene);
-  buildSky(scene);
+  buildSky(scene, renderer);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -533,163 +552,6 @@ export function buildRange(scene: THREE.Scene): MapDef {
   return {
     name: 'Shooting Range',
     spawn: [0, 0, 22],
-    boxes: ctx.boxes,
-    dummySpots: ctx.dummySpots,
-    botSpawns: ctx.botSpawns,
-    group,
-  };
-}
-
-/* -------------------------------------------------------------------------- */
-/* Duel Arena                                                                 */
-/* -------------------------------------------------------------------------- */
-
-/**
- * A compact, mirrored, grid-white Arena built for the duel modes.
- *
- * Layout follows the published, publicly documented shape of RIVALS' Arena:
- * a long open-top box floating above cloud, identical corner spawns looking
- * across the diagonal, a low chamfered cover at each corner, a ramp and two
- * stepping platforms on the right leading to the high centre, a hollowed-out
- * wall on the left, and layered cover walls in between. All meshes, textures
- * and proportions here are original work based on that layout.
- */
-export function buildArena(scene: THREE.Scene): MapDef {
-  const group = new THREE.Group();
-  group.name = 'Arena';
-  scene.add(group);
-  const ctx = newContext(group);
-
-  const HALF_X = 13;
-  const HALF_Z = 19;
-  const WALL_H = 7.5;
-
-  /* ------------------------------------------------------------- floating box */
-  slab(ctx, 0, 0, HALF_X * 2, HALF_Z * 2, 0, 1, 'arena');
-  addBox(ctx, { pos: [0, WALL_H / 2, -HALF_Z - 0.4], size: [HALF_X * 2 + 1.6, WALL_H, 0.8], mat: 'arena' });
-  addBox(ctx, { pos: [0, WALL_H / 2, HALF_Z + 0.4], size: [HALF_X * 2 + 1.6, WALL_H, 0.8], mat: 'arena' });
-  addBox(ctx, { pos: [-HALF_X - 0.4, WALL_H / 2, 0], size: [0.8, WALL_H, HALF_Z * 2], mat: 'arena' });
-  addBox(ctx, { pos: [HALF_X + 0.4, WALL_H / 2, 0], size: [0.8, WALL_H, HALF_Z * 2], mat: 'arena' });
-
-  // Subtle darker base seam so the white walls meet the white floor without
-  // dissolving into one another.
-  for (const [px, pz, sx, sz] of [
-    [0, -HALF_Z + 0.02, HALF_X * 2, 0.08],
-    [0, HALF_Z - 0.02, HALF_X * 2, 0.08],
-    [-HALF_X + 0.02, 0, 0.08, HALF_Z * 2],
-    [HALF_X - 0.02, 0, 0.08, HALF_Z * 2],
-  ] as Array<[number, number, number, number]>) {
-    addBox(ctx, { pos: [px, 0.055, pz], size: [sx, 0.11, sz], mat: 'arenaDark', collide: false });
-  }
-
-  /* ------------------------------------------------------------ spawn covers */
-  // The reference Arena spawns in the two opposite corners and looks across
-  // the diagonal, with a chamfered cover close to the corner rather than a
-  // solid wall across the whole lane. Each spawn gets a low corner marking,
-  // a diagonal cover block, and stepped corner pieces for silhouette.
-  for (const side of [1, -1]) {
-    const sx = -10.4 * side;
-    const sz = 16.2 * side;
-    addBox(ctx, { pos: [sx, 0.012, sz], size: [3.6, 0.024, 2.6], mat: 'arenaDark', collide: false });
-    addBox(ctx, { pos: [sx, 0.07, sz - 1.35 * side], size: [3.6, 0.14, 0.1], mat: 'arenaDark', collide: false });
-    addBox(ctx, { pos: [sx + 1.7 * side, 0.07, sz], size: [0.1, 0.14, 2.6], mat: 'arenaDark', collide: false });
-
-    // Keep the corner cover low so the diagonal sightline into the arena is
-    // open. The reference spawn is a corner read, not a wall in the face.
-    addBox(ctx, {
-      pos: [-6.1 * side, 0.5, 11.8 * side],
-      size: [3.0, 1.0, 0.6],
-      rot: [0, Math.PI / 4, 0],
-      mat: 'arena',
-    });
-    // Low stepped corner pieces give the spawn a distinctive silhouette without
-    // putting a pillar on the diagonal sightline.
-    addBox(ctx, { pos: [-12.1 * side, 0.22, 14.8 * side], size: [1.4, 0.44, 1.2], mat: 'arena' });
-    addBox(ctx, { pos: [-12.0 * side, 0.55, 15.8 * side], size: [1.2, 1.1, 1.2], mat: 'arena' });
-  }
-
-  /* -------------------------------------------------------------- ramp route */
-  // Right of south spawn (and left of north spawn): a broad solid ramp, a
-  // landing, and two stepping platforms that lead to the high centre.
-  wedge(ctx, 8.4, 7.8, 4.6, 9.0, 2.6, 0, 'arena', 'neg');
-  slab(ctx, 8.4, 1.6, 4.6, 3.6, 2.6, 0.6, 'arena');
-  addBox(ctx, { pos: [8.4, 1.25, 1.6], size: [3.8, 2.5, 3.2], mat: 'arena' });
-  slab(ctx, 5.0, 0.2, 3.3, 3.3, 3.0, 0.45, 'arena');
-  addBox(ctx, { pos: [5.0, 1.4, -0.35], size: [2.7, 2.8, 2.7], mat: 'arena' });
-  // Short sloped connectors make the landing and the centre walkable without
-  // requiring a jump at either 0.4 m ledge.
-  ramp(ctx, 'x', 7.45, 1.6, 2.6, 1.6, 0.4, 2.6, 0.24, 'arena', 'neg');
-  ramp(ctx, 'x', 4.4, 1.6, 2.6, 1.6, 0.4, 3.0, 0.24, 'arena', 'neg');
-
-  wedge(ctx, -8.4, -7.8, 4.6, 9.0, 2.6, 0, 'arena', 'pos');
-  slab(ctx, -8.4, -1.6, 4.6, 3.6, 2.6, 0.6, 'arena');
-  addBox(ctx, { pos: [-8.4, 1.25, -1.6], size: [3.8, 2.5, 3.2], mat: 'arena' });
-  slab(ctx, -5.0, -0.2, 3.3, 3.3, 3.0, 0.45, 'arena');
-  addBox(ctx, { pos: [-5.0, 1.4, 0.35], size: [2.7, 2.8, 2.7], mat: 'arena' });
-  ramp(ctx, 'x', -7.45, -1.6, 2.6, 1.6, 0.4, 2.6, 0.24, 'arena', 'pos');
-  ramp(ctx, 'x', -4.4, -1.6, 2.6, 1.6, 0.4, 3.0, 0.24, 'arena', 'pos');
-
-  /* ------------------------------------------------------------- hollow walls */
-  // A wall with a real see-through window, left of each spawn. The window
-  // faces down the long axis so it is readable from the diagonal spawn line,
-  // and frames the raised centre through the opening.
-  for (const side of [1, -1]) {
-    const x = -7.8 * side;
-    const z = 8.6 * side;
-    addBox(ctx, { pos: [x, 0.6, z], size: [3.2, 1.2, 0.8], mat: 'arena' });
-    addBox(ctx, { pos: [x, 3.6, z], size: [3.2, 1.2, 0.8], mat: 'arena' });
-    addBox(ctx, { pos: [x - 2.0, 2.1, z], size: [2.0, 4.2, 0.8], mat: 'arena' });
-    addBox(ctx, { pos: [x + 2.0, 2.1, z], size: [2.0, 4.2, 0.8], mat: 'arena' });
-    addBox(ctx, { pos: [x, 0.08, z], size: [7.4, 0.16, 1.0], mat: 'arenaDark', collide: false });
-  }
-
-  /* ------------------------------------------------------------------ centre */
-  // Stepped plinth under the high platform, then the platform itself.
-  addBox(ctx, { pos: [0, 0.55, 0], size: [4.6, 1.1, 4.6], mat: 'arena' });
-  addBox(ctx, { pos: [0, 1.45, 0], size: [3.4, 1.8, 3.4], mat: 'arena' });
-  slab(ctx, 0, 0, 7.2, 7.2, 3.4, 0.7, 'arena');
-  // Chunky low cover on the high ground, mirrored around the centre.
-  addBox(ctx, { pos: [-1.7, 4.2, 0.2], size: [3.0, 1.6, 0.65], mat: 'arena' });
-  addBox(ctx, { pos: [1.7, 4.2, -0.2], size: [3.0, 1.6, 0.65], mat: 'arena' });
-  addBox(ctx, { pos: [0.2, 4.1, 1.8], size: [0.65, 1.4, 2.8], mat: 'arena' });
-  addBox(ctx, { pos: [-0.2, 4.1, -1.8], size: [0.65, 1.4, 2.8], mat: 'arena' });
-
-  /* ------------------------------------------------------------------ cover */
-  // Mirrored mid-map walls: one long low wall and one L-corner per side.
-  for (const side of [1, -1]) {
-    addBox(ctx, { pos: [-3.2 * side, 1.35, 5.7 * side], size: [5.2, 2.7, 0.65], mat: 'arena' });
-    addBox(ctx, { pos: [4.6 * side, 1.0, 6.8 * side], size: [3.4, 2.0, 0.65], mat: 'arena' });
-    addBox(ctx, { pos: [6.0 * side, 1.0, 4.9 * side], size: [0.65, 2.0, 3.2], mat: 'arena' });
-    addBox(ctx, { pos: [-6.4 * side, 0.8, -5.2 * side], size: [2.8, 1.6, 2.2], mat: 'arena' });
-    addBox(ctx, { pos: [11.1 * side, 0.7, 9.5 * side], size: [1.8, 1.4, 2.0], mat: 'arena' });
-  }
-
-  // Two short centre-lane blocks leave a diagonal peek lane through the map.
-  for (const side of [1, -1]) {
-    addBox(ctx, { pos: [2.6 * side, 0.75, -2.5 * side], size: [2.2, 1.5, 2.2], mat: 'arena' });
-    addBox(ctx, { pos: [-3.8 * side, 0.55, 1.3 * side], size: [1.4, 1.1, 1.4], mat: 'arena' });
-  }
-
-  /* ------------------------------------------------------------ floor markings */
-  // Thin seam square around the centre reads as a purposeful duel stage.
-  for (const [px, pz, sx, sz] of [
-    [0, -4.4, 9.2, 0.1],
-    [0, 4.4, 9.2, 0.1],
-    [-4.6, 0, 0.1, 8.8],
-    [4.6, 0, 0.1, 8.8],
-  ] as Array<[number, number, number, number]>) {
-    addBox(ctx, { pos: [px, 0.018, pz], size: [sx, 0.036, sz], mat: 'arenaDark', collide: false });
-  }
-  addBox(ctx, { pos: [0, 0.018, 0], size: [3.0, 0.036, 3.0], mat: 'arenaDark', collide: false });
-
-  // Two valid respawn corners; the manager picks the one furthest from the
-  // player. The normal duel still explicitly places the one bot at the north
-  // east corner.
-  ctx.botSpawns.push([10.4, 0, -16.2], [-10.4, 0, 16.2]);
-
-  return {
-    name: 'Arena',
-    spawn: [-10.4, 0, 16.2],
     boxes: ctx.boxes,
     dummySpots: ctx.dummySpots,
     botSpawns: ctx.botSpawns,

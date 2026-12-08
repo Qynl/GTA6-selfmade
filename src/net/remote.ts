@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math';
+import { skinById } from '../core/progression';
 import type { NetRemoteState } from './client';
 
 const GOLD = 0xf5b21b;
@@ -45,6 +46,12 @@ export class RemoteAvatar {
   private healthBg: THREE.Mesh;
   private nameplateParts: THREE.Object3D[] = [];
   private ray = new THREE.Raycaster();
+  private bodyMat: THREE.MeshStandardMaterial;
+  private darkMat: THREE.MeshStandardMaterial;
+  private trimMat: THREE.MeshStandardMaterial;
+  private goldMat: THREE.MeshStandardMaterial;
+  private gunMat: THREE.MeshStandardMaterial;
+  private skinId = '';
 
   private target = new THREE.Vector3();
   private current = new THREE.Vector3();
@@ -67,15 +74,15 @@ export class RemoteAvatar {
 
     const mat = (color: number, rough = 0.6, metal = 0.05) =>
       new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-    const bodyMat = mat(BODY, 0.58);
-    const darkMat = mat(BODY_DARK, 0.62);
-    const trimMat = mat(TRIM, 0.55);
-    const goldMat = mat(GOLD, 0.32, 0.5);
-    const gunMat = mat(0x171b22, 0.4, 0.6);
+    const bodyMat = (this.bodyMat = mat(BODY, 0.58));
+    const darkMat = (this.darkMat = mat(BODY_DARK, 0.62));
+    const trimMat = (this.trimMat = mat(TRIM, 0.55));
+    const goldMat = (this.goldMat = mat(GOLD, 0.32, 0.5));
+    const gunMat = (this.gunMat = mat(0x171b22, 0.4, 0.6));
 
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.68, 0.34), bodyMat);
     torso.position.y = 1.06;
-    torso.castShadow = true;
+    torso.castShadow = false;
     this.bodyRoot.add(torso);
 
     const chest = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.36), darkMat);
@@ -95,7 +102,7 @@ export class RemoteAvatar {
 
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), trimMat);
     head.position.y = 0.18;
-    head.castShadow = true;
+    head.castShadow = false;
     this.headGroup.add(head);
 
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.03), darkMat);
@@ -111,7 +118,7 @@ export class RemoteAvatar {
       pivot.position.set(side * 0.39, 1.35, 0);
       const upper = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.56, 0.2), bodyMat);
       upper.position.y = -0.28;
-      upper.castShadow = true;
+      upper.castShadow = false;
       pivot.add(upper);
       const hand = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.16, 0.22), goldMat);
       hand.position.y = -0.63;
@@ -127,7 +134,7 @@ export class RemoteAvatar {
       pivot.position.set(side * 0.15, 0.72, 0);
       const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.24), darkMat);
       thigh.position.y = -0.36;
-      thigh.castShadow = true;
+      thigh.castShadow = false;
       pivot.add(thigh);
       const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.34), trimMat);
       shoe.position.set(0, -0.7, -0.03);
@@ -245,6 +252,7 @@ export class RemoteAvatar {
 
   setState(state: NetRemoteState): void {
     if (state.weapon) this.setWeapon(state.weapon);
+    if (state.skin) this.setSkin(state.skin);
     this.target.set(state.x, state.y, state.z);
     this.targetYaw = state.yaw;
     this.targetPitch = clamp(state.pitch, -1.1, 1.1);
@@ -260,6 +268,19 @@ export class RemoteAvatar {
     }
     if (state.alive === false && this._alive) this.setAlive(false);
     if (this.current.distanceToSquared(this.target) > 36) this.current.copy(this.target);
+  }
+
+  /** Recolour the rival's armour and rifle to match the skin they equipped. */
+  setSkin(id: string): void {
+    if (id === this.skinId) return;
+    const skin = skinById(id);
+    this.skinId = skin.id;
+    this.bodyMat.color.setHex(skin.palette.ceramicShade);
+    this.darkMat.color.setHex(skin.palette.ceramic);
+    this.trimMat.color.setHex(skin.palette.metal);
+    this.goldMat.color.setHex(skin.palette.gold);
+    this.gunMat.color.setHex(skin.palette.goldDark);
+    this.gunMat.metalness = 0.55;
   }
 
   /** Swap the primitive held in the right hand to match the remote loadout. */

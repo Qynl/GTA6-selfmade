@@ -12,6 +12,8 @@ export interface NetRemoteState {
   alive: boolean;
   weapon: string;
   reloading: boolean;
+  /** Equipped cosmetic, forwarded so the opponent sees the same finish. */
+  skin?: string;
 }
 
 export interface NetSpawn {
@@ -325,6 +327,7 @@ export class NetClient {
           alive: msg.alive !== false,
           weapon: str(msg.weapon),
           reloading: !!msg.reloading,
+          skin: str(msg.skin),
         });
         break;
       case 'action':

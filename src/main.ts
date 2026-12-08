@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import './ui/style.css';
+import './ui/lobby.css';
+import './ui/armory.css';
+import './ui/online.css';
 import { TUNING } from './core/config';
 import { clamp, damp, lerp, smoothstep } from './core/math';
 import type { BotEntity, GameSettings, MapDef, RemoteTargetAPI, WeaponId, WeaponSlot } from './core/types';
 import { Input } from './core/input';
 import { loadSave, saveGame, saveSoon, DEFAULT_SETTINGS, type SaveData } from './core/settings';
-import { buildArena, buildEnvironment, buildRange } from './world/map';
+import { buildEnvironment, buildRange } from './world/map';
+import { ARENA_BOT_BOUNDS, ARENA_BOT_SPAWN, ARENA_PLAYER_SPAWN, buildArena } from './world/arena';
 import { CollisionWorld } from './world/collision';
 import { Player } from './player/player';
 import { createViewmodel } from './weapons/viewmodels';
@@ -28,6 +32,38 @@ import {
   type NetSpawn,
 } from './net/client';
 import { RemoteAvatar } from './net/remote';
+import { P2PSession } from './net/p2p';
+import {
+  XP_MATCH_LOSS,
+  XP_MATCH_WIN,
+  XP_PER_ELIM,
+  dailyReward,
+  dailyShop,
+  dayStamp,
+  passReward,
+  passTier,
+  skinById,
+} from './core/progression';
+import { skinProfile } from './core/skinProfiles';
+import {
+  CASE_BUNDLE_PRICE,
+  SKIN_CASES,
+  WEAPON_MASTERY,
+  WRAP_BOX_KEYS,
+  caseById,
+  contractById,
+  masteryLevel,
+  masteryPoints,
+  dailyWrapShop,
+  rollCase,
+  rollWrap,
+  wrapBoxById,
+  wrapById,
+  wrapPrice,
+  type CaseOpenCurrency,
+  type CaseOpenResult,
+  type WrapOpenResult,
+} from './core/armory';
 
 /* -------------------------------------------------------------------------- */
 /* Boot                                                                       */
@@ -40,13 +76,73 @@ const loader = document.getElementById('loader');
 const save: SaveData = loadSave();
 const settings: GameSettings = save.settings;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+/** Repair old saves and roll the daily shop forward before the lobby mounts. */
+function normalizeSave(): void {
+  save.ownedSkins = Array.isArray(save.ownedSkins)
+    ? save.ownedSkins.filter((id): id is string => typeof id === 'string')
+    : [];
+  if (!save.ownedSkins.includes('standard')) save.ownedSkins.unshift('standard');
+  if (!save.ownedSkins.includes(save.equippedSkin)) save.equippedSkin = 'standard';
+  save.claimedTiers = Array.isArray(save.claimedTiers)
+    ? save.claimedTiers.filter((n) => Number.isFinite(n))
+    : [];
+  save.shopBought = Array.isArray(save.shopBought) ? save.shopBought.filter((id) => typeof id === 'string') : [];
+  save.coins = Number.isFinite(save.coins) ? Math.max(0, Math.floor(save.coins)) : 0;
+  save.tickets = Number.isFinite(save.tickets) ? Math.max(0, Math.floor(save.tickets)) : 0;
+  save.keys = Number.isFinite(save.keys) ? Math.max(0, Math.floor(save.keys)) : 0;
+  save.robux = Number.isFinite(save.robux) ? Math.max(0, Math.floor(save.robux)) : 0;
+  save.caseCredits = Number.isFinite(save.caseCredits) ? Math.max(0, Math.floor(save.caseCredits)) : 0;
+  save.ownedWraps = Array.isArray(save.ownedWraps)
+    ? save.ownedWraps.filter((id): id is string => typeof id === 'string' && !!wrapById(id))
+    : [];
+  if (save.equippedWrap && !save.ownedWraps.includes(save.equippedWrap)) save.equippedWrap = '';
+  save.equippedWeaponSkins = save.equippedWeaponSkins && typeof save.equippedWeaponSkins === 'object'
+    ? Object.fromEntries(
+        Object.entries(save.equippedWeaponSkins).filter(([wid, sid]) => {
+          const skin = typeof sid === 'string' ? skinById(sid) : undefined;
+          return !!skin && skin.weapon === wid && save.ownedSkins.includes(skin.id);
+        }),
+      )
+    : {};
+  save.weaponPlaytime = save.weaponPlaytime && typeof save.weaponPlaytime === 'object'
+    ? Object.fromEntries(
+        Object.entries(save.weaponPlaytime)
+          .filter(([wid]) => WEAPONS[wid as WeaponId] !== undefined)
+          .map(([wid, seconds]) => [wid, Number.isFinite(seconds) ? Math.max(0, Number(seconds)) : 0]),
+      )
+    : {};
+  save.masteryClaimed = save.masteryClaimed && typeof save.masteryClaimed === 'object'
+    ? Object.fromEntries(
+        Object.entries(save.masteryClaimed)
+          .filter(([wid]) => WEAPONS[wid as WeaponId] !== undefined)
+          .map(([wid, levels]) => [wid, Array.isArray(levels) ? levels.filter((n) => Number.isFinite(n)) : []]),
+      )
+    : {};
+  save.contractClaimed = save.contractClaimed && typeof save.contractClaimed === 'object'
+    ? Object.fromEntries(
+        Object.entries(save.contractClaimed)
+          .filter(([wid]) => WEAPONS[wid as WeaponId] !== undefined)
+          .map(([wid, ids]) => [wid, Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []]),
+      )
+    : {};
+  save.xp = Number.isFinite(save.xp) ? Math.max(0, Math.floor(save.xp)) : 0;
+  save.loginStreak = Number.isFinite(save.loginStreak) ? Math.max(0, Math.floor(save.loginStreak)) : 0;
+  const today = dayStamp();
+  if (save.shopDay !== today) {
+    save.shopDay = today;
+    save.shopBought = [];
+  }
+}
+normalizeSave();
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Contact shading is baked into the Arena vertex/AO pass; there is no
+// projected shadow map, which keeps the software renderer lighter.
+
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.02;
+renderer.toneMappingExposure = 0.82;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.domElement.setAttribute('tabindex', '0');
 renderer.domElement.setAttribute('aria-label', 'RIVALS Arena');
@@ -58,7 +154,7 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 (window as unknown as { __camera?: THREE.Camera }).__camera = camera;
 
-buildEnvironment(scene);
+buildEnvironment(scene, renderer);
 const rangeMap = buildRange(scene);
 const arenaMap = buildArena(scene);
 arenaMap.group.visible = false;
@@ -84,6 +180,8 @@ player.yaw = 0;
 const viewmodel = createViewmodel();
 camera.add(viewmodel.group);
 viewmodel.group.visible = false;
+viewmodel.setSkin(skinById(save.equippedSkin));
+let lastCosmeticKey = '';
 
 const effects = createEffects(scene);
 const audio = createAudio();
@@ -103,29 +201,28 @@ bots.setWorldRaycast((origin, dir, maxDist) => {
 });
 
 
-// Opposite-corner Arena spawns, looking across the diagonal.
-const DUEL_PLAYER_YAW = -0.568;
-const DUEL_BOT_YAW = DUEL_PLAYER_YAW + Math.PI;
+// Arena is asymmetric along both axes: both fighters start on intended
+// raised end pads and look straight down the map. The centre arch is the
+// first piece of cover between them.
+const DUEL_PLAYER_YAW = Math.PI;
+const DUEL_BOT_YAW = 0;
+const DUEL_SPAWN_PITCH = -0.03;
 
 const ONLINE_SPAWNS = [
-  { x: -10.4, y: 0.02, z: 16.2, yaw: DUEL_PLAYER_YAW },
-  { x: 10.4, y: 0.02, z: -16.2, yaw: DUEL_BOT_YAW },
+  { x: ARENA_PLAYER_SPAWN[0], y: ARENA_PLAYER_SPAWN[1], z: ARENA_PLAYER_SPAWN[2], yaw: DUEL_PLAYER_YAW },
+  { x: ARENA_BOT_SPAWN[0], y: ARENA_BOT_SPAWN[1], z: ARENA_BOT_SPAWN[2], yaw: DUEL_BOT_YAW },
 ];
 
-const ARENA_BOT_BOUNDS: { min: [number, number, number]; max: [number, number, number] } = {
-  min: [-12.2, 0, -18.2],
-  max: [12.2, 10, 18.2],
-};
-
-let net: NetClient | null = null;
+let net: NetClient | P2PSession | null = null;
 let netGeneration = 0;
+let p2pRole: 'host' | 'guest' | null = null;
 let netOpponent: RemoteAvatar | null = null;
 const _netZero = new THREE.Vector3();
 // A BotEntity-shaped mirror so online matches get opponent ghosts in the
 // Theatre, not just a first-person recording.
 const netGhost: BotEntity = {
   id: 9901,
-  pos: new THREE.Vector3(10.4, 0, -16.2),
+  pos: new THREE.Vector3(...ARENA_BOT_SPAWN),
   vel: new THREE.Vector3(),
   hp: 100,
   maxHp: 100,
@@ -195,6 +292,10 @@ const weapons = new WeaponSystem(
     world: activeWorld,
     scene,
     remote: netTarget,
+    skinPitch: (id) => {
+      const skin = equippedSkinFor(id);
+      return skin.id === 'standard' ? 1 : skinProfile(skin, id).audioPitch;
+    },
     onRemoteHit: (damage, head) => {
       online.killWeapon = weapons.snapshot().weapon.id;
       net?.sendHit(damage, head);
@@ -222,9 +323,9 @@ type SessionKind = 'range' | 'duel';
 const DUEL_TARGET = 5;
 const ROUND_SECONDS = 90;
 const DUEL_INTRO_TIME = 2.6;
-// The two spawns sit in opposite corners, looking across the Arena diagonal.
-const DUEL_PLAYER_SPAWN = new THREE.Vector3(-10.4, 0.02, 16.2);
-const DUEL_BOT_SPAWN = new THREE.Vector3(10.4, 0.02, -16.2);
+// The two spawns sit on the matching raised pads at opposite short ends.
+const DUEL_PLAYER_SPAWN = new THREE.Vector3(...ARENA_PLAYER_SPAWN);
+const DUEL_BOT_SPAWN = new THREE.Vector3(...ARENA_BOT_SPAWN);
 const duel = {
   active: false,
   round: 1,
@@ -237,7 +338,6 @@ const duel = {
   playerDied: false,
 };
 let spawnGuard = 0;
-let renderScale = 1;
 let localPauseStartedAt = 0;
 
 /* Cinematic timelines. */
@@ -289,6 +389,242 @@ function scoreForBot(id: number): { kills: number; deaths: number } {
 /* Menus                                                                      */
 /* -------------------------------------------------------------------------- */
 
+/* -------------------------------------------------------------------------- */
+/* Cosmetics / pass economy                                                   */
+/* -------------------------------------------------------------------------- */
+
+function persistEconomy(): void {
+  save.settings = settings;
+  saveGame(save);
+  menus.syncProgression();
+}
+
+/** Resolve the finish for the weapon currently in hand. */
+function equippedSkinFor(wid: WeaponId) {
+  const specific = save.equippedWeaponSkins[wid];
+  const weaponSkin = specific ? skinById(specific) : undefined;
+  if (weaponSkin?.weapon === wid && save.ownedSkins.includes(weaponSkin.id)) return weaponSkin;
+  return skinById(save.equippedSkin);
+}
+
+/** Apply the per-weapon skin and universal wrap, only when the combination changes. */
+function syncEquippedCosmetics(force = false): void {
+  const wid = weapons.weapon.id;
+  const skin = equippedSkinFor(wid);
+  const wrapId = save.equippedWrap;
+  const key = `${wid}|${skin.id}|${wrapId}`;
+  if (!force && key === lastCosmeticKey) return;
+  lastCosmeticKey = key;
+  viewmodel.setSkin(skin);
+  viewmodel.setWrap(wrapById(wrapId));
+}
+
+function equipSkin(id: string): void {
+  if (!save.ownedSkins.includes(id)) return;
+  const skin = skinById(id);
+  if (skin.weapon) {
+    save.equippedWeaponSkins[skin.weapon] = skin.id;
+  } else {
+    save.equippedSkin = skin.id;
+  }
+  syncEquippedCosmetics(true);
+  persistEconomy();
+}
+
+function equipWrap(id: string): void {
+  if (!id || !save.ownedWraps.includes(id)) return;
+  save.equippedWrap = save.equippedWrap === id ? '' : id;
+  syncEquippedCosmetics(true);
+  persistEconomy();
+}
+
+function buyWrapBox(boxId = 'box1'): WrapOpenResult | string {
+  const box = wrapBoxById(boxId);
+  if (!box) return 'UNKNOWN WRAP BOX';
+  if (save.keys < box.keys) return `NOT ENOUGH KEYS (${box.keys} REQUIRED)`;
+  save.keys -= box.keys;
+  const wrap = rollWrap(box.id);
+  const duplicate = save.ownedWraps.includes(wrap.id);
+  if (!duplicate) save.ownedWraps.push(wrap.id);
+  const keysRefunded = duplicate ? 2 : 0;
+  save.keys += keysRefunded;
+  persistEconomy();
+  return {
+    wrapId: wrap.id,
+    name: wrap.name,
+    rarity: wrap.rarity,
+    duplicate,
+    keysRefunded,
+    boxName: box.name,
+  };
+}
+
+function openSkinCase(id: string, payWith: CaseOpenCurrency): CaseOpenResult | string {
+  const def = caseById(id);
+  if (!def) return 'UNKNOWN CASE';
+  let paid = '';
+  if (payWith === 'credit') {
+    if (save.caseCredits < 1) return 'NO CASE CREDITS LEFT';
+    save.caseCredits -= 1;
+    paid = 'CASE CREDIT';
+  } else if (payWith === 'tickets') {
+    if (save.tickets < def.priceTickets) return `NOT ENOUGH TICKETS (${def.priceTickets} REQUIRED)`;
+    save.tickets -= def.priceTickets;
+    paid = `${def.priceTickets} TICKETS`;
+  } else {
+    if (save.robux < def.priceRobux) return `NOT ENOUGH R$ (${def.priceRobux} REQUIRED)`;
+    save.robux -= def.priceRobux;
+    paid = `R$ ${def.priceRobux}`;
+  }
+  const skinId = rollCase(def);
+  const skin = skinById(skinId);
+  const duplicate = save.ownedSkins.includes(skin.id);
+  if (!duplicate) save.ownedSkins.push(skin.id);
+  const keysRefunded = duplicate ? 5 : 0;
+  save.keys += keysRefunded;
+  persistEconomy();
+  return {
+    caseId: def.id,
+    skinId: skin.id,
+    name: skin.name,
+    rarity: skin.rarity,
+    duplicate,
+    paid,
+    keysRefunded,
+  };
+}
+
+function buyCaseBundle(): string {
+  if (save.robux < CASE_BUNDLE_PRICE) return `NOT ENOUGH R$ (${CASE_BUNDLE_PRICE} REQUIRED)`;
+  save.robux -= CASE_BUNDLE_PRICE;
+  save.caseCredits += 3;
+  persistEconomy();
+  return '3 CASE OPENS ADDED · OPEN ANY CASE';
+}
+
+function claimMastery(weaponId: string, level: number): string {
+  const wid = weaponId as WeaponId;
+  if (!WEAPONS[wid]) return 'UNKNOWN WEAPON';
+  if (!Number.isFinite(level) || level < 1 || level > 10) return 'UNKNOWN MASTERY LEVEL';
+  const kills = save.mastery[wid] ?? 0;
+  const seconds = save.weaponPlaytime[wid] ?? 0;
+  if (masteryLevel(masteryPoints(kills, seconds)) < level) return `MASTERY ${level} IS STILL LOCKED`;
+  if (level === 1 && seconds < 300) return 'MASTERY 1 REQUIRES 5 MINUTES PLAYED';
+  const claimed = save.masteryClaimed[wid] ?? (save.masteryClaimed[wid] = []);
+  if (claimed.includes(level)) return 'THAT REWARD IS ALREADY CLAIMED';
+  const reward = WEAPON_MASTERY[wid]?.[level - 1];
+  if (!reward) return 'UNKNOWN MASTERY REWARD';
+  claimed.push(level);
+  if (reward.kind === 'keys') save.keys += reward.amount;
+  else if (reward.kind === 'robux') save.robux += reward.amount;
+  else if (reward.kind === 'wrap' && reward.id) {
+    if (save.ownedWraps.includes(reward.id)) save.keys += 2;
+    else save.ownedWraps.push(reward.id);
+  } else if (reward.kind === 'skin' && reward.id) {
+    if (!save.ownedSkins.includes(reward.id)) save.ownedSkins.push(reward.id);
+  }
+  persistEconomy();
+  return `${WEAPONS[wid].name.toUpperCase()} MASTERY ${level} · ${reward.label}`;
+}
+
+function claimContract(weaponId: string, milestoneId: string): string {
+  const wid = weaponId as WeaponId;
+  if (!WEAPONS[wid]) return 'UNKNOWN WEAPON';
+  const milestone = contractById(wid, milestoneId);
+  if (!milestone) return 'UNKNOWN CONTRACT MILESTONE';
+  save.contractClaimed ??= {};
+  const claimed = save.contractClaimed[wid] ?? (save.contractClaimed[wid] = []);
+  if (claimed.includes(milestone.id)) return 'THAT CONTRACT REWARD IS ALREADY CLAIMED';
+  const current = milestone.track === 'playtime' ? save.weaponPlaytime[wid] ?? 0 : save.mastery[wid] ?? 0;
+  if (current < milestone.threshold) return `CONTRACT LOCKED · ${milestone.label} REQUIRED`;
+  claimed.push(milestone.id);
+  if (milestone.kind === 'keys') {
+    save.keys += milestone.amount;
+  } else if (milestone.kind === 'wrap' && milestone.wrapId) {
+    if (!save.ownedWraps.includes(milestone.wrapId)) save.ownedWraps.push(milestone.wrapId);
+    else save.keys += 2;
+  } else if (milestone.kind === 'wrapbox') {
+    for (let i = 0; i < milestone.amount; i++) {
+      const wrap = rollWrap(milestone.boxId ?? 'box1');
+      if (save.ownedWraps.includes(wrap.id)) save.keys += 2;
+      else save.ownedWraps.push(wrap.id);
+    }
+  }
+  persistEconomy();
+  return `${WEAPONS[wid].name.toUpperCase()} CONTRACT · ${milestone.rewardLabel}`;
+}
+
+function buyWrap(id: string): string {
+  const wrap = wrapById(id);
+  if (!wrap) return 'UNKNOWN WRAP';
+  if (!dailyWrapShop(dayStamp()).some((offer) => offer.id === id)) return 'THAT WRAP LEFT THE DAILY SHOP';
+  if (save.ownedWraps.includes(id)) return 'ALREADY IN YOUR WRAP COLLECTION';
+  const price = wrapPrice(wrap.rarity);
+  if (save.keys < price) return `NOT ENOUGH KEYS (${price} REQUIRED)`;
+  save.keys -= price;
+  save.ownedWraps.push(id);
+  persistEconomy();
+  return `${wrap.name.toUpperCase()} BOUGHT · EQUIP IT IN THE LOCKER`;
+}
+
+function buySkin(id: string): string {
+  const skin = skinById(id);
+  if (skin.id !== id || id === 'standard') return 'THAT SKIN IS NOT FOR SALE';
+  if (save.ownedSkins.includes(id)) return 'ALREADY IN YOUR LOCKER';
+  if (skin.passOnly) return 'THIS SKIN IS ARENA PASS ONLY';
+  if (!dailyShop(dayStamp()).includes(id)) return 'THAT OFFER LEFT THE STORE';
+  const balance = skin.currency === 'tickets' ? save.tickets : save.coins;
+  if (balance < skin.price) return `NOT ENOUGH ${skin.currency.toUpperCase()}`;
+  if (skin.currency === 'tickets') save.tickets -= skin.price;
+  else save.coins -= skin.price;
+  save.ownedSkins.push(id);
+  if (!save.shopBought.includes(id)) save.shopBought.push(id);
+  persistEconomy();
+  return `${skin.name.toUpperCase()} BOUGHT · EQUIP IT IN THE LOCKER`;
+}
+
+function claimPassTier(tier: number): string {
+  const reward = passReward(tier);
+  if (!reward) return 'UNKNOWN PASS TIER';
+  if (passTier(save.xp) < tier) return `TIER ${tier} IS STILL LOCKED`;
+  if (save.claimedTiers.includes(tier)) return 'THAT REWARD IS ALREADY CLAIMED';
+  save.claimedTiers.push(tier);
+  if (reward.kind === 'tickets') {
+    save.tickets += reward.amount;
+  } else if (reward.kind === 'coins') {
+    save.coins += reward.amount;
+  } else if (reward.skinId) {
+    if (!save.ownedSkins.includes(reward.skinId)) save.ownedSkins.push(reward.skinId);
+    persistEconomy();
+    return `TIER ${tier} · ${skinById(reward.skinId).name.toUpperCase()} UNLOCKED`;
+  }
+  persistEconomy();
+  return `TIER ${tier} · ${reward.label} CLAIMED`;
+}
+
+function claimDaily(): string {
+  const today = dayStamp();
+  if (save.dailyClaimed === today) return 'ALREADY CLAIMED TODAY';
+  const reward = dailyReward(today, save.dailyClaimed, save.loginStreak);
+  save.tickets += reward.tickets;
+  save.coins += reward.coins;
+  save.xp += 100;
+  save.dailyClaimed = today;
+  save.loginStreak = reward.streak;
+  persistEconomy();
+  return `DAILY DROP · +${reward.tickets} TICKETS · +${reward.coins} COINS`;
+}
+
+/** Midnight rollover while the lobby is open. */
+function rollDailyShop(): void {
+  const today = dayStamp();
+  if (save.shopDay === today) return;
+  save.shopDay = today;
+  save.shopBought = [];
+  save.settings = settings;
+  saveGame(save);
+}
+
 const menus = new Menus(app, settings, save, {
   onPlay: () => startSession(true, 'range'),
   onDuel: () => startDuel(),
@@ -314,6 +650,21 @@ const menus = new Menus(app, settings, save, {
   onSettings: (patch) => applySettings(patch),
   onLoadout: (slot, id) => setLoadout(slot, id),
   onTheatre: () => openTheatre(),
+  onBuySkin: (id) => buySkin(id),
+  onEquipSkin: (id) => equipSkin(id),
+  onEquipWrap: (id) => equipWrap(id),
+  onBuyWrap: (id) => buyWrap(id),
+  onOpenWrapBox: (boxId) => buyWrapBox(boxId),
+  onOpenCase: (caseId, payWith) => openSkinCase(caseId, payWith),
+  onBuyCaseBundle: () => buyCaseBundle(),
+  onClaimMastery: (weaponId, level) => claimMastery(weaponId, level),
+  onClaimContract: (weaponId, milestoneId) => claimContract(weaponId, milestoneId),
+  onClaimPassTier: (tier) => claimPassTier(tier),
+  onClaimDaily: () => claimDaily(),
+  onNewDay: () => rollDailyShop(),
+  onOnlineP2PHost: (name) => connectP2P(true, name),
+  onOnlineP2PJoin: (name, invite) => connectP2P(false, name, invite),
+  onOnlineP2PAnswer: (answer) => acceptP2PAnswer(answer),
 });
 
 menus.setNetName(save.name || 'PLAYER');
@@ -417,7 +768,8 @@ function applyAudioVolumes(): void {
 }
 
 function applyQuality(): void {
-  renderer.shadowMap.enabled = settings.quality !== 'low';
+  // Resolution cap only. Arena contact shading is baked vertex/AO; no shadow
+  // pass is used at any quality setting.
   applyRendererSize();
 }
 
@@ -490,10 +842,14 @@ weapons.onKill = (bot, head, weapon) => {
   session.bestStreak = Math.max(session.bestStreak, session.streak);
   save.elims += 1;
   save.kills += 1;
+  save.coins += 4;
+  save.xp += XP_PER_ELIM;
   // Credit the weapon that actually landed the kill (grenades and melee can
   // resolve after a swap, so never read the currently equipped slot here).
   const wid = weapon.id;
   save.mastery[wid] = (save.mastery[wid] ?? 0) + 1;
+  save.robux += 2;
+  if (save.mastery[wid] % 5 === 0) save.keys += 1;
   save.bestStreak = Math.max(save.bestStreak, session.bestStreak);
   scoreForBot(bot.id).deaths += 1;
   hud.toast(head ? 'HEADSHOT ELIMINATED' : `ELIMINATED ${bot.name}`, head);
@@ -611,6 +967,7 @@ function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
     bots.reset();
   }
   player.yaw = isDuel ? DUEL_PLAYER_YAW : 0;
+  player.pitch = isDuel ? DUEL_SPAWN_PITCH : 0;
   player.respawnYaw = player.yaw;
   weapons.respawnReset();
   bots.setNameplatesVisible(false);
@@ -623,7 +980,7 @@ function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
   hud.setDuelMode(isDuel);
   hud.setDuelOpponent('BOT');
   hud.setDuelScore(duel.playerWins, duel.botWins);
-  hud.setMeta(isDuel ? 'ARENA · MIRRORED' : 'SHOOTING RANGE', save.elims);
+  hud.setMeta(isDuel ? 'ARENA' : 'SHOOTING RANGE', save.elims);
   hud.show(true);
   hud.setGameplayVisible(false);
   hud.showCinematic(
@@ -656,6 +1013,7 @@ function beginDuelRound(): void {
   duel.playerDied = false;
   player.respawn(DUEL_PLAYER_SPAWN.clone());
   player.yaw = DUEL_PLAYER_YAW;
+  player.pitch = DUEL_SPAWN_PITCH;
   player.respawnYaw = player.yaw;
   weapons.respawnReset();
   bots.setEnabled(true);
@@ -688,6 +1046,9 @@ function winDuelRound(reason: 'elimination' | 'time' = 'elimination'): void {
   if (!duel.active || duel.phase !== 'live') return;
   duel.phase = 'roundEnd';
   duel.playerWins += 1;
+  save.robux += 10;
+  save.keys += 1;
+  saveSoon(() => save);
   duel.roundTimer = 1.8;
   duel.roundEndsAt = 0;
   duel.playerDied = false;
@@ -751,7 +1112,13 @@ function finishDuel(): void {
   bots.setEnabled(settings.botsEnabled);
   bots.setCount(settings.botCount);
   duel.active = false;
-  menus.showDuelResult(won, duel.playerWins, duel.botWins, 'BOT', false, false, DUEL_TARGET);
+  save.matches += 1;
+  const rewardXp = won ? XP_MATCH_WIN : XP_MATCH_LOSS;
+  const rewardCoins = won ? 140 : 45;
+  save.xp += rewardXp;
+  save.coins += rewardCoins;
+  saveGame(save);
+  menus.showDuelResult(won, duel.playerWins, duel.botWins, 'BOT', false, false, DUEL_TARGET, rewardXp, rewardCoins);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -986,14 +1353,64 @@ function connectOnline(create: boolean, url: string, name: string, code = ''): v
   menus.setNetName(online.ownName);
   saveSoon(() => save);
   const gen = netGeneration;
-  net = new NetClient(makeNetCallbacks(gen));
-  net.connect(url, { create, code, name: online.ownName });
+  const client = new NetClient(makeNetCallbacks(gen));
+  net = client;
+  client.connect(url, { create, code, name: online.ownName });
+}
+
+/** Serverless direct room: WebRTC offer/answer traded through the lobby UI. */
+function connectP2P(create: boolean, name: string, invite = ''): void {
+  cancelOnline();
+  online.ownName = (name || save.name || 'PLAYER').trim().slice(0, 14) || 'PLAYER';
+  online.opponent = 'OPPONENT';
+  online.result = false;
+  save.name = online.ownName;
+  menus.setNetName(online.ownName);
+  saveSoon(() => save);
+  const gen = netGeneration;
+  const session = new P2PSession(makeNetCallbacks(gen));
+  net = session;
+  p2pRole = create ? 'host' : 'guest';
+  if (create) {
+    void session
+      .host(online.ownName)
+      .then((code) => {
+        if (gen !== netGeneration) return;
+        menus.setP2PInvite(code);
+      })
+      .catch(() => {
+        /* P2PSession already pushed a readable status line. */
+      });
+  } else {
+    void session
+      .join(invite, online.ownName)
+      .then((code) => {
+        if (gen !== netGeneration) return;
+        menus.setP2PAnswer(code);
+        menus.setNetStatus('REPLY READY · SEND IT BACK TO THE HOST');
+      })
+      .catch(() => {
+        /* status reported by the session */
+      });
+  }
+}
+
+function acceptP2PAnswer(answer: string): void {
+  if (p2pRole !== 'host' || !(net instanceof P2PSession)) {
+    menus.setNetStatus('CREATE AN INVITE FIRST', true);
+    return;
+  }
+  void net.acceptAnswer(answer).catch(() => {
+    /* status reported by the session */
+  });
 }
 
 function cancelOnline(): void {
   closeOnlineSession();
+  p2pRole = null;
   menus.hideNetRoom();
-  menus.setNetStatus('HOST A ROOM OR ENTER A CODE');
+  menus.resetOnlineInputs();
+  menus.setNetStatus('PICK HOST OR JOIN');
 }
 
 function beginOnlineSession(): void {
@@ -1033,6 +1450,7 @@ function beginOnlineSession(): void {
   syncNetGhost();
   player.respawn(new THREE.Vector3(spawn.x, spawn.y, spawn.z));
   player.yaw = spawn.yaw;
+  player.pitch = DUEL_SPAWN_PITCH;
   player.respawnYaw = spawn.yaw;
   hud.setDuelTarget(online.target);
   weapons.respawnReset();
@@ -1066,7 +1484,7 @@ function applyOnlineRound(
   player.respawn(new THREE.Vector3(spawn.x, spawn.y, spawn.z));
   player.yaw = spawn.yaw;
   player.respawnYaw = spawn.yaw;
-  player.pitch = 0;
+  player.pitch = DUEL_SPAWN_PITCH;
   player.health = 100;
   player.alive = true;
   weapons.respawnReset();
@@ -1110,6 +1528,7 @@ function sendNetState(): void {
     alive: player.alive && online.hp > 0,
     weapon: w.weapon.id,
     reloading: w.reloading,
+    skin: save.equippedSkin,
   });
 }
 
@@ -1177,7 +1596,13 @@ function finishOnlineMatch(won: boolean, forfeit = false): void {
   online.roundEndsAt = 0;
   bots.setEnabled(settings.botsEnabled);
   bots.setCount(settings.botCount);
-  menus.showDuelResult(won, you, them, opponent, true, forfeit, online.target);
+  save.matches += 1;
+  const rewardXp = won ? XP_MATCH_WIN : XP_MATCH_LOSS;
+  const rewardCoins = won ? 140 : 45;
+  save.xp += rewardXp;
+  save.coins += rewardCoins;
+  saveGame(save);
+  menus.showDuelResult(won, you, them, opponent, true, forfeit, online.target, rewardXp, rewardCoins);
 }
 
 function openOnlineMenu(): void {
@@ -1328,6 +1753,7 @@ function die(killerName = 'THE RANGE', from?: THREE.Vector3): void {
 function respawn(): void {
   player.respawn(new THREE.Vector3(activeMap.spawn[0], activeMap.spawn[1] + 0.2, activeMap.spawn[2]));
   player.yaw = activeMap === arenaMap ? DUEL_PLAYER_YAW : 0;
+  player.pitch = activeMap === arenaMap ? DUEL_SPAWN_PITCH : 0;
   player.respawnYaw = player.yaw;
   weapons.respawnReset();
   bots.reset();
@@ -1457,10 +1883,14 @@ function weaponAccuracy(): number {
 
 let fovCurrent = settings.fov;
 let cameraRoll = 0;
+let scopeBlend = 0;
 
 function updatePlayingCamera(dt: number): void {
   const ads = weapons.adsAmount;
-  const targetFov = lerp(settings.fov, weapons.weapon.adsFov, ads);
+  // A touch of speed-FOV on top of sprinting sells the momentum of a
+  // slide-jump without ever touching the reticle. ADS overrides it.
+  const speedFov = Math.max(0, (player.speed - TUNING.sprintSpeed) * 0.3) * (1 - ads);
+  const targetFov = lerp(settings.fov, weapons.weapon.adsFov, ads) + speedFov;
   fovCurrent = damp(fovCurrent, targetFov, 14, dt);
   if (Math.abs(camera.fov - fovCurrent) > 0.005) {
     camera.fov = fovCurrent;
@@ -1476,20 +1906,31 @@ function updatePlayingCamera(dt: number): void {
   const shakeY = (Math.random() * 2 - 1) * shakeScale * 0.009;
   const shakeZ = (Math.random() * 2 - 1) * shakeScale * 0.012;
 
-  camera.rotation.y = player.yaw + player.recoilYaw + shakeX;
-  camera.rotation.x = clamp(player.pitch + player.recoilPitch + shakeY, -TUNING.pitchLimit, TUNING.pitchLimit);
+  // Scoped breathing: a slow figure-eight that is far smaller than weapon
+  // sway, so a held angle is stable but never mechanically frozen.
+  scopeBlend = damp(scopeBlend, weapons.scopeActive ? 1 : 0, 11, dt);
+  const scopeT = performance.now() / 1000;
+  // Store breathing on the player so the camera and the fired ray share the
+  // same offset; the scope can never sit a few pixels off the bullet.
+  player.breathYaw = Math.sin(scopeT * 1.05) * 0.0015 * scopeBlend;
+  player.breathPitch = Math.cos(scopeT * 0.82) * 0.0011 * scopeBlend;
+  camera.rotation.y = player.yaw + player.recoilYaw + shakeX + player.breathYaw;
+  camera.rotation.x = clamp(
+    player.pitch + player.recoilPitch + shakeY + player.breathPitch,
+    -TUNING.pitchLimit,
+    TUNING.pitchLimit,
+  );
   const strafe = input.snapshot().right;
   const targetRoll =
     -strafe * 0.008 -
     (player.sliding ? 0.045 : 0) -
-    (player.sprinting ? 0.008 : 0) +
+    (player.sprinting ? 0.008 : 0) -
+    (player.airCrouching ? 0.012 : 0) +
     shakeZ;
   cameraRoll = damp(cameraRoll, targetRoll, 9, dt);
   camera.rotation.z = cameraRoll;
 }
 
-let perfAccum = 0;
-let adaptiveShadowsOff = false;
 
 function basePixelRatio(): number {
   const cap = settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.3 : 2;
@@ -1497,24 +1938,8 @@ function basePixelRatio(): number {
 }
 
 function applyRendererSize(): void {
-  renderer.setPixelRatio(basePixelRatio() * renderScale);
+  renderer.setPixelRatio(basePixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);
-}
-
-function updateAdaptiveResolution(dt: number): void {
-  perfAccum += dt;
-  if (perfAccum < 2.5) return;
-  perfAccum = 0;
-  if (measuredFps < 46 && renderScale > 0.66) {
-    renderScale = Math.max(0.66, renderScale - 0.17);
-    applyRendererSize();
-  } else if (measuredFps < 32 && !adaptiveShadowsOff) {
-    adaptiveShadowsOff = true;
-    renderer.shadowMap.enabled = false;
-  } else if (measuredFps > 58 && renderScale < 1) {
-    renderScale = Math.min(1, renderScale + 0.11);
-    applyRendererSize();
-  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1820,11 +2245,30 @@ const _tmpB = new THREE.Vector3();
 const _tmpC = new THREE.Vector3();
 const _tmpD = new THREE.Vector3();
 
+let rafQueued = false;
+
+function queueFrame(): void {
+  if (rafQueued) return;
+  rafQueued = true;
+  requestAnimationFrame((now) => {
+    rafQueued = false;
+    frame(now);
+  });
+}
+
 function frame(now: number): void {
-  requestAnimationFrame(frame);
+  queueFrame();
   const rawDt = (now - last) / 1000;
   last = now;
   const dt = Math.min(Math.max(rawDt, 0), TUNING.maxFrameDelta);
+
+  // Contract playtime is tracked per equipped weapon; it is persisted with the
+  // normal economy save (kills/session end/unload), not on every frame.
+  if (mode === 'playing' && dt > 0) {
+    const activeWeapon = weapons.weapon.id;
+    save.weaponPlaytime[activeWeapon] = (save.weaponPlaytime[activeWeapon] ?? 0) + dt;
+  }
+  syncEquippedCosmetics();
 
   fpsFrames++;
   fpsTime += rawDt;
@@ -1945,7 +2389,6 @@ function frame(now: number): void {
 
     updatePlayingCamera(dt);
     effects.update(dt, camera);
-    updateAdaptiveResolution(dt);
 
     // Session time bookkeeping (playtime is banked on pause / quit).
     session.elapsed += dt;
@@ -2122,7 +2565,7 @@ document.addEventListener('visibilitychange', () => {
 /* Go                                                                         */
 /* -------------------------------------------------------------------------- */
 
-requestAnimationFrame(frame);
+queueFrame();
 runBootSequence();
 
 /**
@@ -2240,11 +2683,13 @@ declare global {
       mode: () => string;
       teleport: (x: number, y: number, z: number) => void;
       damagePlayer: (n: number) => void;
+      benchFrame: (n?: number) => { frames: number; ms: number; fps: number };
     };
   }
 }
 
-window.__rivals = {
+if (import.meta.env.DEV) {
+  window.__rivals = {
   player,
   weapons,
   bots,
@@ -2268,7 +2713,28 @@ window.__rivals = {
     player.takeDamage(n);
     if (!player.alive) die();
   },
-};
+  benchFrame: (n = 120) => {
+    // Measure active gameplay, not the cinematic intro branch: force the live
+    // duel state and feed a monotonic 60 Hz clock so updates and rendering both
+    // run for every sampled frame.
+    const prevMode = mode;
+    const prevIntro = introT;
+    const prevPhase = duel.phase;
+    mode = 'playing';
+    introT = 0;
+    deathCamT = 0;
+    if (duel.active) duel.phase = 'live';
+    const start = performance.now();
+    for (let i = 0; i < n; i++) frame(start + (i * 1000) / 60);
+    const ms = (performance.now() - start) / n;
+    last = performance.now();
+    mode = prevMode;
+    introT = prevIntro;
+    duel.phase = prevPhase;
+    return { frames: n, ms: +ms.toFixed(3), fps: +(1000 / ms).toFixed(1) };
+  },
+  };
+}
 
 void DEFAULT_SETTINGS;
 void WEAPONS;

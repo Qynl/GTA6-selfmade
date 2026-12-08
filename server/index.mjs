@@ -18,8 +18,8 @@ const MAX_DAMAGE = 150;
 const MAX_PLAYERS = 2;
 
 const SPAWNS = [
-  { x: -10.4, y: 0.02, z: 16.2, yaw: -0.568 },
-  { x: 10.4, y: 0.02, z: -16.2, yaw: -0.568 + Math.PI },
+  { x: -10.6, y: 2.05, z: -10.4, yaw: Math.PI + 0.315 },
+  { x: 10.6, y: 2.05, z: 10.4, yaw: 0.315 },
 ];
 
 const rooms = new Map();
@@ -253,6 +253,7 @@ function relayState(client, message) {
     alive: message.alive !== false,
     weapon: typeof message.weapon === 'string' ? message.weapon.slice(0, 16) : '',
     reloading: !!message.reloading,
+    skin: typeof message.skin === 'string' ? message.skin.slice(0, 24) : '',
   };
   broadcast(room, state, client);
 }

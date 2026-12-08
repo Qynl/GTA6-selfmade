@@ -44,6 +44,9 @@ export class Player {
   /** Extra pitch/yaw from weapon recoil (camera only, recovers). */
   recoilPitch = 0;
   recoilYaw = 0;
+  /** Slow scoped breathing, shared by the camera and the bullet ray. */
+  breathPitch = 0;
+  breathYaw = 0;
 
   onGround = false;
   wasOnGround = false;
@@ -54,6 +57,8 @@ export class Player {
   doubleJumpUsed = false;
   /** Jumps spent since leaving the ground (double + weapon-swap triple). */
   airJumpsUsed = 0;
+  /** Crouch held mid-air: tucks the capsule, drops faster, strafes harder. */
+  airCrouching = false;
 
   health: number = TUNING.maxHealth;
   alive = true;
@@ -76,6 +81,9 @@ export class Player {
   private airTime = 0;
   private slideCooldown = 0;
   private sinceJump = 10;
+  private jumpCutT = 0;
+  /** Damped vertical position used by the camera only (stairs stay smooth). */
+  private viewY = 0;
 
   events: PlayerEvents = {};
 
@@ -85,6 +93,7 @@ export class Player {
   ) {
     this.spawn.copy(spawnPos);
     this.pos.copy(spawnPos);
+    this.viewY = spawnPos.y;
     this.eyeCurrent = TUNING.eyeStand;
   }
 
@@ -96,13 +105,13 @@ export class Player {
 
   get capsuleHeight(): number {
     if (this.sliding) return TUNING.slideHeight;
-    if (this.crouching) return TUNING.crouchHeight;
+    if (this.crouching || this.airCrouching) return TUNING.crouchHeight;
     return TUNING.standHeight;
   }
 
   get eyeHeight(): number {
     if (this.sliding) return TUNING.eyeSlide;
-    if (this.crouching) return TUNING.eyeCrouch;
+    if (this.crouching || this.airCrouching) return TUNING.eyeCrouch;
     return TUNING.eyeStand;
   }
 
@@ -127,15 +136,19 @@ export class Player {
     }
     const right = _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     return out
-      .copy(this.pos)
+      .set(this.pos.x, this.viewY, this.pos.z)
       .addScaledVector(right, bobX)
       .add(_up.set(0, this.eyeCurrent + bobY + this.landDip, 0));
   }
 
-  /** Camera-space forward including recoil. */
+  /** Camera-space forward including recoil and scoped breathing. */
   aimDirection(out: THREE.Vector3): THREE.Vector3 {
-    const p = clamp(this.pitch + this.recoilPitch, -TUNING.pitchLimit, TUNING.pitchLimit);
-    const y = this.yaw + this.recoilYaw;
+    const p = clamp(
+      this.pitch + this.recoilPitch + this.breathPitch,
+      -TUNING.pitchLimit,
+      TUNING.pitchLimit,
+    );
+    const y = this.yaw + this.recoilYaw + this.breathYaw;
     const cp = Math.cos(p);
     return out.set(-Math.sin(y) * cp, Math.sin(p), -Math.cos(y) * cp).normalize();
   }
@@ -196,13 +209,39 @@ export class Player {
       }
     }
     if (input.crouch && !this.sliding) this.crouching = true;
-    if (!input.crouch && this.crouching) this.crouching = false;
+    // Air crouch tucks the whole capsule; it is also the setup for a landing
+    // slide because the crouch is still held when the feet touch down.
+    this.airCrouching = !this.onGround && !this.sliding && input.crouch;
+    if (!input.crouch && this.crouching && !this.sliding) {
+      // Never stand up into a ceiling: probe the full capsule first.
+      const stand = _step.copy(this.pos);
+      stand.y += 0.04;
+      if (!this.world.overlaps(stand, TUNING.standHeight, TUNING.playerRadius)) {
+        this.crouching = false;
+      }
+    }
 
     if (this.sliding) {
       this.slideT -= dt;
-      const slideStillHeld = input.crouch || this.slideT > 0;
-      if (!this.onGround || this.slideT <= 0 || this.speed < TUNING.slideMinEntry * 0.72 || !slideStillHeld) {
+      // A second crouch tap cancels the slide into a short momentum hop. The
+      // length guard stops the opening tap from cancelling the slide it just
+      // started on the same frame.
+      if (
+        input.crouchPressed &&
+        this.onGround &&
+        this.slideT < TUNING.slideDuration - 0.18
+      ) {
         this.endSlide();
+        this.vel.y = Math.max(this.vel.y, TUNING.jumpVelocity * 0.38);
+        this.onGround = false;
+        this.sinceJump = 0;
+        this.jumpCutT = TUNING.jumpCutWindow;
+        this.events.onJump?.();
+      } else {
+        const slideStillHeld = input.crouch || this.slideT > 0;
+        if (!this.onGround || this.slideT <= 0 || this.speed < TUNING.slideMinEntry * 0.72 || !slideStillHeld) {
+          this.endSlide();
+        }
       }
     }
 
@@ -240,6 +279,7 @@ export class Player {
         this.jumpBuffer = 0;
         this.onGround = false;
         this.sinceJump = 0;
+        this.jumpCutT = TUNING.jumpCutWindow;
         this.events.onJump?.();
       } else if (this.coyote > 0) {
         // Ramp super-jump: leaving a sloped surface converts some of the
@@ -250,6 +290,7 @@ export class Player {
         this.coyote = 0;
         this.onGround = false;
         this.sinceJump = 0;
+        this.jumpCutT = TUNING.jumpCutWindow;
         this.events.onJump?.();
       } else if (mods.doubleJump && !this.doubleJumpUsed) {
         this.vel.y = Math.max(this.vel.y, 0) + TUNING.doubleJumpVelocity;
@@ -301,29 +342,45 @@ export class Player {
         this.speed = Math.hypot(this.vel.x, this.vel.z);
       }
     } else {
-      // Air: Source-style wish clipping lets you strafe-accelerate.
+      // Air: Source-style wish clipping lets you strafe-accelerate. An air
+      // crouch raises the wish cap and control, so tucking mid-jump turns the
+      // arc sharply instead of drifting past the target.
+      const tuck = this.airCrouching;
       if (hasWish) {
-        const wishSpeed = Math.min(TUNING.airWishCap, TUNING.sprintSpeed * mods.moveMult);
+        const cap = TUNING.airWishCap * (tuck ? 1.16 : 1);
+        const wishSpeed = Math.min(cap, TUNING.sprintSpeed * mods.moveMult);
         const current = this.vel.x * wx + this.vel.z * wz;
         const add = wishSpeed - current;
         if (add > 0) {
-          const a = Math.min(TUNING.airAccel * TUNING.airControl * dt, add);
+          const control = tuck ? TUNING.airCrouchControl : 1;
+          const a = Math.min(TUNING.airAccel * TUNING.airControl * control * dt, add);
           this.vel.x += wx * a;
           this.vel.z += wz * a;
         }
       }
-      const drag = 1 - TUNING.airDrag * dt;
+      const airDrag = tuck ? TUNING.airCrouchDrag : TUNING.airDrag;
+      const drag = 1 - airDrag * dt;
       this.vel.x *= drag;
       this.vel.z *= drag;
     }
 
     // --- integrate --------------------------------------------------------
     if (!this.onGround) {
-      this.vel.y -= TUNING.gravity * dt;
+      const gravity = TUNING.gravity * (this.airCrouching ? TUNING.airCrouchGravity : 1);
+      this.vel.y -= gravity * dt;
+      // Variable jump height: let go of jump early and the arc clips.
+      if (this.jumpCutT > 0) {
+        this.jumpCutT = Math.max(0, this.jumpCutT - dt);
+        if (!input.jump && this.vel.y > 2) {
+          this.vel.y -= TUNING.gravity * TUNING.jumpCutGravity * dt;
+        }
+      }
       if (this.vel.y < -TUNING.terminalVelocity) this.vel.y = -TUNING.terminalVelocity;
       this.airTime += dt;
-    } else if (this.vel.y < 0) {
-      this.vel.y = -2;
+    } else {
+      this.jumpCutT = 0;
+      this.airCrouching = false;
+      if (this.vel.y < 0) this.vel.y = -2;
     }
 
     const radius = TUNING.playerRadius;
@@ -425,9 +482,10 @@ export class Player {
         input.crouch &&
         !this.sliding &&
         this.slideCooldown <= 0 &&
-        this.speed > TUNING.sprintSpeed * 0.6
+        this.speed > TUNING.sprintSpeed * 0.55
       ) {
-        // Holding crouch through a landing drops straight into a slide.
+        // Holding crouch through a landing drops straight into a slide, and
+        // tucking in the air lines that landing slide up automatically.
         this.beginSlide();
       }
     }
@@ -448,7 +506,12 @@ export class Player {
 
     // Smooth crouch/slide eye height.
     const targetEye = this.eyeHeight;
-    this.eyeCurrent = damp(this.eyeCurrent, targetEye, 16, dt);
+    this.eyeCurrent = damp(this.eyeCurrent, targetEye, this.airCrouching ? 22 : 17, dt);
+
+    // Smooth only the visual vertical position: step-ups and ramp seams stop
+    // snapping the camera, while horizontal aim stays perfectly immediate.
+    if (Math.abs(this.viewY - this.pos.y) > 2.5) this.viewY = this.pos.y;
+    else this.viewY = damp(this.viewY, this.pos.y, this.onGround ? TUNING.eyeSmoothGround : TUNING.eyeSmoothAir, dt);
 
     // Landing dip spring.
     this.landDipVel += (-this.landDip * 240 - this.landDipVel * 22) * dt;
@@ -511,6 +574,7 @@ export class Player {
 
   respawn(pos?: THREE.Vector3): void {
     this.pos.copy(pos ?? this.spawn);
+    this.viewY = this.pos.y;
     this.yaw = this.respawnYaw;
     this.vel.set(0, 0, 0);
     this.health = TUNING.maxHealth;
@@ -525,10 +589,14 @@ export class Player {
     this.pitch = 0;
     this.recoilPitch = 0;
     this.recoilYaw = 0;
+    this.breathPitch = 0;
+    this.breathYaw = 0;
     this.fallVy = 0;
     this.airJumpsUsed = 0;
     this.sinceJump = 10;
     this.jumpBuffer = 0;
+    this.jumpCutT = 0;
+    this.airCrouching = false;
     // Settle onto the floor immediately so the first jump is a real jump.
     const ground = this.world.groundHit(this.pos, TUNING.playerRadius, 2.5);
     if (ground) {
@@ -547,6 +615,7 @@ export class Player {
 
   setPosition(x: number, y: number, z: number): void {
     this.pos.set(x, y, z);
+    this.viewY = y;
     this.vel.set(0, 0, 0);
   }
 

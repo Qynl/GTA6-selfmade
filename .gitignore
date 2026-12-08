@@ -1,6 +1,7 @@
 node_modules
 dist
 shots
+refs
 dev.log
 dist-ssr
 .DS_Store
