@@ -28,7 +28,7 @@ pass progress live in this browser's `localStorage`.
 ## Play
 
 The game is a static Vite site. Once GitHub Pages is enabled for the branch,
-open https://qynl.github.io/games/rivals/ and press the big **ARENA DUEL** card
+open https://qynl.github.io/GTA6-selfmade/rivals/ and press the big **ARENA DUEL** card
 for a local first-to-5 against the Arena bot, **ONLINE 1V1** for a direct
 WebRTC match, or **TRAINING RANGE** for the endless practice range. The lobby's
 LOCKER, STORE and PASS tabs hold the cosmetics and progression.
@@ -212,8 +212,12 @@ npm run preview    # serve the packaged site: / is the launcher, /rivals/ the ga
 
 ## Deploy to GitHub Pages
 
-The live site is a static build published from the `gh-pages` branch. `npm run
-build` typechecks, builds the game and packages the site:
+The live site is served from the `gh-pages` branch:
+
+- launcher: https://qynl.github.io/GTA6-selfmade/
+- game: https://qynl.github.io/GTA6-selfmade/rivals/
+
+`npm run build` typechecks, builds the game and packages the site:
 
 - `dist/index.html` — the **QYNL Games** launcher at the site root
 - `dist/rivals/` — the game, with every asset relative to its own folder
@@ -225,21 +229,20 @@ push made with the workflow token does not trigger a Pages build by itself, so
 the workflow requests one explicitly. `main` is the repository's untouched
 default branch; you never touch it.
 
-**One-time setup**
+The repository is configured with **Settings → Pages → Deploy from a branch**,
+branch **gh-pages**, folder **/(root)**. Keep it there: the `github-pages`
+environment only permits the `gh-pages` branch.
 
-1. Rename the repository to `games` under **Settings → General → Repository
-   name**. GitHub keeps redirects from the old `GTA6-selfmade` URLs, so the
-   site becomes `https://qynl.github.io/games/` with the game at
-   `https://qynl.github.io/games/rivals/`.
-2. Open **Settings → Pages**:
-   https://github.com/Qynl/games/settings/pages
-3. Set **Build and deployment → Source** to **Deploy from a branch**, with
-   branch **gh-pages** and folder **/(root)**. The workflow publishes the built
-   site there. Do not switch the source to GitHub Actions: this repository's
-   `github-pages` environment only permits the `gh-pages` branch.
-4. Push to `rivals-web` (or run **Actions → Publish site → Run workflow**).
-5. When the run is green, the launcher is at https://qynl.github.io/games/ and
-   the game at https://qynl.github.io/games/rivals/.
+**The URL prefix**
+
+GitHub Pages serves a project site at
+`https://<user>.github.io/<repository>/`, so the prefix is the repository name.
+The intended `https://qynl.github.io/games/rivals/` needs a repository named
+`games`; `Qynl/games` already exists, so publish this build into that repository
+under `rivals/`, or free the name first (rename the existing `games`
+repository) and then rename this one. No code changes are needed for a rename:
+the build uses relative asset URLs and always packages the game under
+`rivals/`.
 
 The static game itself needs no secrets, and direct P2P online works from the
 Pages build with no extra service. The optional relay route needs the Node
