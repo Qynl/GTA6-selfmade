@@ -8,8 +8,9 @@ operator skins, skin tickets, a 20-tier Arena Pass and a daily rotating store.
 The separate training range keeps the 64 m shooting bays for movement and aim
 practice.
 
-The project is published as **QYNL Games**. The site root is a small games
-launcher and the game itself lives one level down at `/rivals/`.
+The project is published as **QYNL Games**. The site root is a two-game hub:
+RIVALS lives at `/rivals/` and the original open-world sandbox **Paradise Vice**
+lives at `/paradise-vice/`.
 
 Online 1v1 is serverless by default: two browsers connect directly over WebRTC
 and trade one short invite code each way, so the static build on GitHub Pages
@@ -28,8 +29,9 @@ pass progress live in this browser's `localStorage`.
 
 ## Play
 
-The game is a static Vite site. Open
-https://qynl.github.io/GTA6-selfmade/rivals/ and press the big **ARENA DUEL** card
+The games are a static Vite site. Open
+https://qynl.github.io/GamesFreebuff/ for the hub, or go straight to
+https://qynl.github.io/GamesFreebuff/rivals/ and press the big **ARENA DUEL** card
 for a local first-to-5 against the Arena bot, **ONLINE 1V1** for a direct
 WebRTC match, or **TRAINING RANGE** for the endless practice range. The lobby's
 LOCKER, STORE and PASS tabs hold the cosmetics and progression.
@@ -199,7 +201,7 @@ are tuned toward the reference gameplay rather than extracted from it.
 - Serverless WebRTC 1v1 (host-authoritative, unordered fast channel) plus the
   optional `ws` relay with server-arbitrated HP and round clocks
 - Deterministic, date-seeded store rotation and a localStorage economy
-- Static build with a relative base: the launcher and `/rivals/` work from any
+- Static build with a relative base: the hub and both games work from any
   GitHub Pages sub-path
 
 ## Development
@@ -209,20 +211,22 @@ npm install
 npm run dev        # http://localhost:3000
 npm run server     # online relay, separate terminal
 npm run build      # typecheck + build + package the site into dist/
-npm run preview    # serve the packaged site: / is the launcher, /rivals/ the game
+npm run preview    # serve the packaged site: / is the hub, /rivals/ and /paradise-vice/ the games
 ```
 
 ## Deploy to GitHub Pages
 
 The live site is served from the `gh-pages` branch:
 
-- launcher: https://qynl.github.io/GTA6-selfmade/
-- game: https://qynl.github.io/GTA6-selfmade/rivals/
+- hub: https://qynl.github.io/GamesFreebuff/
+- RIVALS: https://qynl.github.io/GamesFreebuff/rivals/
+- Paradise Vice: https://qynl.github.io/GamesFreebuff/paradise-vice/
 
 `npm run build` typechecks, builds the game and packages the site:
 
-- `dist/index.html` — the **QYNL Games** launcher at the site root
-- `dist/rivals/` — the game, with every asset relative to its own folder
+- `dist/index.html` — the **QYNL Games** hub at the site root
+- `dist/rivals/` — RIVALS, with every asset relative to its own folder
+- `dist/paradise-vice/` — the prebuilt Paradise Vice drop, copied from `site/paradise-vice/`
 - `dist/.nojekyll` — keeps Pages from running Jekyll over the build
 
 `.github/workflows/deploy.yml` runs that build on every push to `rivals-web`,
@@ -239,23 +243,13 @@ environment only permits the `gh-pages` branch.
 **The URL prefix**
 
 GitHub Pages serves a project site at
-`https://<user>.github.io/<repository>/`, so the prefix is the repository name.
-The intended `https://qynl.github.io/games/rivals/` needs a repository named
-`games`. `Qynl/games` already exists, has no Pages site, and carries other
-branches (`arena/*`, `creator`, `ChatgptCreator`), so do not rename or
-repurpose it without checking those branches first. There are two clean
-routes:
+`https://<user>.github.io/<repository>/`, so the current prefix is
+`GamesFreebuff`. The build uses relative asset URLs, so it works from any
+repository name.
 
-- **Move the project** to `Qynl/games`: publish the whole packaged `dist/`
-  (launcher at the root, game in `rivals/`) to that repository's Pages branch,
-  enable Pages there, and point this workflow at that repository. A one-time
-  upload is not enough; future pushes must publish there too.
-- **Free the name**: after confirming the existing `games` branches are safe,
-  rename that repository, then rename this one to `games`. The workflow follows
-  the repository name, so automatic deploys keep working.
-
-No code changes are needed for a rename: the build uses relative asset URLs and
-always packages the game under `rivals/`.
+`site/paradise-vice/` holds the prebuilt Paradise Vice drop from the
+`pages-publish` branch. The build copies it as-is; it does not rebuild that
+game.
 
 The static game itself needs no secrets, and direct P2P online works from the
 Pages build with no extra service. The optional relay route needs the Node

@@ -1,9 +1,10 @@
 /**
  * Package the GitHub Pages artifact.
  *
- * `vite build` writes the game to `dist/`. The public site is QYNL Games: a
- * launcher at `/` and the game one level down at `/rivals/`. Moving the whole
- * Vite output under `rivals/` keeps every `base: './'` asset URL intact.
+ * `vite build` writes RIVALS to `dist/`. The public site is QYNL Games: a hub
+ * at `/`, RIVALS one level down at `/rivals/`, and the prebuilt Paradise Vice
+ * at `/paradise-vice/`. Moving the Vite output under `rivals/` keeps every
+ * `base: './'` asset URL intact.
  */
 import { cp, mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';

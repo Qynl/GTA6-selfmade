@@ -7,7 +7,7 @@
     <title>QYNL Games — browser games, no installs</title>
     <meta
       name="description"
-      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS with real skin cases, hundreds of wraps, slide-jump movement and first-to-5 duels."
+      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, and PARADISE VICE, an original open-world crime sandbox. No downloads, no accounts."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -33,6 +33,9 @@
       *::before,
       *::after {
         box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
       }
       html,
       body {
@@ -60,6 +63,8 @@
         height: 100%;
         object-fit: cover;
         object-position: center 42%;
+        opacity: 0.7;
+        filter: saturate(0.85);
         transform: scale(1.02);
       }
       .bg i {
@@ -68,12 +73,12 @@
         background:
           linear-gradient(
             90deg,
-            rgba(5, 7, 11, 0.97) 0%,
-            rgba(5, 7, 11, 0.9) 32%,
-            rgba(5, 7, 11, 0.42) 62%,
-            rgba(5, 7, 11, 0.62) 100%
+            rgba(5, 7, 11, 0.98) 0%,
+            rgba(5, 7, 11, 0.9) 40%,
+            rgba(5, 7, 11, 0.55) 72%,
+            rgba(5, 7, 11, 0.78) 100%
           ),
-          linear-gradient(180deg, rgba(5, 7, 11, 0.85) 0%, rgba(5, 7, 11, 0.04) 30%, rgba(5, 7, 11, 0.62) 100%);
+          linear-gradient(180deg, rgba(5, 7, 11, 0.9) 0%, rgba(5, 7, 11, 0.24) 30%, rgba(5, 7, 11, 0.94) 100%);
       }
       .bg i::after {
         content: '';
@@ -84,11 +89,14 @@
       .shell {
         position: relative;
         z-index: 1;
+        width: 100%;
+        max-width: 1460px;
         min-height: 100dvh;
+        margin: 0 auto;
         display: flex;
         flex-direction: column;
-        padding: clamp(18px, 2.4vw, 30px) clamp(20px, 4.5vw, 68px) clamp(16px, 2.4vw, 26px);
-        gap: clamp(18px, 3vw, 38px);
+        gap: clamp(28px, 4vw, 54px);
+        padding: clamp(18px, 2.4vw, 30px) clamp(20px, 4.5vw, 68px) clamp(18px, 2.4vw, 26px);
       }
       .top {
         display: flex;
@@ -135,16 +143,15 @@
         border-color: var(--gold);
         outline: none;
       }
-      .hero {
-        flex: 1;
+      .intro {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(320px, 0.72fr);
-        align-items: center;
-        gap: clamp(28px, 5vw, 84px);
-        padding: clamp(4px, 2vw, 20px) 0;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: clamp(22px, 4vw, 64px);
+        padding-top: clamp(16px, 4vh, 48px);
       }
       .copy {
-        max-width: 600px;
+        max-width: 760px;
       }
       .kicker {
         display: inline-flex;
@@ -161,21 +168,21 @@
         background: var(--gold);
         display: inline-block;
       }
-      .copy h1 {
+      .intro h1 {
         margin: 18px 0 0;
-        font-size: clamp(40px, 6.1vw, 88px);
-        line-height: 0.94;
-        letter-spacing: -2.5px;
+        font-size: clamp(44px, 6.2vw, 94px);
+        line-height: 0.92;
+        letter-spacing: -2.8px;
         font-weight: 900;
         text-transform: uppercase;
       }
-      .copy h1 em {
+      .intro h1 em {
         font-style: normal;
         color: var(--gold);
         display: inline-block;
       }
       .lede {
-        max-width: 470px;
+        max-width: 540px;
         margin: 22px 0 0;
         font-size: clamp(13px, 1.15vw, 15px);
         line-height: 1.7;
@@ -186,7 +193,7 @@
         display: flex;
         flex-wrap: wrap;
         gap: 7px;
-        margin-top: 26px;
+        margin-top: 24px;
       }
       .chips span {
         border: 1px solid var(--line);
@@ -197,31 +204,80 @@
         letter-spacing: 1.8px;
         color: rgba(245, 241, 230, 0.72);
       }
+      .stats {
+        display: flex;
+        gap: clamp(20px, 3vw, 46px);
+        padding-bottom: 4px;
+      }
+      .stats div {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .stats b {
+        font-size: clamp(24px, 2.5vw, 36px);
+        font-weight: 900;
+        line-height: 1;
+      }
+      .stats span {
+        font-size: 8px;
+        font-weight: 800;
+        letter-spacing: 1.9px;
+        color: var(--muted);
+      }
+      .library {
+        margin-top: clamp(30px, 4.5vw, 56px);
+      }
+      .library-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 14px;
+        margin-bottom: 20px;
+      }
+      .library-head h2 {
+        margin: 0;
+        font-size: clamp(16px, 1.5vw, 20px);
+        font-weight: 900;
+        letter-spacing: 2.4px;
+        text-transform: uppercase;
+      }
+      .library-head span {
+        font-size: 8.5px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(16px, 2vw, 24px);
+      }
       .game {
         display: flex;
         flex-direction: column;
-        width: 100%;
-        max-width: 430px;
-        justify-self: end;
+        min-width: 0;
         border: 1px solid rgba(245, 241, 230, 0.2);
         border-radius: 18px;
         overflow: hidden;
-        background: rgba(8, 10, 15, 0.66);
+        background: rgba(8, 10, 15, 0.74);
         -webkit-backdrop-filter: blur(18px);
         backdrop-filter: blur(18px);
-        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
         transition: transform 0.35s, border-color 0.35s, box-shadow 0.35s;
       }
       .game:hover,
       .game:focus-visible {
         transform: translateY(-5px);
         border-color: rgba(255, 197, 49, 0.6);
-        box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 197, 49, 0.15);
+        box-shadow: 0 36px 90px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 197, 49, 0.15);
         outline: none;
       }
       .game-art {
         position: relative;
-        aspect-ratio: 16 / 10;
+        aspect-ratio: 16 / 9;
         overflow: hidden;
         background: #0b0d12;
       }
@@ -229,7 +285,6 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: 50% 16%;
         transition: transform 0.6s;
       }
       .game:hover .game-art img {
@@ -239,7 +294,7 @@
         content: '';
         position: absolute;
         inset: 0;
-        background: linear-gradient(180deg, transparent 45%, rgba(8, 10, 15, 0.85) 100%);
+        background: linear-gradient(180deg, transparent 45%, rgba(8, 10, 15, 0.78) 100%);
       }
       .live {
         position: absolute;
@@ -272,12 +327,13 @@
         font-size: 8.5px;
         letter-spacing: 1.7px;
         font-weight: 800;
-        color: rgba(245, 241, 230, 0.72);
+        color: rgba(245, 241, 230, 0.78);
       }
       .game-body {
-        padding: 20px 22px 22px;
         display: flex;
         flex-direction: column;
+        flex: 1;
+        padding: clamp(18px, 1.8vw, 24px);
       }
       .game-kicker {
         font-size: 8px;
@@ -285,14 +341,14 @@
         letter-spacing: 2.4px;
         color: var(--gold);
       }
-      .game h2 {
+      .game h3 {
         margin: 8px 0 0;
-        font-size: clamp(28px, 2.6vw, 38px);
+        font-size: clamp(24px, 2.2vw, 34px);
         font-weight: 900;
-        letter-spacing: 1px;
+        letter-spacing: 0.6px;
         line-height: 1;
       }
-      .game h2 span {
+      .game h3 span {
         color: var(--gold);
       }
       .game p {
@@ -346,44 +402,51 @@
       .game:focus-visible .play i {
         transform: translateX(3px);
       }
-      .ticker {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        border-top: 1px solid var(--line);
-        border-bottom: 1px solid var(--line);
-        padding: 14px 0;
-      }
-      .ticker div {
+      .next {
+        margin-top: clamp(16px, 2vw, 24px);
         display: flex;
-        align-items: baseline;
-        gap: 8px;
-        padding: 0 18px;
-        border-left: 1px solid var(--line);
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        border: 1px dashed rgba(245, 241, 230, 0.24);
+        border-radius: 14px;
+        padding: 16px 20px;
+        background: rgba(8, 10, 15, 0.36);
       }
-      .ticker div:first-child {
-        border-left: 0;
-        padding-left: 0;
+      .next > div {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
       }
-      .ticker b {
-        font-size: clamp(20px, 2.1vw, 28px);
-        font-weight: 900;
-        color: var(--paper);
-      }
-      .ticker span {
-        font-size: 8px;
+      .next b {
+        font-size: clamp(13px, 1.1vw, 15px);
         font-weight: 800;
-        letter-spacing: 1.8px;
+        letter-spacing: 0.2px;
+      }
+      .next > span {
+        font-size: 8.5px;
+        font-weight: 800;
+        letter-spacing: 2px;
         color: var(--muted);
+        white-space: nowrap;
       }
       .foot {
         display: flex;
         justify-content: space-between;
         gap: 16px;
         flex-wrap: wrap;
-        font-size: 9px;
-        letter-spacing: 1.6px;
+        margin-top: auto;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        font-size: 8.5px;
+        line-height: 1.7;
+        letter-spacing: 1.5px;
         font-weight: 700;
-        color: rgba(245, 241, 230, 0.6);
+        color: rgba(245, 241, 230, 0.52);
+      }
+      .foot span:first-child {
+        max-width: 900px;
       }
       @keyframes pulse {
         0%,
@@ -404,61 +467,49 @@
           transform: none;
         }
       }
-      .copy > *,
+      .intro > *,
       .game,
-      .ticker,
+      .next,
       .foot {
         animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
       }
-      .copy > :nth-child(2) {
-        animation-delay: 0.05s;
+      .intro > :nth-child(2) {
+        animation-delay: 0.08s;
       }
-      .copy > :nth-child(3) {
-        animation-delay: 0.1s;
-      }
-      .copy > :nth-child(4) {
-        animation-delay: 0.15s;
-      }
-      .game {
+      .game:nth-child(1) {
         animation-delay: 0.12s;
       }
-      .ticker {
-        animation-delay: 0.2s;
+      .game:nth-child(2) {
+        animation-delay: 0.18s;
       }
-      .foot {
+      .next {
         animation-delay: 0.24s;
       }
-      @media (max-width: 900px) {
-        .hero {
+      .foot {
+        animation-delay: 0.3s;
+      }
+      @media (max-width: 960px) {
+        .intro {
           grid-template-columns: 1fr;
           align-items: start;
-          gap: 28px;
-          padding: 8px 0 0;
         }
-        .copy {
-          max-width: none;
-        }
-        .copy h1 {
-          font-size: clamp(40px, 11vw, 64px);
+        .intro h1 {
+          font-size: clamp(42px, 10vw, 72px);
           letter-spacing: -2px;
         }
-        .game {
-          justify-self: start;
-          max-width: none;
+        .stats {
+          padding-top: 4px;
+        }
+      }
+      @media (max-width: 760px) {
+        .grid {
+          grid-template-columns: 1fr;
         }
         .game-art {
           aspect-ratio: 16 / 9;
         }
-        .ticker {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 14px 0;
-        }
-        .ticker div:nth-child(3) {
-          border-left: 0;
-          padding-left: 0;
-        }
-        .top-note {
-          display: none;
+        .foot span:first-child {
+          max-width: none;
         }
       }
       @media (max-width: 560px) {
@@ -471,11 +522,8 @@
         .mark {
           font-size: 16px;
         }
-        .mark span {
-          letter-spacing: 3px;
-        }
-        .copy h1 {
-          font-size: clamp(36px, 12.4vw, 54px);
+        .intro h1 {
+          font-size: clamp(38px, 12.4vw, 56px);
         }
         .lede {
           font-size: 12.5px;
@@ -483,15 +531,23 @@
         .chips span {
           font-size: 8px;
         }
+        .stats {
+          gap: 22px;
+        }
         .game-body {
           padding: 18px;
         }
+        .next {
+          padding: 14px 16px;
+        }
         .foot {
-          font-size: 9px;
-          line-height: 1.7;
+          font-size: 8px;
         }
       }
       @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
         *,
         *::before,
         *::after {
@@ -502,7 +558,7 @@
     </style>
   </head>
   <body>
-    <!-- QYNL Games launcher. The game is packaged one level down at /rivals/. -->
+    <!-- QYNL Games hub. RIVALS lives at /rivals/, Paradise Vice at /paradise-vice/. -->
     <div class="bg" aria-hidden="true">
       <img src="./rivals/art/home-bg.jpg" alt="" />
       <i></i>
@@ -511,64 +567,109 @@
     <div class="shell">
       <header class="top">
         <a class="mark" href="./" aria-label="QYNL Games home">QYNL<span>GAMES</span></a>
-        <div class="top-right">
-          <span class="top-note">BROWSER GAMES · NO INSTALLS</span>
+        <nav class="top-right" aria-label="Site links">
+          <a class="top-link" href="#library">LIBRARY</a>
           <a class="top-link" href="https://github.com/Qynl" target="_blank" rel="noreferrer">GITHUB ↗</a>
-        </div>
+        </nav>
       </header>
 
-      <main class="hero">
-        <div class="copy">
-          <span class="kicker"><i></i>QYNL GAMES · THE LIBRARY</span>
-          <h1>Games that<br /><em>load instantly.</em></h1>
-          <p class="lede">
-            A small browser arcade with hand-built games. No downloads, no accounts, no launcher — pick a game
-            and it runs in the tab.
-          </p>
-          <div class="chips">
-            <span>3D IN THE BROWSER</span>
-            <span>ORIGINAL ART &amp; AUDIO</span>
-            <span>FAN-MADE</span>
-          </div>
-        </div>
-
-        <a class="game" href="./rivals/" aria-label="Play RIVALS">
-          <div class="game-art">
-            <img
-              src="./rivals/art/home-agent.jpg"
-              alt="RIVALS operator in white and gold armour holding a gold rifle"
-            />
-            <span class="live"><i></i>LIVE</span>
-            <span class="season">SEASON 01 · CLOUDBREAK</span>
-          </div>
-          <div class="game-body">
-            <span class="game-kicker">ARENA FPS · 1V1</span>
-            <h2 aria-label="RIVALS">RIV<span>Λ</span>LS</h2>
-            <p>
-              White-grid Arena duels, slide-jump movement, scoped sniping and a full-screen Armory with real skin
-              cases and hundreds of wraps.
+      <main>
+        <section class="intro" aria-labelledby="hub-title">
+          <div class="copy">
+            <span class="kicker"><i></i>QYNL GAMES · THE LIBRARY</span>
+            <h1 id="hub-title">Two worlds.<br /><em>One tab.</em></h1>
+            <p class="lede">
+              Hand-built browser games. No downloads, no accounts. Pick a world and it runs in the tab.
             </p>
-            <ul class="tags">
-              <li>SKINS</li>
-              <li>CASES</li>
-              <li>WRAPS</li>
-              <li>MASTERY</li>
-            </ul>
-            <span class="play">PLAY RIVALS <i>→</i></span>
+            <div class="chips">
+              <span>3D IN THE BROWSER</span>
+              <span>ORIGINAL ART &amp; AUDIO</span>
+              <span>FAN-MADE</span>
+            </div>
           </div>
-        </a>
+          <div class="stats" aria-label="Library facts">
+            <div><b>02</b><span>GAMES</span></div>
+            <div><b>0</b><span>INSTALLS</span></div>
+            <div><b>100%</b><span>IN BROWSER</span></div>
+          </div>
+        </section>
+
+        <section class="library" id="library" aria-labelledby="library-title">
+          <div class="library-head">
+            <h2 id="library-title">The library</h2>
+            <span>2 PLAYABLE · MORE SOON</span>
+          </div>
+
+          <div class="grid">
+            <a class="game" href="./rivals/" aria-label="Play RIVALS">
+              <div class="game-art">
+                <img
+                  src="./rivals/art/home-agent.jpg"
+                  style="object-position: 50% 18%"
+                  alt="RIVALS operator in white and gold armour holding a gold rifle"
+                />
+                <span class="live"><i></i>LIVE</span>
+                <span class="season">SEASON 01 · CLOUDBREAK</span>
+              </div>
+              <div class="game-body">
+                <span class="game-kicker">ARENA FPS · 1V1</span>
+                <h3 aria-label="RIVALS">RIV<span>Λ</span>LS</h3>
+                <p>
+                  White-grid Arena duels, slide-jump movement, scoped sniping and a full-screen Armory with skin
+                  cases and hundreds of wraps.
+                </p>
+                <ul class="tags">
+                  <li>ARENA</li>
+                  <li>SKINS</li>
+                  <li>1V1</li>
+                  <li>MOVEMENT</li>
+                </ul>
+                <span class="play">PLAY RIVALS <i>→</i></span>
+              </div>
+            </a>
+
+            <a class="game" href="./paradise-vice/" aria-label="Play Paradise Vice">
+              <div class="game-art">
+                <img
+                  src="./paradise-vice/loading/panel-boulevard.jpg"
+                  alt="Paradise Vice couple beside a red convertible on a neon palm-lined boulevard"
+                />
+                <span class="live"><i></i>LIVE</span>
+                <span class="season">LEONIDA COAST · 2026</span>
+              </div>
+              <div class="game-body">
+                <span class="game-kicker">OPEN-WORLD CRIME · SANDBOX</span>
+                <h3>PARADISE VICE</h3>
+                <p>
+                  A neon tropical city at 1:1 scale. Drive the coast, take contracts and explore a hand-built open
+                  world in the browser.
+                </p>
+                <ul class="tags">
+                  <li>OPEN WORLD</li>
+                  <li>DRIVING</li>
+                  <li>CRIME</li>
+                  <li>FREE ROAM</li>
+                </ul>
+                <span class="play">PLAY PARADISE VICE <i>→</i></span>
+              </div>
+            </a>
+          </div>
+
+          <div class="next">
+            <div>
+              <span class="kicker">NEXT DROP</span>
+              <b>More games are in the workshop.</b>
+            </div>
+            <span>CHECK BACK SOON</span>
+          </div>
+        </section>
       </main>
 
-      <!-- Exact catalogue counts mirror src/core/armory.ts; the meta and card copy stay approximate on purpose. -->
-      <div class="ticker" aria-label="RIVALS content at a glance">
-        <div><b>145</b><span>CASE SKINS</span></div>
-        <div><b>352</b><span>WRAPS</span></div>
-        <div><b>3</b><span>SKIN CASES</span></div>
-        <div><b>10</b><span>WEAPONS</span></div>
-      </div>
-
       <footer class="foot">
-        <span>FAN-MADE · NOT AFFILIATED WITH ROBLOX CORPORATION OR THE RIVALS DEVELOPERS</span>
+        <span>
+          FAN-MADE · NOT AFFILIATED WITH ROBLOX CORPORATION, THE RIVALS DEVELOPERS, ROCKSTAR GAMES OR TAKE-TWO
+          INTERACTIVE.
+        </span>
         <span>QYNL GAMES · 2026</span>
       </footer>
     </div>
