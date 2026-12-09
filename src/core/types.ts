@@ -103,6 +103,19 @@ export interface WeaponStats {
   /** Sniper-style scope overlay. */
   scoped: boolean;
   meleeRange?: number;
+  /** Slow round that travels through the world instead of a hitscan ray. */
+  projectile?: 'arrow' | 'bolt' | 'ball' | 'rocket' | 'flare';
+  /** Projectile launch speed, metres/second. */
+  projectileSpeed?: number;
+  /** Downward acceleration on the projectile, m/s². 0 keeps it flat. */
+  projectileGravity?: number;
+  /** Tracer tint and width, so each weapon reads at a glance. */
+  tracerColor?: number;
+  tracerWidth?: number;
+  /** Muzzle-flash size multiplier. */
+  muzzleScale?: number;
+  /** Scythe-style upward dash while airborne (one per airtime). */
+  airDash?: boolean;
   description: string;
 }
 

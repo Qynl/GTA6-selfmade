@@ -173,9 +173,221 @@ function building(
 
 /** A blocky tree: collision trunk, non-colliding canopy for the read. */
 function tree(out: BoxDef[], x: number, z: number, s = 1): void {
-  block(out, x, z, 0.45 * s, 0.45 * s, 3.1 * s, 'brick');
-  block(out, x, z, 2.5 * s, 2.5 * s, 1.5 * s, 'grass', 3.0 * s, { collide: false });
-  block(out, x, z, 1.5 * s, 1.5 * s, 1.1 * s, 'grass', 4.4 * s, { collide: false, rot: [0, 0.6, 0] });
+  // A large UV scale samples only a small patch of the brick/bark texture, so
+  // the trunk reads as solid bark rather than a miniature brick column.
+  block(out, x, z, 0.45 * s, 0.45 * s, 3.1 * s, 'brick', 0, { uv: 6 });
+  block(out, x, z, 2.5 * s, 2.5 * s, 1.5 * s, 'grass', 3.0 * s, { collide: false, uv: 8 });
+  block(out, x, z, 1.5 * s, 1.5 * s, 1.1 * s, 'grass', 4.4 * s, { collide: false, uv: 8, rot: [0, 0.6, 0] });
+}
+
+/**
+ * A straight run of steps. Every rise is 0.36 m or less, so the controller
+ * walks up without a jump and bots path over it. `toward` is the high end.
+ * The outer side gets a stepped parapet; the inner side stays open.
+ */
+function stairsRun(
+  out: BoxDef[],
+  x: number,
+  z: number,
+  width: number,
+  run: number,
+  rise: number,
+  y0 = 0,
+  mat: MatKind = 'stone',
+  toward: 'neg' | 'pos' = 'neg',
+  parapet: 'neg' | 'pos' | null = null,
+): void {
+  const n = Math.max(2, Math.ceil(rise / 0.36));
+  const stepRun = run / n;
+  const stepRise = rise / n;
+  for (let i = 0; i < n; i++) {
+    const h = (i + 1) * stepRise;
+    const zz = toward === 'neg'
+      ? z + run / 2 - (i + 0.5) * stepRun
+      : z - run / 2 + (i + 0.5) * stepRun;
+    block(out, x, zz, width, stepRun + 0.03, h, mat, y0);
+    if (parapet) {
+      const px = parapet === 'neg' ? x - width / 2 + 0.09 : x + width / 2 - 0.09;
+      block(out, px, zz, 0.18, stepRun + 0.03, h + 0.95, mat, y0);
+    }
+  }
+}
+
+/** Thin metal top rail with posts. Collides, so you cannot walk off a catwalk. */
+function railing(
+  out: BoxDef[],
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  y: number,
+  mat: MatKind = 'metal',
+): void {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.2) return;
+  const yaw = -Math.atan2(dz, dx);
+  box(out, [(x0 + x1) / 2, y + 1.0, (z0 + z1) / 2], [len, 0.08, 0.08], mat, {
+    rot: [0, yaw, 0],
+    collide: true,
+  });
+  box(out, [(x0 + x1) / 2, y + 0.52, (z0 + z1) / 2], [len, 0.05, 0.05], mat, {
+    rot: [0, yaw, 0],
+    collide: false,
+  });
+  const posts = Math.max(2, Math.ceil(len / 2.2));
+  for (let i = 0; i <= posts; i++) {
+    const t = i / posts;
+    box(out, [x0 + dx * t, y + 0.5, z0 + dz * t], [0.08, 1.0, 0.08], mat, { collide: false });
+  }
+}
+
+/** Four-sided railing around a platform edge. */
+function railBox(
+  out: BoxDef[],
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  y: number,
+  mat: MatKind = 'metal',
+): void {
+  railing(out, x - w / 2, z - d / 2, x + w / 2, z - d / 2, y, mat);
+  railing(out, x - w / 2, z + d / 2, x + w / 2, z + d / 2, y, mat);
+  railing(out, x - w / 2, z - d / 2, x - w / 2, z + d / 2, y, mat);
+  railing(out, x + w / 2, z - d / 2, x + w / 2, z + d / 2, y, mat);
+}
+
+/** A street lamp: pole, short arm and an emissive head. */
+function lampPost(out: BoxDef[], x: number, z: number, h = 5.2, arm = 1.3): void {
+  block(out, x, z, 0.22, 0.22, h, 'metal');
+  block(out, x + arm / 2, z, arm, 0.16, 0.16, 'metal', h - 0.2, { collide: false });
+  block(out, x + arm, z, 0.46, 0.34, 0.2, 'pad', h - 0.14, { collide: false, glow: 1 });
+}
+
+/** Traffic light on a corner, facing the junction. */
+function trafficLight(out: BoxDef[], x: number, z: number, armX: number, armZ: number): void {
+  block(out, x, z, 0.24, 0.24, 4.6, 'metal');
+  const ax = x + armX / 2;
+  const az = z + armZ / 2;
+  block(out, ax, az, Math.abs(armX) + 0.16, 0.14, 0.14, 'metal', 4.4, { collide: false });
+  const hx = x + armX;
+  const hz = z + armZ;
+  block(out, hx, hz, 0.42, 0.34, 1.05, 'arenaDark', 3.2, { collide: false });
+  for (let i = 0; i < 3; i++) {
+    block(out, hx, hz, 0.2, 0.06, 0.2, i === 2 ? 'pad' : 'trim', 3.32 + i * 0.31, {
+      collide: false,
+      glow: i === 2 ? 1 : 0,
+    });
+  }
+}
+
+/** A box truck: cab, cargo box, wheels. Cover you can slide under? No, over. */
+function truck(out: BoxDef[], x: number, z: number, rot: number): void {
+  box(out, [x, 1.55, z], [5.2, 2.3, 2.3], 'tile', { rot: [0, rot, 0] });
+  box(out, [x, 2.65, z], [5.1, 0.12, 2.2], 'trim', { rot: [0, rot, 0], collide: false });
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  const cabX = x + 3.2 * c;
+  const cabZ = z - 3.2 * s;
+  box(out, [cabX, 1.15, cabZ], [2.0, 1.7, 2.1], 'metal', { rot: [0, rot, 0] });
+  box(out, [cabX, 1.75, cabZ], [1.0, 0.7, 2.0], 'glass', { rot: [0, rot, 0], collide: false });
+  for (const [dx, dz] of [
+    [-1.9, -1.1],
+    [1.7, -1.1],
+    [-1.9, 1.1],
+    [1.7, 1.1],
+    [3.4, -1.1],
+    [3.4, 1.1],
+  ] as Array<[number, number]>) {
+    box(out, [x + dx * c + dz * s, 0.5, z - dx * s + dz * c], [0.86, 1.0, 0.3], 'arenaDark', {
+      rot: [0, rot, 0],
+      collide: false,
+    });
+  }
+}
+
+/**
+ * A landscape sign panel, built as a canvas texture at decor time. Cheap (one
+ * 512 px canvas) and it gives each map a readable name from the spawn.
+ */
+function addSign(
+  group: THREE.Group,
+  text: string,
+  sub: string,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  w: number,
+  h: number,
+  bg: string,
+  fg: string,
+): void {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+  if (!g) return;
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 256);
+  g.strokeStyle = fg;
+  g.lineWidth = 10;
+  g.strokeRect(14, 14, 484, 228);
+  g.fillStyle = fg;
+  g.font = 'bold 74px "Trebuchet MS", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 106);
+  g.font = 'bold 28px "Trebuchet MS", Arial, sans-serif';
+  g.globalAlpha = 0.7;
+  g.fillText(sub, 256, 178);
+  g.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false }),
+  );
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  mesh.name = `sign-${text}`;
+  group.add(mesh);
+}
+
+/** Two posts and a frame for a landscape billboard. The panel is a decor sign. */
+function billboardFrame(out: BoxDef[], x: number, z: number, w: number): void {
+  for (const s of [-1, 1]) {
+    block(out, x + s * (w / 2 - 0.4), z, 0.32, 0.32, 7.0, 'metal');
+  }
+  block(out, x, z, w + 0.5, 0.24, 0.24, 'metal', 3.6, { collide: false });
+  block(out, x, z, w + 0.5, 0.24, 0.24, 'metal', 7.2, { collide: false });
+  for (const s of [-1, 1]) {
+    block(out, x + s * (w / 2 + 0.1), z, 0.24, 0.24, 3.8, 'metal', 3.6, { collide: false });
+  }
+}
+
+/**
+ * Local light rig for one open-air map. It lives inside the map group, so it
+ * switches off with the group when another map is selected. Low intensities:
+ * the shared sky already lights the map; this only adds mood and lamp pools.
+ */
+function addThemeLights(
+  group: THREE.Group,
+  sky: number,
+  ground: number,
+  spots: Array<[number, number, number, number, number]>,
+): void {
+  const hemi = new THREE.HemisphereLight(sky, ground, 0.16);
+  hemi.position.set(0, 26, 0);
+  group.add(hemi);
+  for (const [x, y, z, intensity, color] of spots) {
+    const light = new THREE.PointLight(color, intensity, 24, 2);
+    light.position.set(x, y, z);
+    group.add(light);
+  }
 }
 
 /** A parked car: coloured body, dark glass cabin, four dark wheels. */
@@ -231,13 +443,37 @@ export function crossroadsLayout(): BoxDef[] {
     }
   }
 
-  // Central plaza: a low planter with a tree, and a stone bench ring.
-  block(out, 0, 0, 7.2, 7.2, 0.42, 'stone');
-  block(out, 0, 0, 5.4, 5.4, 0.5, 'grass', 0.42, { collide: false });
-  tree(out, 0, 0, 1.25);
+  // Central plaza: a real two-tier fountain. The rim is cover; the water is a
+  // landmark you can call out from either spawn, and the open ring around it
+  // keeps the crossing clear.
+  block(out, 0, 0, 7.6, 7.6, 0.4, 'stone');
+  // Rim walls, 0.55 m above the plinth.
+  block(out, 0, -3.5, 7.6, 0.6, 0.55, 'stone', 0.4);
+  block(out, 0, 3.5, 7.6, 0.6, 0.55, 'stone', 0.4);
+  block(out, -3.5, 0, 0.6, 6.4, 0.55, 'stone', 0.4);
+  block(out, 3.5, 0, 0.6, 6.4, 0.55, 'stone', 0.4);
+  block(out, 0, 0, 6.4, 6.4, 0.34, 'water', 0.4, { collide: false });
+  // Centrepiece: a stone pedestal and two bowls.
+  block(out, 0, 0, 1.5, 1.5, 1.0, 'stone', 0.4);
+  block(out, 0, 0, 2.9, 2.9, 0.18, 'stone', 1.4);
+  block(out, 0, 0, 0.8, 0.8, 0.8, 'stone', 1.58);
+  block(out, 0, 0, 1.8, 1.8, 0.14, 'stone', 2.38);
   for (const s of [-1, 1]) {
-    block(out, s * 3.05, 0, 0.55, 4.4, 0.9, 'stone');
-    block(out, 0, s * 3.05, 4.4, 0.55, 0.9, 'stone');
+    block(out, s * 1.2, 0, 0.1, 0.1, 1.0, 'glass', 2.45, { collide: false });
+    block(out, 0, s * 1.2, 0.1, 0.1, 1.0, 'glass', 2.45, { collide: false });
+  }
+  // Bench ring and four plaza trees.
+  for (const s of [-1, 1]) {
+    block(out, s * 5.0, 0, 2.6, 0.7, 0.55, 'stone');
+    block(out, 0, s * 5.0, 0.7, 2.6, 0.55, 'stone');
+  }
+  for (const [tx, tz] of [
+    [-5.6, -5.6],
+    [5.6, -5.6],
+    [-5.6, 5.6],
+    [5.6, 5.6],
+  ] as Array<[number, number]>) {
+    tree(out, tx, tz, 0.8);
   }
 
   // Four corner buildings. Brick on the north side, stone on the south, so the
@@ -266,14 +502,59 @@ export function crossroadsLayout(): BoxDef[] {
       block(out, cx + sx * 4.2, cz - sz * 6.2, 2.6, 1.4, 0.7, 'stone');
       block(out, cx + sx * 4.2, cz - sz * 6.2, 2.2, 1.0, 0.3, 'grass', 0.7, { collide: false });
       tree(out, cx + sx * 4.2, cz - sz * 6.2, 0.72);
+      // Rooftop clutter: an AC unit and a crate. Both are cover up there.
+      block(out, cx + sx * 1.8, cz + sz * 2.4, 2.4, 1.5, 1.1, 'metal', 6.4);
+      block(out, cx - sx * 2.8, cz - sz * 2.6, 1.4, 1.4, 1.2, 'arenaDark', 6.4);
+      block(out, cx - sx * 2.8, cz - sz * 2.6, 1.5, 1.5, 0.08, 'trim', 7.6, { collide: false });
     }
   }
 
-  // Parked cars: cover on the road, never blocking the crossing.
+  // Two rooftop routes, one beside each spawn. A stepped stone stair on the
+  // outer edge climbs to a roof at 6.4 m; the stair is 0.36 m per step so it
+  // is a route, not a wall. The other two roofs get a water tank and vents.
+  stairsRun(out, -19.0, -12.2, 1.8, 8.8, 6.4, 0, 'stone', 'neg', 'neg');
+  block(out, -19.0, -16.9, 1.8, 1.4, 6.55, 'stone', 0, { uv: 2 });
+  stairsRun(out, 19.0, 12.2, 1.8, 8.8, 6.4, 0, 'stone', 'pos', 'pos');
+  block(out, 19.0, 16.9, 1.8, 1.4, 6.55, 'stone', 0, { uv: 2 });
+  // Water tank on the north-west roof (landmark seen from the south spawn).
+  block(out, -13.1, 15.0, 2.6, 2.6, 1.8, 'metal', 6.4);
+  block(out, -13.1, 15.0, 2.8, 2.8, 0.14, 'trim', 8.2, { collide: false });
+  for (const s of [-1, 1]) {
+    block(out, -13.1 + s * 0.9, 13.9, 0.22, 0.22, 1.4, 'metal', 6.4);
+  }
+  // Stair landing markers, so the route reads from the ground.
+  for (const s of [-1, 1]) {
+    block(out, s * 19.0, s * 6.9, 1.8, 0.22, 0.06, 'pad', 0.02, { collide: false, glow: 1 });
+  }
+
+  // Bus shelters on the grass verges, clear of the road and the crossing.
+  for (const s of [-1, 1]) {
+    const bx = s * 10.6;
+    for (const bz of [-3.2, 3.2]) {
+      block(out, bx, bz, 3.4, 0.18, 2.5, 'metal', 0, { collide: false });
+      block(out, bx, bz, 3.6, 1.8, 0.14, 'roof', 2.55);
+      block(out, bx, bz + 0.9, 2.8, 0.6, 0.45, 'stone');
+      for (const px of [-1.6, 1.6]) {
+        block(out, bx + px, bz, 0.14, 0.14, 2.6, 'metal');
+      }
+    }
+  }
+
+  // Parked cars: cover on the road, never blocking the crossing. The truck is
+  // the north-road landmark; the centre lane stays open on both approaches.
   car(out, 0, 5.4, 0, 'red');
   car(out, -5.6, 0, Math.PI / 2, 'metal');
   car(out, 5.4, -8.6, 0, 'accent');
   car(out, -13.4, 9.2, 0.18, 'arenaDark');
+  truck(out, 3.0, 12.8, 0);
+  // Jersey barriers shape a slide lane on each approach, with a 5 m gap in the
+  // middle. They are low enough to slide-jump over and high enough for cover.
+  for (const sz of [-1, 1]) {
+    for (const sx of [-1, 1]) {
+      block(out, sx * 4.6, sz * 10.6, 3.2, 0.7, 0.95, 'stone');
+      block(out, sx * 4.6, sz * 10.6, 3.3, 0.8, 0.12, 'trim', 0.95, { collide: false });
+    }
+  }
 
   // Street trees on the grass verges.
   for (const [tx, tz] of [
@@ -302,17 +583,36 @@ export function crossroadsLayout(): BoxDef[] {
     block(out, s * (CROSS_HALF - 0.5), 0, 0.9, 14.6, 0.9, 'stone');
   }
 
-  // Street lamps at the corners of the intersection.
-  for (const [lx, lz] of [
-    [-9.6, -9.6],
-    [9.6, -9.6],
-    [-9.6, 9.6],
-    [9.6, 9.6],
-  ] as Array<[number, number]>) {
-    block(out, lx, lz, 0.24, 0.24, 5.4, 'metal');
-    block(out, lx, lz, 1.4, 0.24, 0.24, 'metal', 5.2, { collide: false });
-    block(out, lx, lz, 0.5, 0.5, 0.24, 'accent', 5.0, { collide: false });
+  // Street lamps and traffic lights at the intersection. The lamps aim into
+  // the road so the crossing reads at night-lit contrast without fog.
+  for (const [lx, lz, dir] of [
+    [-9.6, -9.6, 1],
+    [9.6, -9.6, -1],
+    [-9.6, 9.6, 1],
+    [9.6, 9.6, -1],
+  ] as Array<[number, number, number]>) {
+    lampPost(out, lx, lz, 5.4, dir * 1.3);
   }
+  for (const [tx, tz] of [
+    [-7.9, -7.9],
+    [7.9, -7.9],
+    [-7.9, 7.9],
+    [7.9, 7.9],
+  ] as Array<[number, number]>) {
+    trafficLight(out, tx, tz, tx > 0 ? -2.4 : 2.4, 0);
+  }
+  // Four road lamps on the long approaches.
+  for (const [lx, lz] of [
+    [-10.2, 15.2],
+    [10.2, -15.2],
+    [-10.2, -15.2],
+    [10.2, 15.2],
+  ] as Array<[number, number]>) {
+    lampPost(out, lx, lz, 5.0, lx > 0 ? -1.2 : 1.2);
+  }
+  // Map billboard on the north edge, facing the south spawn. The panel is a
+  // decor sign; the frame and posts are real collision.
+  billboardFrame(out, -9.0, 21.3, 9.0);
 
   return out;
 }
@@ -416,11 +716,73 @@ export function docksLayout(): BoxDef[] {
   for (const [x, z, m, y] of containers) {
     block(out, x, z, 6.2, 2.6, 2.5, m, y);
     block(out, x, z, 6.3, 0.2, 0.14, 'trim', y + 2.48, { collide: false });
+    // Container detail: a door end, two side rails and the corner castings.
+    // Purely visual, but it is the difference between a coloured box and a
+    // shipping container at ten metres.
+    box(out, [x + 3.13, y + 1.3, z], [0.1, 2.3, 2.4], 'trim', { collide: false });
+    for (const sz of [-1, 1]) {
+      box(out, [x, y + 0.28, z + sz * 1.33], [6.2, 0.09, 0.09], 'trim', { collide: false });
+      box(out, [x, y + 2.22, z + sz * 1.33], [6.2, 0.09, 0.09], 'trim', { collide: false });
+      box(out, [x - 2.98, y + 1.25, z + sz * 1.25], [0.14, 2.5, 0.14], 'trim', { collide: false });
+    }
   }
   // Crate stairs beside each stack.
   for (const s of [-1, 1]) {
     block(out, s * 4.9, 6.8, 1.5, 1.5, 0.7, 'arenaDark');
     block(out, s * 4.9, 7.8, 1.5, 1.5, 1.35, 'arenaDark');
+  }
+
+  /* --------------------------------------------------- rooftop container run */
+  // The quay's high route: a stair on the outer edge of each north warehouse
+  // climbs to the roof (5.9 m), and a railed catwalk spans the central gap so
+  // both roof pairs connect. It is the answer to the containers below.
+  for (const sx of [-1, 1]) {
+    stairsRun(out, sx * 19.3, 9.4, 1.8, 8.4, 5.9, 0, 'stone', 'pos', sx > 0 ? 'pos' : 'neg');
+    // Catwalk between the north and south warehouse roofs.
+    block(out, sx * 13.2, 0, 1.7, 12.0, 0.22, 'metal', 5.68);
+    block(out, sx * 13.2, 0, 1.9, 12.2, 0.08, 'trim', 5.9, { collide: false });
+    railing(out, sx * 12.35, -6, sx * 12.35, 6, 5.9);
+    railing(out, sx * 14.05, -6, sx * 14.05, 6, 5.9);
+    for (const sz of [-1, 1]) {
+      block(out, sx * 13.2, sz * 4.0, 0.34, 0.34, 5.68, 'metal');
+    }
+    // Roof cover: a vent block and a crate on each roof, so the high ground
+    // has a fight on it instead of a clean sniping line.
+    for (const sz of [-1, 1]) {
+      block(out, sx * 13.2 + sx * 1.9, sz * 9.8, 2.4, 1.6, 1.2, 'metal', 5.9);
+      block(out, sx * 13.2 - sx * 2.2, sz * 11.6, 1.4, 1.4, 1.1, 'arenaDark', 5.9);
+    }
+    // Ladder rungs on the roof end (decor only).
+    for (let i = 0; i < 6; i++) {
+      box(out, [sx * 19.0, 0.6 + i * 0.9, 12.9], [0.7, 0.08, 0.08], 'trim', { collide: false });
+    }
+  }
+
+  // Loading-dock props: a forklift and two pallet stacks, all real cover.
+  block(out, -13.4, -1.6, 2.2, 1.4, 1.5, 'accent');
+  block(out, -13.4, -0.7, 0.24, 0.24, 2.6, 'metal');
+  block(out, -13.4, -1.6, 0.3, 0.3, 0.5, 'arenaDark', 1.5, { collide: false });
+  for (const s of [-1, 1]) {
+    block(out, -15.6 + s * 1.6, 2.9, 1.3, 1.2, 0.55, 'roof');
+    block(out, -15.6 + s * 1.6, 2.9, 1.2, 1.1, 0.5, 'arenaDark', 0.55);
+  }
+  // Mooring line posts along the quay front.
+  for (let i = -3; i <= 3; i++) {
+    for (const s of [-1, 1]) {
+      block(out, i * 6.0, s * 15.1, 0.34, 0.34, 0.72, 'arenaDark');
+      box(out, [i * 6.0, 0.74, s * 15.1], [0.44, 0.06, 0.44], 'trim', { collide: false });
+    }
+  }
+  // Dock lamps, warm pools on the working apron.
+  for (const [lx, lz] of [
+    [-4.0, 15.2],
+    [4.0, 15.2],
+    [-4.0, -15.2],
+    [4.0, -15.2],
+    [19.6, 2.0],
+    [-19.6, -2.0],
+  ] as Array<[number, number]>) {
+    lampPost(out, lx, lz, 5.0, lx > 0 ? -1.2 : 1.2);
   }
 
   // Harbour crane: tower, boom, cable and hook. It stands in the open gap
@@ -431,12 +793,26 @@ export function docksLayout(): BoxDef[] {
   box(out, [7.9, 14.2, 0], [1.6, 1.2, 1.8], 'arenaDark', { collide: false });
   box(out, [7.9, 9.6, 0], [0.08, 8.6, 0.08], 'metal', { collide: false });
   block(out, 7.9, 0, 0.7, 0.7, 0.7, 'metal', 5.0, { collide: false });
+  // Operator cabin and warning bands on the tower.
+  block(out, 17.5, 0, 2.4, 2.0, 2.0, 'arenaDark', 10.6);
+  block(out, 17.5, 0, 2.5, 1.2, 0.8, 'glass', 11.1, { collide: false });
+  for (const h of [3.0, 7.0, 11.0]) {
+    block(out, 17.5, 0, 1.3, 1.3, 0.55, 'red', h, { collide: false });
+  }
+  box(out, [17.5, 14.9, 0], [0.12, 0.12, 2.6], 'pad', { collide: false, glow: 1 });
 
   // Spawn markings on the two apron ends.
   for (const sz of [-1, 1]) {
     box(out, [0, 0.045, sz * 13.1], [7.0, 0.03, 3.4], 'accent', { collide: false });
     box(out, [0, 0.047, sz * 13.1], [4.6, 0.02, 0.14], 'arenaDark', { collide: false });
   }
+  // Freestanding dock sign at the north quay, off the spawn lane, facing the
+  // south spawn so it reads as soon as the round starts.
+  for (const s of [-1, 1]) {
+    block(out, -8 + s * 2.7, 15.0, 0.3, 0.3, 4.4, 'metal');
+  }
+  block(out, -8, 15.0, 6.0, 0.26, 0.26, 'metal', 4.1, { collide: false });
+  block(out, -8, 15.0, 6.0, 0.26, 0.26, 'metal', 1.9, { collide: false });
 
   return out;
 }
@@ -531,6 +907,57 @@ export function bridgeLayout(): BoxDef[] {
     block(out, 0, sz * 15.2, 2.0, 1.4, 1.1, 'arenaDark');
   }
 
+  /* ------------------------------------------------- maintenance walkways --- */
+  // A railed walkway over each sidewalk at 2.8 m, with stairs at both ends.
+  // It gives the bridge vertical play and a clean sightline over the deck
+  // without closing the road.
+  for (const sx of [-1, 1]) {
+    block(out, sx * 8.75, 0, 1.3, 14.0, 0.18, 'metal', 2.62);
+    block(out, sx * 8.75, 0, 1.5, 14.2, 0.06, 'trim', 2.8, { collide: false });
+    railing(out, sx * 9.4, -7, sx * 9.4, 7, 2.8);
+    railing(out, sx * 8.1, -7, sx * 8.1, 7, 2.8);
+    for (const sz of [-1, 1]) {
+      stairsRun(out, sx * 8.75, sz * 9.9, 1.3, 5.8, 2.8, 0, 'metal', sz > 0 ? 'neg' : 'pos', sx > 0 ? 'pos' : 'neg');
+      block(out, sx * 8.75, sz * 3.4, 1.1, 1.0, 0.9, 'arenaDark', 2.8);
+    }
+    for (const sz of [-1, 1]) {
+      block(out, sx * 8.75, sz * 6.4, 0.28, 0.28, 2.62, 'metal');
+      block(out, sx * 8.75, sz * 0.0, 0.28, 0.28, 2.62, 'metal');
+    }
+  }
+
+  // Traffic: a box truck and three cars on the deck. They are cover and a
+  // slide-jump hop, and they sell the road far better than empty lane paint.
+  truck(out, -3.0, 8.4, 0);
+  car(out, 3.4, 6.2, Math.PI, 'red');
+  car(out, -3.6, -6.6, 0, 'accent');
+  car(out, 3.6, -9.4, 0, 'metal');
+  // Concrete lane barriers on the deck, mirrored, with a clear 4 m centre.
+  for (const sz of [-1, 1]) {
+    for (const sx of [-1, 1]) {
+      block(out, sx * 4.4, sz * 4.6, 2.4, 0.6, 0.85, 'stone');
+      block(out, sx * 4.4, sz * 4.6, 2.5, 0.7, 0.1, 'trim', 0.85, { collide: false });
+    }
+  }
+  // Traffic cones along the centre, small and non-blocking.
+  for (let i = -5; i <= 5; i++) {
+    box(out, [0, 0.18, i * 2.6], [0.22, 0.36, 0.22], 'accent', { collide: false });
+  }
+  // Portal warning lamps.
+  for (const sz of [-1, 1]) {
+    for (const sx of [-1, 1]) {
+      block(out, sx * 7.2, sz * 11, 0.28, 0.28, 0.28, 'red', 8.62, { collide: false });
+    }
+  }
+  // Land-end cover and lamps, so the spawn plate is not a bare slab.
+  for (const sz of [-1, 1]) {
+    for (const sx of [-1, 1]) {
+      block(out, sx * 7.2, sz * 20.2, 1.6, 1.6, 1.2, 'arenaDark');
+      lampPost(out, sx * 8.2, sz * 19.0, 5.0, sx > 0 ? -1.2 : 1.2);
+    }
+    block(out, 0, sz * 23.4, 4.2, 0.3, 0.3, 'metal', 4.2, { collide: false });
+  }
+
   // Spawn pads on the land at both ends.
   for (const sz of [-1, 1]) {
     block(out, 0, sz * 21.6, 7.0, 3.2, 0.28, 'stone');
@@ -600,7 +1027,7 @@ export function buildDuelMaps(scene: THREE.Scene): DuelMap[] {
   const arena: DuelMap = {
     id: 'arena',
     name: 'Arena',
-    tagline: 'Clean, mirrored and open. The default duel box.',
+    tagline: 'Clean and mirrored, now twice the size. Two side galleries, a high route and a big central pavilion.',
     difficulty: 'Easy',
     accent: '#ffc531',
     layout: arenaLayout(),
@@ -644,6 +1071,14 @@ export const CROSSROADS_SPEC: MapSpec = {
         { pos: [48, 2, 30], size: [26, 4, 22], color: 0x557f45 },
         { pos: [40, 8, -44], size: [18, 16, 14], color: 0x8a9099 },
         { pos: [-40, 6, 42], size: [16, 12, 16], color: 0x9c5246 },
+        { pos: [44, 3, -18], size: [14, 5, 10], color: 0x6f8f5a },
+      ]);
+      addSign(group, 'CROSSROADS', 'DOWNTOWN · 03', -9.0, 5.45, 21.25, Math.PI, 9.0, 4.4, '#111722', '#7fd06a');
+      addThemeLights(group, 0xd9e8ff, 0x596a4a, [
+        [-9.6, 4.8, -9.6, 26, 0xffd9a0],
+        [9.6, 4.8, 9.6, 26, 0xffd9a0],
+        [-10.2, 4.4, 15.2, 20, 0xffd9a0],
+        [10.2, 4.4, -15.2, 20, 0xffd9a0],
       ]);
     },
 };
@@ -666,7 +1101,7 @@ export const DOCKS_SPEC: MapSpec = {
       [4.6, 0, -2.0],
       [-11.6, 0, 0],
       [-2.4, 0, 3.8],
-      [-4.8, 0, 8.6],
+      [-4.6, 0, 9.6],
       [3.6, 0, 8.9],
       [-4.6, 0, -9.2],
       [4.8, 0, -9.4],
@@ -680,6 +1115,27 @@ export const DOCKS_SPEC: MapSpec = {
         { pos: [-30, 1.2, -22], size: [18, 4, 8], color: 0x9c5246 },
         { pos: [32, -0.8, 24], size: [26, 8, 12], color: 0x4a5361 },
         { pos: [0, -1.4, -52], size: [70, 4, 20], color: 0x35506a },
+        // Cargo ship at anchor beyond the west parapet: hull, deck, bridge and
+        // two container rows. It is the map's far landmark.
+        { pos: [-42, -1.2, 6], size: [16, 4.4, 40], color: 0x6d2f2a },
+        { pos: [-42, 1.4, 6], size: [15, 1.0, 38], color: 0x2c3745 },
+        { pos: [-42, 3.0, -8], size: [10, 5.4, 7], color: 0xd9dee5 },
+        { pos: [-42, 5.9, -8], size: [7, 1.4, 5], color: 0xeef2f6 },
+        { pos: [-42.5, 3.0, 2], size: [12, 2.6, 6], color: 0x9c5246 },
+        { pos: [-42.5, 3.0, 9], size: [12, 2.6, 6], color: 0x3e6a78 },
+        { pos: [-42.5, 5.6, 2], size: [11, 2.2, 5], color: 0x4f7a42 },
+        // Lighthouse on the far point.
+        { pos: [27, 5, 26], size: [3.2, 16, 3.2], color: 0xe7ebf0 },
+        { pos: [27, 13.6, 26], size: [3.6, 0.6, 3.6], color: 0x9c5246 },
+        { pos: [27, 14.4, 26], size: [2.4, 1.6, 2.4], color: 0xfff2b0 },
+      ]);
+      addSign(group, 'DOCKS', 'BERTH 04 · NO WAKE', -8, 3.35, 14.84, Math.PI, 5.4, 2.3, '#101820', '#54c8e8');
+      addThemeLights(group, 0xcfe4f7, 0x3c4a54, [
+        [-4, 4.6, 15.2, 24, 0xffd39a],
+        [4, 4.6, -15.2, 24, 0xffd39a],
+        [19.6, 4.6, 2.0, 22, 0xffd39a],
+        [-19.6, 4.6, -2.0, 22, 0xffd39a],
+        [17.5, 13.0, 0, 60, 0x9fd8ff],
       ]);
     },
 };
@@ -700,8 +1156,8 @@ export const BRIDGE_SPEC: MapSpec = {
       [0, 0, -16.4],
       [-6.4, 0, 8.6],
       [6.4, 0, -8.6],
-      [-5.6, 0, -4.2],
-      [5.6, 0, 4.2],
+      [-6.6, 0, -2.6],
+      [5.6, 0, 2.2],
       [0, 0, 5.2],
       [0, 0, -5.2],
       [-3.6, 0, 18.8],
@@ -717,6 +1173,22 @@ export const BRIDGE_SPEC: MapSpec = {
         { pos: [38, -1.6, 0], size: [18, 12, 56], color: 0x335468 },
         { pos: [-30, 4, -40], size: [14, 14, 14], color: 0x46505e },
         { pos: [30, 3, 42], size: [16, 12, 16], color: 0x4b5563 },
+        // River traffic and a city skyline on the far banks.
+        { pos: [-18, -4.2, 6], size: [8, 2.2, 18], color: 0x384452 },
+        { pos: [-18, -2.6, 2], size: [6, 2.0, 5], color: 0xb9c2cc },
+        { pos: [20, -4.4, -10], size: [9, 2.0, 14], color: 0x5a3a35 },
+        { pos: [-44, 10, -26], size: [10, 26, 10], color: 0x54606f },
+        { pos: [-48, 6, -12], size: [8, 18, 8], color: 0x495463 },
+        { pos: [46, 8, 30], size: [12, 22, 12], color: 0x505b6a },
+      ]);
+      addSign(group, 'BRIDGE', 'RIVER CROSSING · 01', 0, 7.55, -0.62, Math.PI, 5.6, 1.6, '#121a22', '#ff8a5c');
+      addSign(group, 'BRIDGE', 'SOUTH GATE', 0, 5.1, -24.4, 0, 5.0, 2.1, '#121a22', '#ff8a5c');
+      addThemeLights(group, 0xcadcf0, 0x3e4b58, [
+        [-7.2, 7.4, 11, 24, 0xffb47a],
+        [7.2, 7.4, -11, 24, 0xffb47a],
+        [0, 6.2, 0, 22, 0xffd0a0],
+        [-8.2, 4.4, 19, 20, 0xffc890],
+        [8.2, 4.4, -19, 20, 0xffc890],
       ]);
     },
 };

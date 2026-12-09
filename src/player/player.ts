@@ -9,6 +9,8 @@ export interface MoveMods {
   moveMult: number;
   /** Fists / Bow grant a double jump in Rivals. */
   doubleJump: boolean;
+  /** Scythe: a second jump in the air becomes a hard upward dash. */
+  airDash: boolean;
   /** Auto-sprint setting. */
   autoSprint: boolean;
   /** Easy slide setting: one tap of crouch while moving slides. */
@@ -18,6 +20,7 @@ export interface MoveMods {
 export interface PlayerEvents {
   onJump?: () => void;
   onDoubleJump?: () => void;
+  onAirDash?: () => void;
   onLand?: (impact: number) => void;
   onSlide?: () => void;
   onSlideEnd?: () => void;
@@ -70,6 +73,8 @@ export class Player {
   crouching = false;
   sprinting = false;
   doubleJumpUsed = false;
+  /** Scythe dash spent for this airtime. */
+  airDashUsed = false;
   /** Jumps spent since leaving the ground (double + weapon-swap triple). */
   airJumpsUsed = 0;
   /** Crouch held mid-air: tucks the capsule, strafes harder. */
@@ -141,6 +146,11 @@ export class Player {
    */
   allowSwapJump(): void {
     if (!this.onGround && this.airJumpsUsed < 2) this.doubleJumpUsed = false;
+  }
+
+  /** Swapping onto the Scythe mid-air re-arms one air dash. */
+  armAirDash(): void {
+    if (!this.onGround) this.airDashUsed = false;
   }
 
   /** Eye world position including bob/landing dip. */
@@ -303,6 +313,18 @@ export class Player {
         this.sinceJump = 0;
         this.jumpCutT = TUNING.jumpCutWindow;
         this.events.onJump?.();
+      } else if (mods.airDash && !this.airDashUsed) {
+        // Scythe tech: the second jump in the air is a hard upward dash with a
+        // small forward shove. It sets the rise instead of adding to it, works
+        // once per airtime, and cannot be jump-cut into a longer flight.
+        this.airDashUsed = true;
+        this.vel.y = TUNING.airDashVelocity;
+        this.vel.x += -Math.sin(this.yaw) * TUNING.airDashForward;
+        this.vel.z += -Math.cos(this.yaw) * TUNING.airDashForward;
+        this.jumpBuffer = 0;
+        this.sinceJump = 0;
+        this.jumpCutT = 0;
+        this.events.onAirDash?.();
       } else if (mods.doubleJump && !this.doubleJumpUsed) {
         // A double jump replaces most of the current rise instead of adding to
         // it, and its result is capped.
@@ -490,6 +512,7 @@ export class Player {
       const impact = clamp(this.fallVy / 16, 0, 1);
       this.fallVy = 0;
       this.doubleJumpUsed = false;
+      this.airDashUsed = false;
       this.airJumpsUsed = 0;
       this.airTime = 0;
       this.landDipVel -= 1.6 + impact * 2.6;
@@ -647,6 +670,7 @@ export class Player {
     this.sliding = false;
     this.crouching = false;
     this.doubleJumpUsed = false;
+    this.airDashUsed = false;
     this.landDip = 0;
     this.landDipVel = 0;
     this.eyeCurrent = TUNING.eyeStand;
@@ -684,6 +708,7 @@ export class Player {
     this.sliding = false;
     this.crouching = false;
     this.doubleJumpUsed = false;
+    this.airDashUsed = false;
     this.landDip = 0;
     this.landDipVel = 0;
     this.eyeCurrent = TUNING.eyeStand;

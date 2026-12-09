@@ -451,6 +451,7 @@ export class Menus {
               </div>
               <div class="binds-grid">${bindGroups}</div>
               <div class="binds-note" id="bindNote">Keys save as soon as you press them.</div>
+              <p class="binds-tech">Movement tech: slide then jump to keep your speed. With the Scythe, press jump again in the air to dash up. With the Knife, attack during a slide to spin into a backstab.</p>
             </div>
             <div class="settings-actions">
               <button class="btn btn-ghost btn-small" data-act="defaults">Reset defaults</button>

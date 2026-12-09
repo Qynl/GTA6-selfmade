@@ -24,6 +24,44 @@ const RESPAWN_MAX = 4.0;
 
 const BOT_NAMES = ['Slidez', 'BhopGod', 'NadeJump', 'FistsOnly', 'WallGlide', 'QuickScope', 'CrouchSpam'];
 
+/**
+ * One skill profile per difficulty step. Reaction is a human window, turn is
+ * the maximum aim speed (rad/s), aim is the readable error cone, and the burst
+ * numbers control how long a bot holds the trigger. Higher tiers also dodge
+ * and close distance harder, so the four settings feel clearly different.
+ */
+interface DiffProfile {
+  react: number;
+  turn: number;
+  aim: number;
+  burstMin: number;
+  burstMax: number;
+  burstGap: number;
+  fireGapMin: number;
+  fireGapMax: number;
+  speed: number;
+  jumpMin: number;
+  jumpMax: number;
+  lead: number;
+  dmg: number;
+  melee: number;
+}
+
+const DIFFS: DiffProfile[] = [
+  { react: 0.62, turn: 3.2, aim: 0.075, burstMin: 1, burstMax: 2, burstGap: 0.16, fireGapMin: 1.35, fireGapMax: 1.9, speed: 3.3, jumpMin: 3.2, jumpMax: 5.5, lead: 0.12, dmg: 6.4, melee: 22 },
+  { react: 0.46, turn: 4.8, aim: 0.052, burstMin: 2, burstMax: 3, burstGap: 0.14, fireGapMin: 1.0, fireGapMax: 1.45, speed: 3.9, jumpMin: 2.6, jumpMax: 4.6, lead: 0.09, dmg: 7.6, melee: 26 },
+  { react: 0.32, turn: 6.6, aim: 0.035, burstMin: 3, burstMax: 4, burstGap: 0.125, fireGapMin: 0.78, fireGapMax: 1.1, speed: 4.5, jumpMin: 2.1, jumpMax: 3.8, lead: 0.055, dmg: 8.8, melee: 30 },
+  { react: 0.2, turn: 8.8, aim: 0.023, burstMin: 3, burstMax: 5, burstGap: 0.11, fireGapMin: 0.58, fireGapMax: 0.85, speed: 5.1, jumpMin: 1.7, jumpMax: 3.1, lead: 0.03, dmg: 9.6, melee: 34 },
+];
+
+/** Shortest signed angle from a to b, in radians. */
+function wrapAngle(a: number): number {
+  let x = a;
+  while (x > Math.PI) x -= Math.PI * 2;
+  while (x < -Math.PI) x += Math.PI * 2;
+  return x;
+}
+
 interface Scheme {
   torso: number;
   limb: number;
@@ -213,7 +251,7 @@ function rayCapsule(
 /* Units                                                                      */
 /* ------------------------------------------------------------------------- */
 
-type BotState = 'roam' | 'engage' | 'retreat' | 'dead';
+type BotState = 'roam' | 'engage' | 'flank' | 'meleeRush' | 'retreat' | 'dead';
 
 interface Unit {
   e: BotEntity;
@@ -264,6 +302,17 @@ interface Unit {
   avoidT: number;
   avoidX: number;
   avoidZ: number;
+  /** Smoothed aim angles; the body turns at a limited rate toward these. */
+  aimYaw: number;
+  /** 0..1 how settled the current aim is; shrinks the error cone. */
+  aimSettle: number;
+  distToPlayer: number;
+  /** Last position the bot could actually see the player at. */
+  lastSeen: THREE.Vector3;
+  /** Spot the player cannot see, used when the bot breaks contact. */
+  coverPos: THREE.Vector3;
+  meleeT: number;
+  meleeCd: number;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -299,6 +348,8 @@ export class BotManager implements BotManagerAPI {
   private boundsMax = new THREE.Vector3(24, 12, 24);
 
   private lastPlayerPos = new THREE.Vector3();
+  /** Smoothed player velocity, used for lead and aim error. */
+  private playerVel = new THREE.Vector3();
 
   // scratch vectors (no per-frame allocation)
   private _v1 = new THREE.Vector3();
@@ -310,6 +361,11 @@ export class BotManager implements BotManagerAPI {
   private _t1 = new THREE.Vector3();
   private _t2 = new THREE.Vector3();
   private _up = new THREE.Vector3(0, 1, 0);
+  private _v5 = new THREE.Vector3();
+  private _v6 = new THREE.Vector3();
+  private _v7 = new THREE.Vector3();
+  private _cand = new THREE.Vector3();
+  private _from = new THREE.Vector3();
 
   constructor(scene: THREE.Scene, spawns: [number, number, number][], opts: BotOptions = {}) {
     this.scene = scene;
@@ -534,6 +590,13 @@ export class BotManager implements BotManagerAPI {
       avoidT: 0,
       avoidX: 0,
       avoidZ: 0,
+      aimYaw: 0,
+      aimSettle: 0,
+      distToPlayer: 99,
+      lastSeen: new THREE.Vector3(),
+      coverPos: new THREE.Vector3(),
+      meleeT: 0,
+      meleeCd: 0,
     };
 
     this.units.push(unit);
@@ -578,7 +641,15 @@ export class BotManager implements BotManagerAPI {
     unit.hasTarget = false;
     unit.squash = 0;
     unit.nameSprite.visible = !this.nameplatesHidden;
+    unit.aimYaw = unit.faceYaw;
     unit.aimPitch = 0;
+    unit.aimSettle = 0;
+    unit.distToPlayer = 99;
+    unit.lastSeen.set(unit.e.pos.x, unit.e.pos.y + 1.1, unit.e.pos.z);
+    unit.coverPos.copy(unit.e.pos);
+    unit.meleeT = 0;
+    unit.meleeCd = 1;
+    unit.stuckT = 0;
     for (const m of unit.mats) {
       m.opacity = 1;
       m.transparent = false;
@@ -636,6 +707,33 @@ export class BotManager implements BotManagerAPI {
     unit.waypoint.set(unit.e.pos.x, unit.e.pos.y, unit.e.pos.z);
     unit.waypointTimer = 2;
     unit.avoidT = 0;
+  }
+
+  /**
+   * Flank route: swing wide around the last seen position instead of walking
+   * straight at it, so a bot that lost the player reappears from the side.
+   */
+  private pickFlankPoint(u: Unit): void {
+    const target = u.seenAgo < 6 ? u.lastSeen : this.lastPlayerPos;
+    const dx = target.x - u.e.pos.x;
+    const dz = target.z - u.e.pos.z;
+    const d = Math.max(0.001, Math.hypot(dx, dz));
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const angle = Math.atan2(dz, dx) + side * (0.7 + Math.random() * 0.6);
+    const radius = Math.min(18, Math.max(5, d * 0.7));
+    const x = THREE.MathUtils.clamp(
+      u.e.pos.x + Math.cos(angle) * radius,
+      this.boundsMin.x,
+      this.boundsMax.x,
+    );
+    const z = THREE.MathUtils.clamp(
+      u.e.pos.z + Math.sin(angle) * radius,
+      this.boundsMin.z,
+      this.boundsMax.z,
+    );
+    const floor = this.ground(x, z, this.boundsMax.y) ?? u.e.pos.y;
+    u.waypoint.set(x, floor, z);
+    u.waypointTimer = 1.6 + Math.random() * 1.4;
   }
 
   /* ------------------------------- public ------------------------------- */
@@ -799,6 +897,13 @@ export class BotManager implements BotManagerAPI {
     u.hurtT = 0.35;
     u.squash = Math.min(1, u.squash + 0.5);
 
+    // Flinch: reverse the strafe and, at higher skill, hop out of the line.
+    u.strafeDir *= -1;
+    u.strafeT = 0.7 + Math.random() * 0.6;
+    if (u.grounded && Math.random() < 0.22 + this.difficulty * 0.12) {
+      u.jumpT = Math.min(u.jumpT, 0.12);
+    }
+
     // Being shot makes a bot turn and fight (unless it is already retreating).
     u.e.aggro = true;
     if (u.state === 'roam') {
@@ -830,6 +935,20 @@ export class BotManager implements BotManagerAPI {
   ): void {
     if (!this.enabled) return;
     const step = Math.min(dt, 0.05);
+    // Estimate the player's velocity so bots can lead a strafe and widen their
+    // error against a fast target instead of tracking like a turret.
+    if (this.lastPlayerPos.lengthSq() > 0.01 && step > 0.0001) {
+      const instX = (playerPos.x - this.lastPlayerPos.x) / step;
+      const instY = (playerPos.y - this.lastPlayerPos.y) / step;
+      const instZ = (playerPos.z - this.lastPlayerPos.z) / step;
+      const k = Math.min(1, step * 18);
+      this.playerVel.x += (instX - this.playerVel.x) * k;
+      this.playerVel.y += (instY - this.playerVel.y) * k;
+      this.playerVel.z += (instZ - this.playerVel.z) * k;
+      if (this.playerVel.lengthSq() > 196) this.playerVel.setLength(14);
+    } else {
+      this.playerVel.set(0, 0, 0);
+    }
     this.lastPlayerPos.copy(playerPos);
 
     for (const u of this.units) {
@@ -858,6 +977,7 @@ export class BotManager implements BotManagerAPI {
       }
 
       this.updateCombat(u, step, playerPos, playerAlive, targetHeight);
+      this.updateAim(u, step, playerPos, targetHeight);
       this.updateMovement(u, step, playerPos);
       this.updateAnimation(u, step, playerPos);
     }
@@ -899,87 +1019,191 @@ export class BotManager implements BotManagerAPI {
     targetHeight: number,
   ): void {
     const e = u.e;
-    const diff = this.difficulty;
+    const diff = DIFFS[this.difficulty];
 
     // Line of sight every frame: only one cheap ray per bot and it means a bot
     // can never keep shooting through a wall that moved between them.
     u.canSee = playerAlive && this.hasLineOfSight(u, playerPos, targetHeight);
-    if (u.canSee) u.seenAgo = 0;
-    else u.seenAgo += dt;
+    if (u.canSee) {
+      u.seenAgo = 0;
+      u.lastSeen.set(playerPos.x, playerPos.y + targetHeight, playerPos.z);
+    } else {
+      u.seenAgo += dt;
+    }
 
     const dx = playerPos.x - e.pos.x;
     const dz = playerPos.z - e.pos.z;
     const dist = Math.hypot(dx, dz);
+    u.distToPlayer = dist;
 
-    if (playerAlive && u.canSee && dist < 42) {
-      if (u.state !== 'retreat') u.state = 'engage';
-      e.aggro = true;
-    } else if (u.seenAgo > 2.8 && u.state !== 'retreat') {
-      u.state = 'roam';
-      e.aggro = false;
-    }
-
-    // Low HP: break off for a moment.
-    if (e.hp < 30 && u.hurtT > 0 && u.retreatT <= 0 && dist < 30) {
-      u.state = 'retreat';
-      u.retreatT = 1.5;
-      u.reactT = 0.25;
-    }
-    if (u.retreatT > 0) {
-      u.retreatT -= dt;
-      if (u.retreatT <= 0) u.state = u.canSee ? 'engage' : 'roam';
-    }
-
-    // Reaction delay only when the target is newly acquired. Without the
-    // hasTarget latch this re-arms every frame and the bot never fires.
+    // Acquire / lose the target with a human reaction window. The hasTarget
+    // latch is what keeps the reaction delay from re-arming every frame.
     if (u.canSee && !u.hasTarget) {
       u.hasTarget = true;
-      u.reactT = THREE.MathUtils.lerp(0.62, 0.2, diff / 3) * (0.85 + Math.random() * 0.3);
-    } else if (!u.canSee && u.seenAgo > 0.5) {
+      u.reactT = diff.react * (0.82 + Math.random() * 0.46);
+      u.aimSettle = 0;
+    } else if (!u.canSee && u.seenAgo > 1.05) {
       u.hasTarget = false;
     }
-    if (u.reactT > 0) u.reactT -= dt;
+    if (u.reactT > 0) u.reactT = Math.max(0, u.reactT - dt);
+    if (u.canSee) u.aimSettle = Math.min(1, u.aimSettle + dt * (1.1 + this.difficulty * 0.7));
 
-    // Aim pitch for the arms (rough, cosmetic).
-    const dy = playerPos.y + 1.2 - (e.pos.y + 1.35);
-    u.aimPitch = Math.atan2(dy, Math.max(0.001, dist));
-
-    // Shooting
-    u.fireT -= dt;
-    if (u.burstLeft > 0) {
-      u.burstT -= dt;
-      if (u.burstT <= 0) {
-        if (u.canSee) {
-          u.burstT = 0.13;
-          u.burstLeft--;
-          this.botShoot(u, playerPos, targetHeight);
-        } else {
-          u.burstLeft = 0; // target broke line of sight: stop the burst
+    // State machine: engage, flank a lost target, break for cover at low HP,
+    // or rush the last few metres for a melee hit.
+    if (u.state !== 'dead') {
+      if (u.retreatT > 0) {
+        u.retreatT -= dt;
+        if (u.retreatT <= 0) u.state = u.canSee ? 'engage' : 'flank';
+      } else if (e.hp < 42 && u.hurtT > 0 && dist < 36) {
+        u.state = 'retreat';
+        u.retreatT = 1.5 + Math.random() * 0.8;
+        u.reactT = Math.max(u.reactT, 0.18);
+        this.findCover(u, playerPos);
+      } else if (playerAlive && u.canSee && dist < 44) {
+        u.state = dist < 3.4 && this.difficulty >= 1 ? 'meleeRush' : 'engage';
+        e.aggro = true;
+      } else if (u.seenAgo < 3.4) {
+        if (u.state !== 'flank') {
+          u.state = 'flank';
+          u.waypointTimer = 0;
         }
+      } else if (u.state === 'engage' || u.state === 'meleeRush' || u.state === 'flank') {
+        u.state = 'roam';
+        e.aggro = false;
+        this.pickWaypoint(u);
       }
     }
 
-    // Must be roughly facing the target before firing (no backwards shots).
-    const forwardX = Math.sin(u.faceYaw);
-    const forwardZ = Math.cos(u.faceYaw);
-    const facing = dist > 0.1 ? (forwardX * dx + forwardZ * dz) / dist : 1;
+    if (u.state === 'meleeRush' && dist < 3.2) this.tryMelee(u, dist, playerPos);
+    this.tryShoot(u, dt, playerPos, targetHeight, dist);
+  }
 
-    if (
-      playerAlive &&
-      u.canSee &&
-      u.reactT <= 0 &&
-      u.fireT <= 0 &&
-      u.burstLeft <= 0 &&
-      dist < 38 &&
-      u.state !== 'retreat' &&
-      facing > 0.45
-    ) {
-      const base = THREE.MathUtils.lerp(0.95, 0.3, diff / 3);
-      u.fireT = base * (0.82 + Math.random() * 0.36);
-      const burst = diff >= 2 ? 2 + Math.floor(Math.random() * 2) : 1;
-      u.burstLeft = burst;
-      u.burstT = 0.02;
+  /** Smoothly track the target with a turn-rate limit, so fast strafes live. */
+  private updateAim(u: Unit, dt: number, playerPos: THREE.Vector3, targetHeight: number): void {
+    if (!u.hasTarget || u.state === 'dead') return;
+    const diff = DIFFS[this.difficulty];
+    // High skill leads a strafe well; low skill over-leads and trails a moving
+    // target, which is exactly what makes movement the strongest defence.
+    const lead = diff.lead;
+    const px = playerPos.x + this.playerVel.x * lead;
+    const pz = playerPos.z + this.playerVel.z * lead;
+    const py = playerPos.y + targetHeight + this.playerVel.y * lead * 0.5;
+    // Aim from the actual rifle muzzle: the gun sits well below the eye, and
+    // aiming from eye height made every shot pass under the target's chest.
+    const from = u.muzzle.getWorldPosition(this._v5);
+    const dx = px - from.x;
+    const dz = pz - from.z;
+    const horiz = Math.hypot(dx, dz);
+    const wantYaw = Math.atan2(dx, dz);
+    const wantPitch = Math.atan2(py - from.y, Math.max(0.001, horiz));
+    const turn = diff.turn * (u.aimSettle > 0.15 ? 1 : 0.62);
+    const stepYaw = turn * dt;
+    u.aimYaw = wrapAngle(
+      u.aimYaw + THREE.MathUtils.clamp(wrapAngle(wantYaw - u.aimYaw), -stepYaw, stepYaw),
+    );
+    const stepPitch = turn * 0.7 * dt;
+    u.aimPitch += THREE.MathUtils.clamp(wantPitch - u.aimPitch, -stepPitch, stepPitch);
+    u.aimPitch = THREE.MathUtils.clamp(u.aimPitch, -1.1, 1.1);
+  }
+
+  /** Fire discipline: short taps at range, longer bursts up close. */
+  private tryShoot(
+    u: Unit,
+    dt: number,
+    playerPos: THREE.Vector3,
+    targetHeight: number,
+    dist: number,
+  ): void {
+    const diff = DIFFS[this.difficulty];
+    if (u.burstLeft > 0) {
+      u.burstT -= dt;
+      if (u.burstT <= 0) {
+        if (!u.canSee || u.state === 'retreat' || u.state === 'flank') {
+          u.burstLeft = 0; // target broke line of sight: stop the burst
+          return;
+        }
+        u.burstLeft -= 1;
+        u.burstT = diff.burstGap * (0.9 + Math.random() * 0.25);
+        this.botShoot(u, playerPos, targetHeight);
+      }
+      return;
     }
+
+    u.fireT = Math.max(0, u.fireT - dt);
+    if (u.fireT > 0 || u.reactT > 0) return;
+    if (!u.canSee || !u.hasTarget) return;
+    if (u.state === 'retreat' || u.state === 'flank') return;
+    if (dist > 36) return;
+
+    // Do not pull the trigger while the aim is still swinging past the target.
+    const toYaw = Math.atan2(playerPos.x - u.e.pos.x, playerPos.z - u.e.pos.z);
+    if (Math.abs(wrapAngle(toYaw - u.aimYaw)) > 0.55) return;
+
+    u.fireT = THREE.MathUtils.lerp(diff.fireGapMin, diff.fireGapMax, Math.random());
+    const close = THREE.MathUtils.clamp(1 - dist / 34, 0, 1);
+    const shots = Math.max(
+      1,
+      Math.round(THREE.MathUtils.lerp(diff.burstMin, diff.burstMax, close) + (Math.random() - 0.5)),
+    );
+    u.burstLeft = shots - 1;
+    u.burstT = diff.burstGap;
+    this.botShoot(u, playerPos, targetHeight);
+  }
+
+  /** Break contact: pick a spot the player cannot see from where they stand. */
+  private findCover(u: Unit, playerPos: THREE.Vector3): void {
+    const e = u.e;
+    const from = this._from.set(playerPos.x, playerPos.y + 1.35, playerPos.z);
+    const away = Math.atan2(e.pos.z - playerPos.z, e.pos.x - playerPos.x);
+    let bestScore = -Infinity;
+    u.coverPos.set(e.pos.x, e.pos.y, e.pos.z);
+    for (let i = 0; i < 14; i++) {
+      const a = away + (i / 13 - 0.5) * 2.6;
+      for (const radius of [3.2, 5.2, 7.4]) {
+        const x = e.pos.x + Math.cos(a) * radius;
+        const z = e.pos.z + Math.sin(a) * radius;
+        if (
+          x < this.boundsMin.x ||
+          x > this.boundsMax.x ||
+          z < this.boundsMin.z ||
+          z > this.boundsMax.z
+        ) {
+          continue;
+        }
+        const floor = this.ground(x, z, e.pos.y + 2.2);
+        if (floor === null || Math.abs(floor - e.pos.y) > 1.5) continue;
+        const cand = this._cand.set(x, floor + 1.1, z);
+        const to = this._v5.copy(cand).sub(from);
+        const d = to.length();
+        if (d < 3.5) continue;
+        to.divideScalar(d);
+        const wall = this.worldRay(from, to, d - 0.25);
+        if (wall === null || wall >= d - 0.35) continue;
+        const score = 12 - Math.abs(radius - 5) * 1.6 + Math.random() * 1.6;
+        if (score > bestScore) {
+          bestScore = score;
+          u.coverPos.set(x, floor, z);
+        }
+      }
+    }
+  }
+
+  /** Close-range bash: a flanking bot that reaches you should hurt. */
+  private tryMelee(u: Unit, dist: number, playerPos: THREE.Vector3): void {
+    if (u.meleeCd > 0 || dist > 3.0) return;
+    const e = u.e;
+    const toYaw = Math.atan2(playerPos.x - e.pos.x, playerPos.z - e.pos.z);
+    if (Math.abs(wrapAngle(toYaw - u.aimYaw)) > 0.8) return;
+    const from = this._v6.set(e.pos.x, e.pos.y + 1.3, e.pos.z);
+    const to = this._v7.set(playerPos.x, playerPos.y + 1.05, playerPos.z).sub(from);
+    const d = Math.max(0.001, to.length());
+    to.divideScalar(d);
+    const wall = this.worldRay(from, to, d);
+    if (wall !== null && wall < d - 0.4) return;
+    u.meleeCd = 1.4 + Math.random() * 0.7;
+    u.meleeT = 0.3;
+    this.onPlayerHit?.(DIFFS[this.difficulty].melee, from.clone());
+    u.squash = Math.min(1, u.squash + 0.3);
   }
 
   private hasLineOfSight(u: Unit, playerPos: THREE.Vector3, targetHeight: number): boolean {
@@ -994,49 +1218,57 @@ export class BotManager implements BotManagerAPI {
   }
 
   private botShoot(u: Unit, playerPos: THREE.Vector3, targetHeight: number): void {
-    const e = u.e;
-    const diff = this.difficulty;
+    const diff = DIFFS[this.difficulty];
 
     const from = this._v1.set(0, 0, 0);
     u.muzzle.getWorldPosition(from);
-
-    // Physical aim error, tightened by difficulty. Hard bots are scary but
-    // a sliding/strafe-spamming player is still hard to hit.
-    const err = THREE.MathUtils.lerp(0.085, 0.017, diff / 3);
     const target = this._v2.set(playerPos.x, playerPos.y + targetHeight, playerPos.z);
-    const dir = this._v3.copy(target).sub(from).normalize();
 
-    // build a basis around dir and jitter inside a cone
-    this._t1.copy(this._up).cross(dir);
-    if (this._t1.lengthSq() < 1e-5) this._t1.set(1, 0, 0);
-    this._t1.normalize();
-    this._t2.copy(dir).cross(this._t1).normalize();
-    const g1 = (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
-    const g2 = (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
-    dir.addScaledVector(this._t1, g1 * err).addScaledVector(this._t2, g2 * err).normalize();
+    // Readable aim error: worse against a fast target, and it tightens the
+    // longer the bot has held this angle. The aim ray itself uses the tracked
+    // angles, so a bot that is still swinging genuinely shoots wide.
+    const err =
+      diff.aim *
+      (0.8 + Math.random() * 0.55) *
+      (1 + Math.min(1.1, this.playerVel.length() / 8)) *
+      (1.15 - u.aimSettle * 0.25);
 
-    // Clip against the world.
+    const dir = this._v3
+      .set(
+        Math.sin(u.aimYaw) * Math.cos(u.aimPitch),
+        Math.sin(u.aimPitch),
+        Math.cos(u.aimYaw) * Math.cos(u.aimPitch),
+      )
+      .normalize();
+    const up = Math.abs(dir.y) > 0.95 ? this._t1.set(1, 0, 0) : this._t1.copy(this._up).cross(dir).normalize();
+    const right = this._t2.copy(dir).cross(up).normalize();
+    const g1 = (Math.random() + Math.random() - 1) * 0.9;
+    const g2 = (Math.random() + Math.random() - 1) * 0.9;
+    dir.addScaledVector(right, g1 * err).addScaledVector(up, g2 * err).normalize();
+
+    // Clip against the world. A muzzle that is already inside geometry must
+    // not flash or fire a tracer through the wall.
     const maxDist = 70;
     const wall = this.worldRay(from, dir, maxDist);
+    if (wall !== null && wall < 0.35) return;
     const end = this._aim.copy(from).addScaledVector(dir, wall ?? maxDist);
     let hitPlayer = false;
 
-    if (wall === null || wall > 0.2) {
-      // Distance from the player's chest to the shot ray (closest approach).
-      const toChest = this._v4.copy(target).sub(from);
-      const along = toChest.dot(dir);
-      if (along > 0) {
-        const perp = toChest.addScaledVector(dir, -along).length();
-        const reach = 0.42; // player capsule radius, forgiving by 6 cm
-        if (perp < reach && along < maxDist && (wall === null || along < wall)) {
-          hitPlayer = true;
-        }
+    // Distance from the player's chest to the shot ray (closest approach).
+    const toChest = this._v4.copy(target).sub(from);
+    const along = toChest.dot(dir);
+    if (along > 0) {
+      const perp = toChest.addScaledVector(dir, -along).length();
+      const reach = 0.4;
+      if (perp < reach && along < maxDist && (wall === null || along < wall)) {
+        hitPlayer = true;
       }
     }
 
     if (hitPlayer) {
-      const falloff = 1 - THREE.MathUtils.clamp((from.distanceTo(target) - 18) / 34, 0, 0.45);
-      const dmg = (8 + diff * 2.4 + Math.random() * 2) * falloff;
+      const shotDist = from.distanceTo(target);
+      const falloff = 1 - THREE.MathUtils.clamp((shotDist - 16) / 32, 0, 0.5);
+      const dmg = (diff.dmg + Math.random() * 1.4) * falloff;
       this.onPlayerHit?.(dmg, from.clone());
     }
 
@@ -1044,74 +1276,102 @@ export class BotManager implements BotManagerAPI {
     this.onBotShot?.(from.clone(), end.clone());
 
     // Muzzle flash + kick
-    u.muzzleT = 0.055;
+    u.muzzleT = 0.06;
     (u.muzzle.material as THREE.MeshBasicMaterial).opacity = 0.95;
     u.squash = Math.min(1, u.squash + 0.18);
   }
 
   private updateMovement(u: Unit, dt: number, playerPos: THREE.Vector3): void {
     const e = u.e;
-    const diff = this.difficulty;
+    const diff = DIFFS[this.difficulty];
     const dxp = playerPos.x - e.pos.x;
     const dzp = playerPos.z - e.pos.z;
-    const distToPlayer = Math.hypot(dxp, dzp);
+    const distToPlayer = Math.max(0.001, Math.hypot(dxp, dzp));
+    const nx = dxp / distToPlayer;
+    const nz = dzp / distToPlayer;
 
     let wishX = 0;
     let wishZ = 0;
-    let speed = THREE.MathUtils.lerp(3.1, 4.9, diff / 3);
+    let speed = diff.speed;
 
     u.waypointTimer -= dt;
     u.strafeT -= dt;
     u.jumpT -= dt;
     u.dashCd -= dt;
+    u.meleeCd = Math.max(0, u.meleeCd - dt);
+    u.meleeT = Math.max(0, u.meleeT - dt);
     if (u.dashT > 0) u.dashT -= dt;
 
-    if (u.state === 'engage' || u.state === 'retreat') {
-      const nx = dxp / Math.max(0.001, distToPlayer);
-      const nz = dzp / Math.max(0.001, distToPlayer);
-      const desired = u.state === 'retreat' ? 24 : 13;
-
+    if (u.state === 'retreat') {
+      // Run to the cover spot, then hold still behind it. Standing still is
+      // the point: the player has to push the angle to finish the kill.
+      const cx = u.coverPos.x - e.pos.x;
+      const cz = u.coverPos.z - e.pos.z;
+      const cd = Math.hypot(cx, cz);
+      if (cd > 0.8) {
+        wishX = cx / cd;
+        wishZ = cz / cd;
+        speed = diff.speed * 1.25;
+      } else {
+        speed = 0;
+      }
+    } else if (u.state === 'meleeRush') {
+      wishX = nx;
+      wishZ = nz;
+      speed = distToPlayer > 4.6 ? diff.speed * 1.45 : diff.speed * 1.3;
+    } else if (u.state === 'flank') {
+      if (u.waypointTimer <= 0) this.pickFlankPoint(u);
+      const wx = u.waypoint.x - e.pos.x;
+      const wz = u.waypoint.z - e.pos.z;
+      const wd = Math.hypot(wx, wz);
+      if (wd < 1.1) this.pickFlankPoint(u);
+      if (wd > 0.001) {
+        wishX = wx / wd;
+        wishZ = wz / wd;
+      }
+      speed = diff.speed * 1.12;
+    } else if (u.state === 'engage') {
+      // Duel range with a slow bias toward the target, so the fight moves
+      // instead of settling into a static standoff.
       if (u.strafeT <= 0) {
         u.strafeDir = Math.random() < 0.5 ? -1 : 1;
-        u.strafeT = 1.1 + Math.random() * 1.6;
+        u.strafeT = 0.9 + Math.random() * 1.2;
       }
-
-      if (u.state === 'retreat' || distToPlayer < desired - 5) {
+      if (distToPlayer < 5) {
         wishX = -nx;
         wishZ = -nz;
-      } else if (distToPlayer > desired + 6) {
+        speed = diff.speed * 1.1;
+      } else if (distToPlayer > 18) {
         wishX = nx;
         wishZ = nz;
       } else {
-        wishX = -nz * u.strafeDir + nx * 0.12;
-        wishZ = nx * u.strafeDir + nz * 0.12;
+        const bias = distToPlayer > 13 ? 0.35 : -0.12;
+        wishX = -nz * u.strafeDir + nx * bias;
+        wishZ = nx * u.strafeDir + nz * bias;
       }
 
-      // occasional slide-dash sideways for flair
-      if (u.dashCd <= 0 && u.grounded && Math.random() < dt * 0.9) {
-        u.dashCd = 3.2 + Math.random() * 2.6;
-        u.dashT = 0.33;
-        u.strafeDir *= -1;
+      // Lateral slide-dash and the odd jump. Higher difficulty dodges more
+      // often without making the recticle impossible to follow.
+      if (u.dashCd <= 0 && u.grounded && Math.random() < dt * (0.55 + this.difficulty * 0.25)) {
+        u.dashCd = 2.6 + Math.random() * 2.4;
+        u.dashT = 0.32;
+        u.strafeDir = Math.random() < 0.5 ? -1 : 1;
         u.dashDir.set(-nz * u.strafeDir, 0, nx * u.strafeDir).normalize();
-        u.squash = Math.min(1, u.squash + 0.4);
+        u.squash = Math.min(1, u.squash + 0.45);
       }
-
-      // occasional jump
       if (u.jumpT <= 0 && u.grounded) {
-        u.jumpT = 2.2 + Math.random() * 2.6;
-        u.vy = 6.4;
+        u.jumpT = THREE.MathUtils.lerp(diff.jumpMin, diff.jumpMax, Math.random());
+        u.vy = 6.8;
         e.vel.y = u.vy;
         u.grounded = false;
       }
-
       if (u.dashT > 0) {
-        const dashSpeed = 9.2;
         wishX = u.dashDir.x;
         wishZ = u.dashDir.z;
-        speed = Math.max(speed, dashSpeed);
+        speed = Math.max(speed, 9.4);
       }
     } else {
-      // Roam toward a waypoint.
+      // Roam toward a waypoint (which hunts the player's last known area).
       const wx = u.waypoint.x - e.pos.x;
       const wz = u.waypoint.z - e.pos.z;
       const wd = Math.hypot(wx, wz);
@@ -1120,10 +1380,19 @@ export class BotManager implements BotManagerAPI {
         wishX = wx / wd;
         wishZ = wz / wd;
       }
-      speed *= 0.72; // strolling
-      if (distToPlayer < 6 && e.aggro) {
-        wishX = -dxp / Math.max(0.001, distToPlayer);
-        wishZ = -dzp / Math.max(0.001, distToPlayer);
+      speed *= 0.8;
+    }
+
+    // Separation: never stand inside a teammate.
+    for (const other of this.units) {
+      if (other === u || !other.e.alive) continue;
+      const ox = e.pos.x - other.e.pos.x;
+      const oz = e.pos.z - other.e.pos.z;
+      const od = Math.hypot(ox, oz);
+      if (od > 0.001 && od < 1.9) {
+        const push = (1.9 - od) / 1.9;
+        wishX += (ox / od) * push * 1.6;
+        wishZ += (oz / od) * push * 1.6;
       }
     }
 
@@ -1172,10 +1441,12 @@ export class BotManager implements BotManagerAPI {
 
         if (u.avoidT <= 0) {
           if (leftClear && rightClear) {
-            // Choose the side that makes progress toward the current waypoint;
-            // ties fall to the bot's persistent strafe side.
-            const goalX = u.waypoint.x - e.pos.x;
-            const goalZ = u.waypoint.z - e.pos.z;
+            // Choose the side that makes progress toward the goal; ties fall
+            // to the bot's persistent strafe side.
+            const goalX =
+              (u.state === 'engage' || u.state === 'meleeRush' ? playerPos.x : u.waypoint.x) - e.pos.x;
+            const goalZ =
+              (u.state === 'engage' || u.state === 'meleeRush' ? playerPos.z : u.waypoint.z) - e.pos.z;
             const leftScore = leftX * goalX + leftZ * goalZ;
             const rightScore = -leftX * goalX - leftZ * goalZ;
             const left = leftScore > rightScore || (leftScore === rightScore && u.strafeDir > 0);
@@ -1215,6 +1486,9 @@ export class BotManager implements BotManagerAPI {
     e.vel.x = THREE.MathUtils.damp(e.vel.x, targetVX, accel, dt);
     e.vel.z = THREE.MathUtils.damp(e.vel.z, targetVZ, accel, dt);
 
+    const prevX = e.pos.x;
+    const prevZ = e.pos.z;
+
     // Move with a floor probe; block high steps, allow small stairs.
     const stepX = e.pos.x + e.vel.x * dt;
     const stepZ = e.pos.z + e.vel.z * dt;
@@ -1234,10 +1508,29 @@ export class BotManager implements BotManagerAPI {
       e.vel.x *= 0.1;
       e.vel.z *= 0.1;
       u.stuckT += dt;
-      if (u.stuckT > 0.3) {
-        u.stuckT = 0;
-        this.pickWaypoint(u);
+    }
+
+    // Stuck detection: if the bot wants to move but keeps getting blocked,
+    // sidestep and hop out of the wedge instead of grinding the same corner.
+    const wanted = Math.hypot(e.vel.x, e.vel.z) * dt;
+    const moved = Math.hypot(e.pos.x - prevX, e.pos.z - prevZ);
+    if (wanted > 0.004 && moved < wanted * 0.3) {
+      u.stuckT += dt;
+    } else {
+      u.stuckT = Math.max(0, u.stuckT - dt * 2.5);
+    }
+    if (u.stuckT > 0.4) {
+      u.stuckT = 0;
+      u.strafeDir *= -1;
+      u.avoidX = -nz * u.strafeDir;
+      u.avoidZ = nx * u.strafeDir;
+      u.avoidT = 0.5;
+      if (u.grounded) {
+        u.vy = 7.0;
+        e.vel.y = u.vy;
+        u.grounded = false;
       }
+      if (Math.random() < 0.35) this.pickWaypoint(u);
     }
 
     // Vertical motion. The spawn-drop is one gravity integration, not two.
@@ -1278,19 +1571,20 @@ export class BotManager implements BotManagerAPI {
 
     u.group.position.copy(e.pos);
 
-    // Face movement when roaming, face the player when fighting.
+    // Face the aim while fighting; face the escape route while retreating, so
+    // the player gets a real window for a backstab.
     let faceX = e.vel.x;
     let faceZ = e.vel.z;
-    if (u.state === 'engage' || u.state === 'retreat') {
-      faceX = dxp;
-      faceZ = dzp;
+    if (u.hasTarget && u.state !== 'retreat' && u.state !== 'roam') {
+      faceX = Math.sin(u.aimYaw);
+      faceZ = Math.cos(u.aimYaw);
     }
     if (Math.hypot(faceX, faceZ) > 0.05) {
       const targetYaw = Math.atan2(faceX, faceZ);
       let delta = targetYaw - u.faceYaw;
       while (delta > Math.PI) delta -= Math.PI * 2;
       while (delta < -Math.PI) delta += Math.PI * 2;
-      u.faceYaw += delta * Math.min(1, dt * 10);
+      u.faceYaw += delta * Math.min(1, dt * 12);
       u.e.faceYaw = u.faceYaw;
       u.group.rotation.y = u.faceYaw;
     }
@@ -1303,7 +1597,11 @@ export class BotManager implements BotManagerAPI {
     u.phase += dt * (4.2 + speed * 1.35);
 
     const swing = Math.sin(u.phase) * run * 0.95;
-    const engaged = u.state === 'engage' || u.state === 'retreat';
+    const engaged =
+      u.state === 'engage' ||
+      u.state === 'retreat' ||
+      u.state === 'flank' ||
+      u.state === 'meleeRush';
 
     // Arms: aim forward when fighting, swing when running.
     if (engaged) {
@@ -1316,6 +1614,14 @@ export class BotManager implements BotManagerAPI {
       u.armL.rotation.x = -swing;
       u.armR.rotation.z = THREE.MathUtils.lerp(u.armR.rotation.z, -0.06, Math.min(1, dt * 8));
       u.armL.rotation.z = THREE.MathUtils.lerp(u.armL.rotation.z, 0.06, Math.min(1, dt * 8));
+    }
+
+    // Melee bash swing: the right arm drops the aim pose for a wide hook.
+    if (u.meleeT > 0) {
+      const p = 1 - u.meleeT / 0.3;
+      const hook = Math.sin(p * Math.PI);
+      u.armR.rotation.x = -1.2 - hook * 1.4;
+      u.armR.rotation.z = -0.1 - hook * 0.5;
     }
 
     u.legR.rotation.x = -swing * (engaged ? 0.55 : 1);

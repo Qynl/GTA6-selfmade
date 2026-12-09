@@ -39,6 +39,9 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     recovery: 9.5,
     doubleJump: false,
     scoped: false,
+    tracerColor: 0xffd98a,
+    tracerWidth: 0.016,
+    muzzleScale: 1,
     description: 'Balanced at all ranges. The workhorse of every loadout.',
   }),
   sniper: W({
@@ -70,6 +73,9 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     recovery: 5.5,
     doubleJump: false,
     scoped: true,
+    tracerColor: 0xeaf4ff,
+    tracerWidth: 0.032,
+    muzzleScale: 1.9,
     description: 'Devastating long-range rifle. A critical hit eliminates instantly.',
   }),
   shotgun: W({
@@ -101,6 +107,9 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     recovery: 6.5,
     doubleJump: false,
     scoped: false,
+    tracerColor: 0xffb060,
+    tracerWidth: 0.022,
+    muzzleScale: 1.45,
     description: 'Ten pellets. Deadly up close, useless across the arena.',
   }),
   burst: W({
@@ -132,6 +141,9 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     recovery: 8,
     doubleJump: false,
     scoped: false,
+    tracerColor: 0xffcf7a,
+    tracerWidth: 0.014,
+    muzzleScale: 0.95,
     description: 'Three-round bursts built for hit-and-run duels.',
   }),
   handgun: W({
@@ -163,6 +175,9 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     recovery: 10,
     doubleJump: false,
     scoped: false,
+    tracerColor: 0xffd9a0,
+    tracerWidth: 0.012,
+    muzzleScale: 0.9,
     description: 'Free backup pistol. Fast reload, respectable chip damage.',
   }),
   revolver: W({
@@ -194,6 +209,9 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     recovery: 7,
     doubleJump: false,
     scoped: false,
+    tracerColor: 0xffc278,
+    tracerWidth: 0.02,
+    muzzleScale: 1.2,
     description: 'Six accurate, heavy-hitting shots.',
   }),
   energy: W({
@@ -225,6 +243,9 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     recovery: 10.5,
     doubleJump: false,
     scoped: false,
+    tracerColor: 0x7ae6ff,
+    tracerWidth: 0.015,
+    muzzleScale: 1.05,
     description: 'Twin particle pistols. Fast, accurate chip damage.',
   }),
   fists: W({
@@ -411,12 +432,13 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
 
   /* ---- primaries ------------------------------------------------------- */
   uzi: ranged({
-    id: 'uzi', name: 'Uzi', slot: 'primary', keys: 40, tier: 'Prime',
+    id: 'uzi', name: 'Uzi', slot: 'secondary', keys: 20, tier: 'Standard',
     damage: 8, damageFar: 2, falloffStart: 10, falloffEnd: 38,
     critMult: 1.25, fireDelay: 0.075, auto: true,
     magSize: 26, reserve: 130, reloadTime: 1.42,
     spread: 0.032, adsSpread: 0.006, adsFov: 72, moveMult: 0.98,
     recoil: 0.34, recoilYaw: 0.3, recovery: 11,
+    tracerColor: 0xffd27a, tracerWidth: 0.011, muzzleScale: 0.8,
     description: 'Stubby SMG. It empties the mag before the duel upgrades.',
   }),
   energyRifle: ranged({
@@ -426,6 +448,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 24, reserve: 96, reloadTime: 1.7,
     spread: 0.012, adsSpread: 0.003, adsFov: 66, moveMult: 0.9,
     recoil: 0.5, recoilYaw: 0.22, recovery: 10,
+    tracerColor: 0x8fe8ff, tracerWidth: 0.021, muzzleScale: 1.1,
     description: 'Coil-driven rifle with a flat, learnable recoil ladder.',
   }),
   minigun: ranged({
@@ -435,6 +458,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 100, reserve: 200, reloadTime: 4.6,
     spread: 0.05, adsSpread: 0.02, adsFov: 74, moveMult: 0.68,
     recoil: 0.26, recoilYaw: 0.4, recovery: 8,
+    tracerColor: 0xffd166, tracerWidth: 0.02, muzzleScale: 1.25,
     description: 'Three spinning barrels. Slow feet, endless pressure.',
   }),
   flamethrower: ranged({
@@ -444,6 +468,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 60, reserve: 180, reloadTime: 2.9,
     spread: 0.13, adsSpread: 0.1, adsFov: 88, moveMult: 0.94,
     recoil: 0.08, recoilYaw: 0.2, recovery: 12,
+    tracerColor: 0xff8a3c, tracerWidth: 0.07, muzzleScale: 1.3,
     description: 'Short-range fire cone. Nothing survives the corner.',
   }),
   bow: ranged({
@@ -453,6 +478,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 1, reserve: 12, reloadTime: 0.9,
     spread: 0.01, adsSpread: 0.001, adsFov: 60, moveMult: 1,
     doubleJump: true, recoil: 1.4, recovery: 8,
+    projectile: 'arrow', projectileSpeed: 58, tracerColor: 0xb6ff9a, tracerWidth: 0.018,
     description: 'Silent and lethal. Carries a double jump, so take high ground.',
   }),
   paintball: ranged({
@@ -462,6 +488,8 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 30, reserve: 150, reloadTime: 1.6,
     spread: 0.05, adsSpread: 0.016, adsFov: 80, moveMult: 1,
     recoil: 0.18, recoilYaw: 0.35, recovery: 11,
+    projectile: 'ball', projectileSpeed: 42, projectileGravity: 12,
+    tracerColor: 0xff7ab6, tracerWidth: 0.016, muzzleScale: 0.9,
     description: 'A storm of low-damage paint. Great for tagging, bad for duels.',
   }),
   crossbow: ranged({
@@ -471,6 +499,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 1, reserve: 14, reloadTime: 1.5,
     spread: 0.008, adsSpread: 0.0008, adsFov: 46, moveMult: 0.95,
     recoil: 1.2, recovery: 8,
+    projectile: 'bolt', projectileSpeed: 82, tracerColor: 0xd8b4ff, tracerWidth: 0.018,
     description: 'One bolt, one line. Punishes anyone standing still.',
   }),
 
@@ -482,6 +511,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 8, reserve: 40, reloadTime: 1.9,
     spread: 0.008, adsSpread: 0.002, adsFov: 66, moveMult: 0.94,
     recoil: 1.1, recovery: 8.5,
+    tracerColor: 0x9be0ff, tracerWidth: 0.024, muzzleScale: 1.2,
     description: 'Heavy plasma sidearm. Two clean shots close most duels.',
   }),
   freezeRay: ranged({
@@ -491,6 +521,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 30, reserve: 120, reloadTime: 1.5,
     spread: 0.02, adsSpread: 0.005, adsFov: 74, moveMult: 1,
     recoil: 0.2, recovery: 11.5,
+    tracerColor: 0xa8e8ff, tracerWidth: 0.014, muzzleScale: 0.9,
     description: 'A stream of cold chips. Best when the target is already hurt.',
   }),
   flareGun: ranged({
@@ -500,15 +531,18 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 1, reserve: 12, reloadTime: 1.7,
     spread: 0.03, adsSpread: 0.01, adsFov: 76, moveMult: 1,
     recoil: 1.6, recovery: 8,
+    projectile: 'flare', projectileSpeed: 38, projectileGravity: 12,
+    tracerColor: 0xff7a3c, tracerWidth: 0.05, muzzleScale: 1.15,
     description: 'Lob a burning flare. It hurts on impact and marks the lane.',
   }),
   distortion: ranged({
-    id: 'distortion', name: 'Distortion', slot: 'secondary', keys: 45, tier: 'Prime',
+    id: 'distortion', name: 'Distortion', slot: 'primary', keys: 45, tier: 'Prime',
     damage: 13, damageFar: 4, falloffStart: 14, falloffEnd: 44,
     critMult: 1.3, fireDelay: 0.56, burst: 3, burstDelay: 0.085,
     magSize: 15, reserve: 60, reloadTime: 1.55,
     spread: 0.01, adsSpread: 0.002, adsFov: 68, moveMult: 0.98,
     recoil: 0.7, recovery: 9.5,
+    tracerColor: 0xc79bff, tracerWidth: 0.018, muzzleScale: 1.05,
     description: 'Reality-warping bursts that skip across the Arena floor.',
   }),
 
@@ -536,7 +570,8 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   scythe: melee({
     id: 'scythe', name: 'Scythe', slot: 'melee', keys: 55, tier: 'Prime',
     damage: 66, fireDelay: 0.92, moveMult: 1.03, meleeRange: 4.1, critMult: 1.3,
-    description: 'A wide reaping arc. Hard to miss, easy to punish.',
+    airDash: true,
+    description: 'A wide reaping arc and the only weapon that dashes upward in the air. Jump again to take the high ground.',
   }),
 
   /* ---- utility --------------------------------------------------------- */
@@ -569,12 +604,14 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
 
   /* ---- second roster batch --------------------------------------------- */
   slingshot: ranged({
-    id: 'slingshot', name: 'Slingshot', slot: 'primary', keys: 40, tier: 'Prime',
+    id: 'slingshot', name: 'Slingshot', slot: 'secondary', keys: 40, tier: 'Prime',
     damage: 34, damageFar: 20, falloffStart: 16, falloffEnd: 40,
     critMult: 1.5, fireDelay: 0.42,
     magSize: 7, reserve: 28, reloadTime: 1.35,
     spread: 0.016, adsSpread: 0.004, adsFov: 72, moveMult: 1.02,
     doubleJump: true, recoil: 0.9, recovery: 9,
+    projectile: 'ball', projectileSpeed: 46, projectileGravity: 14,
+    tracerColor: 0xffe08a, tracerWidth: 0.014, muzzleScale: 0.9,
     description: 'A pocket launcher with a double jump. The cheap high ground.',
   }),
   wildcat: ranged({
@@ -584,6 +621,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 30, reserve: 150, reloadTime: 1.5,
     spread: 0.028, adsSpread: 0.006, adsFov: 72, moveMult: 1.02,
     recoil: 0.32, recoilYaw: 0.34, recovery: 11,
+    tracerColor: 0xffc86a, tracerWidth: 0.012, muzzleScale: 0.85,
     description: 'Feral little SMG. It trades damage for feet that never stop.',
   }),
   rpg: ranged({
@@ -593,6 +631,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 1, reserve: 3, reloadTime: 2.4,
     spread: 0.02, adsSpread: 0.004, adsFov: 62, moveMult: 0.86,
     recoil: 5.8, recovery: 6,
+    projectile: 'rocket', projectileSpeed: 30, tracerColor: 0xffa24a, tracerWidth: 0.05, muzzleScale: 2.2,
     description: 'One heavy launcher, four shots, no argument. Reload behind a wall.',
   }),
   shorty: ranged({
@@ -602,15 +641,17 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     magSize: 2, reserve: 18, reloadTime: 1.5,
     spread: 0.11, adsSpread: 0.09, adsFov: 80, moveMult: 1.02,
     recoil: 3.2, recovery: 8,
+    tracerColor: 0xffb060, tracerWidth: 0.02, muzzleScale: 1.3,
     description: 'Two shells of pure panic. Step in, pull twice, step out.',
   }),
   permafrost: ranged({
-    id: 'permafrost', name: 'Permafrost', slot: 'secondary', keys: 50, tier: 'Prime',
+    id: 'permafrost', name: 'Permafrost', slot: 'primary', keys: 50, tier: 'Prime',
     damage: 9, damageFar: 3, falloffStart: 12, falloffEnd: 18,
     critMult: 1.2, fireDelay: 0.09, auto: true,
     magSize: 55, reserve: 60, reloadTime: 2.1,
     spread: 0.022, adsSpread: 0.006, adsFov: 74, moveMult: 0.98,
     recoil: 0.18, recovery: 11.5,
+    tracerColor: 0xbfeaff, tracerWidth: 0.014, muzzleScale: 0.9,
     description: 'A long stream of frost rounds. Fast, flat and cold-blooded.',
   }),
   daggers: melee({
@@ -689,11 +730,11 @@ export const SLOT_ORDER: WeaponSlot[] = ['primary', 'secondary', 'melee', 'utili
 export const SLOT_KEYS = ['1', '2', '3', '4'];
 
 export const PRIMARY_IDS: WeaponId[] = [
-  'assault', 'burst', 'sniper', 'shotgun', 'uzi', 'energyRifle', 'minigun', 'flamethrower', 'bow', 'crossbow', 'paintball',
-  'slingshot', 'wildcat', 'rpg',
+  'assault', 'burst', 'sniper', 'shotgun', 'energyRifle', 'minigun', 'flamethrower', 'bow', 'crossbow', 'paintball',
+  'wildcat', 'rpg', 'distortion', 'permafrost',
 ];
 export const SECONDARY_IDS: WeaponId[] = [
-  'handgun', 'revolver', 'energy', 'exogun', 'freezeRay', 'flareGun', 'distortion', 'shorty', 'permafrost',
+  'handgun', 'revolver', 'energy', 'exogun', 'freezeRay', 'flareGun', 'shorty', 'uzi', 'slingshot',
 ];
 export const MELEE_IDS: WeaponId[] = [
   'fists', 'knife', 'katana', 'battleAxe', 'chainsaw', 'spear', 'scythe', 'daggers', 'maul', 'gunblade', 'trowel',

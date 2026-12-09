@@ -25,40 +25,203 @@ const TILE = 0.5; // metres per texture repeat — reference-scale fine grid
 
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
 
+/**
+ * Detail textures for the open-air palette. They used to be flat colours, which
+ * made Crossroads, Docks and Bridge read as grey boxes at any distance. Each
+ * canvas covers a 4 m patch; box UVs are in half-metre units, so repeat 0.125
+ * keeps the pattern at a human scale on every face. One 256 px canvas per
+ * material, shared by every box, so the cost is a few hundred KB of VRAM.
+ */
+const extraTextures = new Map<MatKind, THREE.CanvasTexture>();
+
+function extraTexture(kind: MatKind): THREE.CanvasTexture | null {
+  const cached = extraTextures.get(kind);
+  if (cached) return cached;
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  const grain = (alpha: number, light = false): void => {
+    for (let i = 0; i < 900; i++) {
+      const v = Math.random();
+      g.fillStyle = light
+        ? `rgba(255,255,255,${alpha * v})`
+        : `rgba(0,0,0,${alpha * v})`;
+      g.fillRect(Math.random() * S, Math.random() * S, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    }
+  };
+  switch (kind) {
+    case 'grass': {
+      g.fillStyle = '#6d9450';
+      g.fillRect(0, 0, S, S);
+      // Mown bands keep a large lawn from reading as one flat green sheet.
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.045)';
+        g.fillRect(0, i * (S / 4), S, S / 4);
+      }
+      for (let i = 0; i < 1400; i++) {
+        const green = 60 + Math.random() * 60;
+        g.strokeStyle = `rgba(${40 + green * 0.3},${green},${30 + green * 0.2},0.5)`;
+        g.lineWidth = 1;
+        const x = Math.random() * S;
+        const y = Math.random() * S;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + (Math.random() - 0.5) * 3, y - 2 - Math.random() * 4);
+        g.stroke();
+      }
+      grain(0.06);
+      break;
+    }
+    case 'asphalt': {
+      g.fillStyle = '#41464f';
+      g.fillRect(0, 0, S, S);
+      grain(0.14);
+      grain(0.07, true);
+      // Patch seams and hairline cracks, like a worn road.
+      g.strokeStyle = 'rgba(22,25,30,0.5)';
+      g.lineWidth = 2;
+      for (let i = 0; i < 5; i++) {
+        const x = Math.random() * S;
+        const y = Math.random() * S;
+        g.beginPath();
+        g.moveTo(x, y);
+        for (let k = 0; k < 4; k++) g.lineTo(x + (Math.random() - 0.5) * 40, y + Math.random() * 34);
+        g.stroke();
+      }
+      break;
+    }
+    case 'brick': {
+      g.fillStyle = '#8e4a3f';
+      g.fillRect(0, 0, S, S);
+      const bh = 32;
+      const bw = 64;
+      for (let row = 0; row < S / bh; row++) {
+        const offset = row % 2 ? bw / 2 : 0;
+        for (let col = -1; col < S / bw + 1; col++) {
+          const x = col * bw + offset;
+          const y = row * bh;
+          const shade = 0.86 + Math.random() * 0.22;
+          g.fillStyle = `rgb(${Math.round(142 * shade)},${Math.round(74 * shade)},${Math.round(63 * shade)})`;
+          g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+        }
+      }
+      g.strokeStyle = 'rgba(214,206,196,0.55)';
+      g.lineWidth = 3;
+      for (let row = 0; row <= S / bh; row++) {
+        g.beginPath();
+        g.moveTo(0, row * bh);
+        g.lineTo(S, row * bh);
+        g.stroke();
+      }
+      break;
+    }
+    case 'roof': {
+      g.fillStyle = '#333b46';
+      g.fillRect(0, 0, S, S);
+      // Standing-seam ribs, plus a few darker weathering streaks.
+      for (let x = 0; x < S; x += 32) {
+        g.fillStyle = 'rgba(255,255,255,0.07)';
+        g.fillRect(x, 0, 2, S);
+        g.fillStyle = 'rgba(0,0,0,0.14)';
+        g.fillRect(x + 3, 0, 2, S);
+      }
+      for (let i = 0; i < 12; i++) {
+        g.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.06})`;
+        g.fillRect(Math.random() * S, 0, 4 + Math.random() * 10, S);
+      }
+      grain(0.08);
+      break;
+    }
+    case 'stone': {
+      g.fillStyle = '#9aa1a9';
+      g.fillRect(0, 0, S, S);
+      grain(0.09);
+      grain(0.06, true);
+      // Big cast-stone joints: the quay and plaza read as built, not painted.
+      g.strokeStyle = 'rgba(70,76,84,0.35)';
+      g.lineWidth = 2;
+      for (let i = 0; i <= 4; i++) {
+        g.beginPath();
+        g.moveTo(0, i * 64);
+        g.lineTo(S, i * 64);
+        g.stroke();
+      }
+      for (let row = 0; row < 4; row++) {
+        const offset = row % 2 ? 64 : 0;
+        for (let col = 0; col < 2; col++) {
+          const x = offset + col * 128;
+          g.beginPath();
+          g.moveTo(x, row * 64);
+          g.lineTo(x, row * 64 + 64);
+          g.stroke();
+        }
+      }
+      break;
+    }
+    case 'water': {
+      g.fillStyle = '#2f6f96';
+      g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 60; i++) {
+        g.strokeStyle = `rgba(190,225,245,${0.05 + Math.random() * 0.12})`;
+        g.lineWidth = 1 + Math.random() * 2;
+        const y = Math.random() * S;
+        g.beginPath();
+        g.moveTo(0, y);
+        g.bezierCurveTo(S * 0.3, y - 4, S * 0.6, y + 5, S, y - 1);
+        g.stroke();
+      }
+      break;
+    }
+    default:
+      return null;
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.repeat.set(0.125, 0.125);
+  extraTextures.set(kind, tex);
+  return tex;
+}
+
 function materialFor(kind: MatKind): THREE.MeshStandardMaterial {
   const hit = materialCache.get(kind);
   if (hit) return hit;
   let mat: THREE.MeshStandardMaterial;
-  // The extra maps use a handful of solid colours instead of tiling textures:
-  // grass, asphalt, brick, roofs and water only need to read at a distance and
-  // solid materials keep three more maps cheap.
+  // The extra maps share the tiling detail textures above. Keeping one
+  // material per kind means three more maps cost almost nothing at draw time.
+  const detail = extraTexture(kind);
   switch (kind) {
     case 'grass':
-      mat = new THREE.MeshStandardMaterial({ color: 0x6f9c57, roughness: 1, metalness: 0 });
+      mat = new THREE.MeshStandardMaterial({ map: detail, color: 0xffffff, roughness: 1, metalness: 0 });
       break;
     case 'asphalt':
-      mat = new THREE.MeshStandardMaterial({ color: 0x474d57, roughness: 0.96, metalness: 0 });
+      mat = new THREE.MeshStandardMaterial({ map: detail, color: 0xffffff, roughness: 0.94, metalness: 0.01 });
       break;
     case 'brick':
-      mat = new THREE.MeshStandardMaterial({ color: 0x9c5246, roughness: 0.94, metalness: 0 });
+      mat = new THREE.MeshStandardMaterial({ map: detail, color: 0xffffff, roughness: 0.92, metalness: 0 });
       break;
     case 'roof':
-      mat = new THREE.MeshStandardMaterial({ color: 0x39424f, roughness: 0.88, metalness: 0.02 });
+      mat = new THREE.MeshStandardMaterial({ map: detail, color: 0xffffff, roughness: 0.84, metalness: 0.08 });
       break;
     case 'water':
       mat = new THREE.MeshStandardMaterial({
-        color: 0x2f6f96,
-        roughness: 0.22,
-        metalness: 0.28,
+        map: detail,
+        color: 0xffffff,
+        roughness: 0.16,
+        metalness: 0.34,
         transparent: true,
-        opacity: 0.86,
+        opacity: 0.88,
       });
       break;
     case 'sand':
       mat = new THREE.MeshStandardMaterial({ color: 0xd8c49a, roughness: 1, metalness: 0 });
       break;
     case 'stone':
-      mat = new THREE.MeshStandardMaterial({ color: 0x8a909a, roughness: 0.9, metalness: 0.02 });
+      mat = new THREE.MeshStandardMaterial({ map: detail, color: 0xffffff, roughness: 0.88, metalness: 0.02 });
       break;
     default:
       mat = makeMaterial(kind, kind === 'arena' || kind === 'arenaDark' ? { roughness: 0.7, metalness: 0.02 } : undefined);
@@ -417,6 +580,56 @@ export function buildEnvironment(scene: THREE.Scene, renderer: THREE.WebGLRender
   buildSky(scene, renderer);
 }
 
+/**
+ * Painted wall text for the range. One canvas per label, flat-lit so it reads
+ * from the spawn without a light rig of its own.
+ */
+function wallText(
+  group: THREE.Group,
+  text: string,
+  sub: string,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  w: number,
+  h: number,
+  bg = '#121821',
+  fg = '#ffc531',
+): void {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+  if (!g) return;
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 256);
+  g.strokeStyle = fg;
+  g.lineWidth = 8;
+  g.strokeRect(12, 12, 488, 232);
+  g.fillStyle = fg;
+  g.font = 'bold 66px "Trebuchet MS", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 112);
+  if (sub) {
+    g.globalAlpha = 0.7;
+    g.font = 'bold 30px "Trebuchet MS", Arial, sans-serif';
+    g.fillText(sub, 256, 182);
+    g.globalAlpha = 1;
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false }),
+  );
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  group.add(mesh);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Arena                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -444,6 +657,13 @@ export function buildRange(scene: THREE.Scene): MapDef {
   ] as Array<[number, number, number, number, number, number]>) {
     addBox(ctx, { pos: [px, py, pz], size: [sx, sy, sz], mat: 'trim', collide: false });
   }
+
+  /* --------------------------------------------------------------- signage -- */
+  // Painted labels. The range names itself from the spawn and calls out the
+  // movement lanes, so a first session knows where to practise.
+  wallText(group, 'RIVALS RANGE', 'WARM UP · SLIDE · BOUNCE', 0, 6.4, -HALF + 0.04, 0, 12, 3.2);
+  wallText(group, 'SLIDE LANE', 'HOLD CROUCH TO SLIDE', -HALF + 0.04, 4.4, 0, Math.PI / 2, 8.0, 2.6);
+  wallText(group, 'RAMP RUN', 'CHAIN THE JUMPS', HALF - 0.04, 4.4, 0, -Math.PI / 2, 7.0, 2.4);
 
   /* -------------------------------------------------------- central platform */
   slab(ctx, 0, 0, 12, 12, 2, 0.9, 'tile');
@@ -488,6 +708,18 @@ export function buildRange(scene: THREE.Scene): MapDef {
     });
   }
   addBox(ctx, { pos: [-21, 0.03, 0], size: [0.12, 0.04, 24], mat: 'accent', collide: false });
+  // Launch chevrons down the lane: a clear "run this way, then slide" read.
+  for (let i = -4; i <= 4; i++) {
+    for (const s of [-1, 1]) {
+      addBox(ctx, {
+        pos: [-21 + s * 0.55, 0.05, i * 3.4],
+        size: [1.35, 0.02, 0.16],
+        mat: 'pad',
+        collide: false,
+        rot: [0, s * 0.55, 0],
+      });
+    }
+  }
 
   /* ------------------------------------------------------- perch + high ramp */
   slab(ctx, -27, 16, 6, 6, 3.4, 0.5, 'tileDark');
@@ -536,6 +768,7 @@ export function buildRange(scene: THREE.Scene): MapDef {
   const bayX = [-20, -12, -2, 8, 18];
   for (let i = 0; i < bayX.length; i++) {
     const x = bayX[i];
+    wallText(group, `0${i + 1}`, '', x, 4.6, HALF - 0.04, Math.PI, 1.5, 1.1, '#121821', i === 4 ? '#ff5a5f' : '#ffc531');
     addBox(ctx, { pos: [x, 0.5, 28.5], size: [2.2, 1.0, 2.2], mat: i === 4 ? 'tileDark' : 'tile' });
     addBox(ctx, { pos: [x, 0.04, 28.5], size: [3.0, 0.08, 3.0], mat: 'pad', collide: false });
     addBox(ctx, {

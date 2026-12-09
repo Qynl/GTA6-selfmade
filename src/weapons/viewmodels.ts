@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { ViewmodelAPI, ViewmodelState, WeaponId } from '../core/types';
 import type { SkinDef, SkinFinish, SkinPalette } from '../core/progression';
 import type { WrapDef } from '../core/armory';
@@ -56,8 +57,13 @@ const P = {
   steel: new THREE.MeshStandardMaterial({ color: 0xd9dee7, metalness: 0.25, roughness: 0.34, emissive: 0x3a424e, emissiveIntensity: 0.55, flatShading: true }),
   // The arms are the player, not the gun. They must not take the weapon's
   // factory colours (a black katana used to give the player black sleeves).
-  arm: new THREE.MeshStandardMaterial({ color: 0xf2f0ea, metalness: 0.04, roughness: 0.62, flatShading: true }),
-  armShade: new THREE.MeshStandardMaterial({ color: 0xd6d3ca, metalness: 0.04, roughness: 0.7, flatShading: true }),
+  arm: new THREE.MeshStandardMaterial({ color: 0xe9e6de, metalness: 0.04, roughness: 0.58 }),
+  armShade: new THREE.MeshStandardMaterial({ color: 0xc8c4ba, metalness: 0.04, roughness: 0.68 }),
+  // Tactical gloves: dark leather over a padded back. Kept out of every skin
+  // palette loop on purpose, so the hands read as the operator, not the gun.
+  glove: new THREE.MeshStandardMaterial({ color: 0x23262c, metalness: 0.08, roughness: 0.78 }),
+  gloveShade: new THREE.MeshStandardMaterial({ color: 0x121418, metalness: 0.08, roughness: 0.86 }),
+  glovePlate: new THREE.MeshStandardMaterial({ color: 0x3b3f47, metalness: 0.35, roughness: 0.44 }),
   olive: new THREE.MeshStandardMaterial({ color: 0x4c5d34, metalness: 0.32, roughness: 0.62, flatShading: true }),
   wood: new THREE.MeshStandardMaterial({ color: 0x6b4a2b, metalness: 0.15, roughness: 0.7, flatShading: true }),
   brass: new THREE.MeshStandardMaterial({ color: 0xd4ad33, metalness: 0.6, roughness: 0.32, emissive: 0x231703, emissiveIntensity: 0.35, flatShading: true }),
@@ -88,6 +94,128 @@ const P = {
   }),
   lens: new THREE.MeshBasicMaterial({ color: 0xa8e4ff }),
 } as const;
+
+/* -------------------------------------------------------------------------- */
+/* Studio reflections                                                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A tiny six-face studio cube map. The arena has no environment map, so every
+ * metal part used to read as flat grey. These faces give the receiver, rails
+ * and blades a moving highlight as the gun sways, without a PMREM pass or a
+ * second renderer (this module loads before the game renderer exists).
+ */
+function makeStudioEnv(): THREE.CubeTexture {
+  const size = 64;
+  const make = (draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    if (g) draw(g);
+    return c;
+  };
+  const gradient = (g: CanvasRenderingContext2D, top: string, bottom: string): void => {
+    const lin = g.createLinearGradient(0, 0, 0, size);
+    lin.addColorStop(0, top);
+    lin.addColorStop(1, bottom);
+    g.fillStyle = lin;
+    g.fillRect(0, 0, size, size);
+  };
+  const bar = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void => {
+    g.fillStyle = color;
+    g.fillRect(x, y, w, h);
+  };
+  const px = make((g) => {
+    gradient(g, '#5b6676', '#171b21');
+    bar(g, 10, 14, 16, 34, 'rgba(255,236,205,0.85)');
+  });
+  const nx = make((g) => {
+    gradient(g, '#3d4859', '#12161c');
+    bar(g, 34, 20, 14, 26, 'rgba(150,200,255,0.7)');
+  });
+  const py = make((g) => {
+    gradient(g, '#cfd6df', '#697382');
+    bar(g, 6, 24, 52, 8, 'rgba(255,255,255,0.9)');
+  });
+  const ny = make((g) => {
+    gradient(g, '#2a2f37', '#0b0d11');
+  });
+  const pz = make((g) => {
+    gradient(g, '#48505e', '#141920');
+    bar(g, 18, 8, 8, 48, 'rgba(255,232,198,0.6)');
+    bar(g, 40, 12, 6, 40, 'rgba(160,205,255,0.5)');
+  });
+  const nz = make((g) => {
+    gradient(g, '#343b46', '#101318');
+    bar(g, 24, 10, 16, 44, 'rgba(190,215,255,0.45)');
+  });
+  const tex = new THREE.CubeTexture([px, nx, py, ny, pz, nz]);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.mapping = THREE.CubeReflectionMapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Fine brushed-metal grain. It multiplies the roughness of the hardware, so a
+ * rail catches a broken highlight instead of one flat band. A skin's finish
+ * map replaces `map`, never this, so the grain stays under every finish.
+ */
+function makeBrushTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  if (g) {
+    g.fillStyle = '#d8d8d8';
+    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 700; i++) {
+      const y = Math.random() * size;
+      const x = Math.random() * size;
+      const w = 6 + Math.random() * 42;
+      const v = 150 + Math.floor(Math.random() * 90);
+      g.strokeStyle = `rgba(${v},${v},${v},${0.18 + Math.random() * 0.22})`;
+      g.lineWidth = Math.random() < 0.75 ? 1 : 2;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + w, y + (Math.random() - 0.5) * 0.8);
+      g.stroke();
+    }
+    // A few deeper scratches so the grain is not a uniform blur.
+    for (let i = 0; i < 18; i++) {
+      g.strokeStyle = 'rgba(70,70,70,0.35)';
+      g.lineWidth = 1;
+      g.beginPath();
+      const y = Math.random() * size;
+      g.moveTo(Math.random() * size, y);
+      g.lineTo(Math.random() * size, y + (Math.random() - 0.5) * 3);
+      g.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.5, 2.5);
+  return tex;
+}
+
+const BRUSH = makeBrushTexture();
+
+const STUDIO_ENV = makeStudioEnv();
+
+// Smooth shading plus a real reflection pass is the difference between the
+// chunky flat-colour look and machined hardware. The geometry below is
+// chamfered, so bevel edges still catch a crisp highlight.
+for (const material of Object.values(P)) {
+  if (material instanceof THREE.MeshStandardMaterial) {
+    material.flatShading = false;
+    material.envMap = STUDIO_ENV;
+    material.envMapIntensity = 0.8;
+    if (material.metalness > 0.3) material.roughness = Math.max(0.14, material.roughness - 0.1);
+    // Polymer and fabric stay matte; metal and lacquer get the grain.
+    if (material.metalness >= 0.3) material.roughnessMap = BRUSH;
+    material.needsUpdate = true;
+  }
+}
 
 /* ========================================================================== */
 /* Factory finishes                                                           */
@@ -210,8 +338,18 @@ function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeom
   return g;
 }
 
+/**
+ * Every block part is a chamfered box now. A plain BoxGeometry has one normal
+ * per face, so all details read as flat cardboard; the rounded edge catches the
+ * fill light and the studio reflection instead, which is what makes the
+ * receiver look machined. The radius is 6 mm on a real gun, scaled down for the
+ * small hardware so a 12 mm pin keeps its shape.
+ */
 function boxGeo(w: number, h: number, d: number): THREE.BufferGeometry {
-  return cached(`b${w}_${h}_${d}`, () => new THREE.BoxGeometry(w, h, d));
+  return cached(`rb${w}_${h}_${d}`, () => {
+    const r = Math.min(0.0055, w * 0.22, h * 0.22, d * 0.22);
+    return new RoundedBoxGeometry(w, h, d, 2, r);
+  });
 }
 
 function cylGeo(rTop: number, rBottom: number, h: number, seg = 12): THREE.BufferGeometry {
@@ -260,17 +398,44 @@ function mk(
   return m;
 }
 
-/** White Roblox-style blocky forearm + hand. */
+/**
+ * Sleeve, cuff and a gloved hand with curled fingers. The old arm was three
+ * white boxes, so every close-up shot showed a mitten. The fingers are posed
+ * to wrap a grip, and the dark leather separates the hand from the weapon at
+ * any skin colour.
+ */
 function arm(parent: THREE.Object3D, side: -1 | 1, wrist: V3, angle: V3, length = 0.34): THREE.Group {
   const g = new THREE.Group();
   g.name = 'vm-arms';
   g.position.set(wrist[0], wrist[1], wrist[2]);
   g.rotation.set(angle[0], angle[1], angle[2]);
-  // forearm runs backwards (+Z), down (-Y) in arm space
-  mk(boxGeo(0.082, 0.088, length), P.arm, [0, -0.04, length * 0.5 + 0.045], [0, 0, 0], g);
-  mk(boxGeo(0.086, 0.03, 0.035), P.armShade, [0, -0.005, 0.055], [0, 0, 0], g); // wrist seam
-  mk(boxGeo(0.076, 0.085, 0.1), P.arm, [0, 0.01, -0.02], [0, 0, 0], g); // hand
-  mk(boxGeo(0.03, 0.05, 0.05), P.arm, [side * 0.052, 0.015, -0.045], [0, 0, side * 0.3], g); // thumb
+  // Forearm runs backwards (+Z), down (-Y) in arm space. Two segments with a
+  // sewn seam and a rolled cuff keep it from reading as one long tube.
+  mk(boxGeo(0.083, 0.09, length * 0.55), P.arm, [0, -0.04, length * 0.34 + 0.1], [0, 0, 0], g);
+  mk(boxGeo(0.086, 0.082, length * 0.5), P.arm, [0, -0.032, length * 0.78 + 0.08], [0.02, 0, 0], g);
+  mk(boxGeo(0.088, 0.014, 0.028), P.armShade, [0, 0.008, length * 0.2 + 0.075], [0, 0, 0], g);
+  mk(boxGeo(0.092, 0.032, 0.05), P.gloveShade, [0, -0.008, 0.052], [0, 0, 0], g); // cuff
+  mk(boxGeo(0.094, 0.012, 0.014), P.glovePlate, [0, 0.012, 0.04], [0, 0, 0], g); // cuff strap
+
+  // Palm and padded back of the hand.
+  mk(boxGeo(0.078, 0.078, 0.105), P.glove, [0, 0.004, -0.012], [0, 0, 0], g);
+  mk(boxGeo(0.07, 0.016, 0.086), P.gloveShade, [0, 0.046, -0.006], [0.04, 0, 0], g);
+  mk(boxGeo(0.062, 0.012, 0.03), P.glovePlate, [0, 0.052, -0.03], [0.05, 0, 0], g);
+  // Heel of the palm and the wrist bone pads.
+  mk(boxGeo(0.05, 0.024, 0.045), P.gloveShade, [0, -0.04, 0.028], [0, 0, 0], g);
+
+  // Four fingers, each two padded segments curling down over a grip.
+  for (let i = 0; i < 4; i++) {
+    const x = -0.028 + i * 0.0185;
+    const tip = i === 0 ? 0.94 : i === 3 ? 0.8 : 0.88;
+    mk(boxGeo(0.016, 0.022, 0.052), P.glove, [x, 0.002, -0.072], [0.22, 0, 0], g);
+    mk(boxGeo(0.015, 0.02, 0.04), P.gloveShade, [x, -0.032, -0.088], [tip, 0, 0], g);
+    mk(boxGeo(0.014, 0.018, 0.026), P.glove, [x, -0.052, -0.1], [tip + 0.28, 0, 0], g);
+  }
+  // Thumb lays across the top of the grip.
+  mk(boxGeo(0.022, 0.022, 0.05), P.glove, [side * 0.044, 0.006, -0.05], [0.15, side * 0.42, side * 0.3], g);
+  mk(boxGeo(0.019, 0.019, 0.034), P.gloveShade, [side * 0.058, -0.016, -0.078], [0.5, side * 0.38, side * 0.3], g);
+
   parent.add(g);
   return g;
 }
@@ -515,18 +680,23 @@ function buildSniper(): WeaponModel {
   // grip + stock
   mk(boxGeo(0.048, 0.13, 0.06), P.gunmetal, [0, -0.075, 0.04], [-0.28, 0, 0], group);
   mk(torusGeo(0.032, 0.006, 4, 10, Math.PI * 1.2), P.gunmetal, [0, -0.045, -0.025], [0, 0, -0.2], group);
-  mk(boxGeo(0.06, 0.12, 0.22), P.gunmetalLight, [0, 0.0, 0.2], [0.03, 0, 0], group);
-  mk(boxGeo(0.062, 0.05, 0.09), P.black, [0, 0.075, 0.16], [0, 0, 0], group);
-  mk(boxGeo(0.058, 0.12, 0.03), P.black, [0, -0.02, 0.315], [0, 0, 0], group);
+  // wrist block + stock overlap the receiver (the old stock began 1 cm behind it)
+  mk(boxGeo(0.052, 0.085, 0.09), P.gunmetal, [0, 0.0, 0.085], [0, 0, 0], group);
+  mk(boxGeo(0.06, 0.12, 0.24), P.gunmetalLight, [0, 0.0, 0.175], [0.03, 0, 0], group);
+  mk(boxGeo(0.062, 0.05, 0.09), P.black, [0, 0.072, 0.15], [0, 0, 0], group);
+  mk(boxGeo(0.058, 0.12, 0.03), P.black, [0, -0.02, 0.3], [0, 0, 0], group);
   // sling loop
   mk(torusGeo(0.02, 0.005, 4, 8), P.gunmetal, [0, -0.06, 0.22], [0, Math.PI / 2, 0], group);
 
   // Detail pass: scope rings, cheek riser, butt pad and a magwell shoulder.
+  // Scope mounts run from the receiver rail up to the tube. They used to be
+  // 5 cm blocks floating at scope height with nothing under them.
   for (const z of [-0.29, -0.15]) {
-    mk(boxGeo(0.044, 0.05, 0.022), P.gunmetalLight, [0, 0.165, z], [0, 0, 0], group);
+    mk(boxGeo(0.044, 0.12, 0.024), P.gunmetalLight, [0, 0.115, z], [0, 0, 0], group);
+    mk(boxGeo(0.05, 0.022, 0.03), P.black, [0, 0.06, z], [0, 0, 0], group);
   }
   mk(boxGeo(0.06, 0.068, 0.075), P.black, [0, 0.088, 0.2], [0, 0, 0], group);
-  mk(boxGeo(0.07, 0.13, 0.026), P.black, [0, -0.02, 0.33], [0, 0, 0], group);
+  mk(boxGeo(0.07, 0.13, 0.026), P.black, [0, -0.02, 0.315], [0, 0, 0], group);
   mk(boxGeo(0.062, 0.026, 0.05), P.gunmetalLight, [0, -0.055, -0.12], [0, 0, 0], group);
   mk(boxGeo(0.072, 0.014, 0.24), P.black, [0, 0.093, -0.11], [0, 0, 0], group);
 
@@ -558,10 +728,10 @@ function buildShotgun(): WeaponModel {
   mk(cylGeo(0.032, 0.032, 0.035, 12), P.black, [0, 0.045, -0.625], [Math.PI / 2, 0, 0], group);
   mk(cylGeo(0.021, 0.021, 0.42, 10), P.gunmetalLight, [0, -0.005, -0.36], [Math.PI / 2, 0, 0], group);
   mk(cylGeo(0.024, 0.024, 0.03, 10), P.black, [0, -0.005, -0.575], [Math.PI / 2, 0, 0], group);
-  // pump
-  mk(boxGeo(0.085, 0.075, 0.16), P.black, [0, 0.0, -0.33], [0, 0, 0], group);
+  // pump: wraps the barrel and the tube so it cannot read as a loose block
+  mk(boxGeo(0.09, 0.092, 0.16), P.black, [0, 0.014, -0.33], [0, 0, 0], group);
   for (let i = 0; i < 4; i++) {
-    mk(boxGeo(0.088, 0.008, 0.016), P.gunmetalLight, [0, 0.0, -0.27 - i * 0.04], [0, 0, 0], group);
+    mk(boxGeo(0.094, 0.01, 0.016), P.gunmetalLight, [0, 0.014, -0.27 - i * 0.04], [0, 0, 0], group);
   }
   // bead sight
   mk(sphereGeo(0.009, 6, 5), P.brass, [0, 0.075, -0.6], [0, 0, 0], group);
@@ -579,9 +749,11 @@ function buildShotgun(): WeaponModel {
   // grip + stock
   mk(boxGeo(0.05, 0.14, 0.065), P.wood, [0, -0.075, 0.06], [-0.3, 0, 0], group);
   mk(torusGeo(0.032, 0.007, 4, 10, Math.PI * 1.2), P.gunmetal, [0, -0.04, -0.015], [0, 0, -0.2], group);
-  mk(boxGeo(0.07, 0.11, 0.24), P.wood, [0, -0.01, 0.22], [0.08, 0, 0], group);
-  mk(boxGeo(0.072, 0.04, 0.14), P.gunmetalLight, [0, 0.04, 0.24], [0.08, 0, 0], group);
-  mk(boxGeo(0.074, 0.13, 0.035), P.black, [0, -0.035, 0.35], [0, 0, 0], group);
+  // wrist block joins the receiver to the stock with no daylight between them
+  mk(boxGeo(0.064, 0.09, 0.09), P.wood, [0, -0.012, 0.095], [0.04, 0, 0], group);
+  mk(boxGeo(0.07, 0.11, 0.24), P.wood, [0, -0.01, 0.185], [0.08, 0, 0], group);
+  mk(boxGeo(0.072, 0.04, 0.18), P.gunmetalLight, [0, 0.04, 0.2], [0.08, 0, 0], group);
+  mk(boxGeo(0.074, 0.13, 0.035), P.black, [0, -0.035, 0.315], [0, 0, 0], group);
 
   // Detail pass: vented rib, heat-shield band and a real trigger guard.
   mk(boxGeo(0.016, 0.012, 0.4), P.gunmetalLight, [0, 0.068, -0.3], [0, 0, 0], group);
@@ -1763,12 +1935,14 @@ function anchorsFor(model: WeaponModel): SkinAnchors {
 
 function decorateGun(cosmetic: THREE.Group, profile: SkinProfile, weapon: WeaponId, sig: SkinSignature, anchors: SkinAnchors): void {
   const a = anchors;
-  addSignatureGun(cosmetic, sig, profile, weapon, a);
-  addSkinChassis(cosmetic, profile, a, weapon, sig);
-  addSkinFrame(cosmetic, profile, a);
+  void weapon;
+  void sig;
+  // A finish now paints the real weapon and bolts on hardware that belongs on
+  // a gun. Older finishes rebuilt a second receiver, chassis, stock and frame
+  // over the base model, which hid the gun under a pile of overlapping boxes.
+  // Only fitted accessories remain: sight, muzzle device, side detail, charm.
   addSkinTop(cosmetic, profile, a);
   addSkinFront(cosmetic, profile, a);
-  addSkinStock(cosmetic, profile, a);
   addSkinSide(cosmetic, profile, a);
   addSkinCharm(cosmetic, profile, a);
   addSerialDetails(cosmetic, profile, [a.body[0], a.body[1], a.body[2] + 0.02]);
@@ -1795,7 +1969,7 @@ function decorateBow(cosmetic: THREE.Group, profile: SkinProfile): void {
 function decorateKnife(cosmetic: THREE.Group, profile: SkinProfile, sig: SkinSignature): void {
   const trim = accentMaterial(profile);
   const dark = darkMaterial(profile);
-  addSignatureMelee(cosmetic, sig, profile);
+  void sig;
   switch (profile.edge) {
     case 'serrated':
       for (let i = 0; i < 6; i++) mk(coneGeo(0.012, 0.045, 3), trim, [0.015, 0.022, -0.12 - i * 0.035], [0, 0, -0.3], cosmetic);
@@ -1866,7 +2040,7 @@ function decorateGrenade(cosmetic: THREE.Group, profile: SkinProfile, sig: SkinS
   const x = 0;
   const y = 0.115;
   const z = -0.02;
-  addSignatureGrenade(cosmetic, sig, profile);
+  void sig;
   switch (profile.shell) {
     case 'canister':
       mk(cylGeo(0.058, 0.062, 0.1, 10), trim, [x, y, z], [0, 0, 0], cosmetic);
@@ -1936,27 +2110,63 @@ function isInside(child: THREE.Object3D, parent: THREE.Object3D): boolean {
 function hideBaseBody(model: WeaponModel, id: WeaponId): void {
   for (const mesh of model.hiddenBase ?? []) mesh.visible = true;
   model.hiddenBase = [];
-  const family = weaponFamilyOf(id);
-  if (family === 'melee' || family === 'fists' || family === 'grenade') return;
+  // The base weapon now stays whole under every finish. Hiding the stock and
+  // rebuilding it inside the cosmetic group was what split a skinned gun into
+  // disconnected pieces in the locker and in first person.
+  void id;
+}
+
+/**
+ * Drop any finish decoration that does not touch the weapon. The old themed
+ * finishes bolted balloons, cacti and camera bodies around the gun; from the
+ * first-person angle those read as debris. Hardware that sits on the gun (top
+ * sights, muzzle devices, rails, charms) survives the bounds test.
+ */
+function pruneLooseCosmetics(model: WeaponModel): void {
   const cosmetic = model.cosmetic;
+  if (!cosmetic) return;
   const arms: THREE.Object3D[] = [];
   model.group.traverse((child) => {
     if (child.name === 'vm-arms') arms.push(child);
   });
   model.group.updateMatrixWorld(true);
-  const pos = new THREE.Vector3();
+  const body = new THREE.Box3();
+  let bodyMeshes = 0;
   model.group.traverse((child) => {
-    if (!(child as THREE.Mesh).isMesh) return;
-    if (cosmetic && isInside(child, cosmetic)) return;
-    if (arms.some((arm) => isInside(child, arm))) return;
-    child.getWorldPosition(pos);
-    model.group.worldToLocal(pos);
-    if (pos.z > 0.14) {
-      child.visible = false;
-      model.hiddenBase!.push(child);
-    }
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.visible) return;
+    if (isInside(mesh, cosmetic) || arms.some((arm) => isInside(mesh, arm))) return;
+    body.expandByObject(mesh);
+    bodyMeshes += 1;
   });
+  if (bodyMeshes < 3 || body.isEmpty()) return;
+  const size = body.getSize(new THREE.Vector3());
+  const marginX = Math.max(0.06, size.x * 0.5);
+  const marginY = Math.max(0.055, size.y * 0.5);
+  const marginFront = Math.max(0.12, size.z * 0.2);
+  const marginBack = Math.max(0.08, size.z * 0.1);
+  for (const child of [...cosmetic.children]) {
+    const box = new THREE.Box3().setFromObject(child);
+    if (box.isEmpty()) continue;
+    const c = box.getCenter(new THREE.Vector3());
+    if (
+      c.x < body.min.x - marginX || c.x > body.max.x + marginX ||
+      c.y < body.min.y - marginY || c.y > body.max.y + marginY ||
+      c.z < body.min.z - marginFront || c.z > body.max.z + marginBack
+    ) {
+      child.removeFromParent();
+    }
+  }
 }
+
+// Kept for the themed finish catalogue, but no longer stamped over the gun by
+// default: a finish paints the real model instead of building a second one.
+void addSignatureGun;
+void addSignatureMelee;
+void addSignatureGrenade;
+void addSkinChassis;
+void addSkinFrame;
+void addSkinStock;
 
 function decorateModel(model: WeaponModel, id: WeaponId, skin: SkinDef): void {
   const profile = skinProfile(skin, id);
@@ -1995,6 +2205,9 @@ function decorateModel(model: WeaponModel, id: WeaponId, skin: SkinDef): void {
   else if (family === 'grenade') decorateGrenade(model.cosmetic, profile, sig);
   else if (family === 'bow') decorateBow(model.cosmetic, profile);
   else decorateGun(model.cosmetic, profile, id, sig, anchorsFor(model));
+  // A finish must never leave loose decoration floating around the weapon:
+  // anything that does not touch the gun is dropped after it is built.
+  pruneLooseCosmetics(model);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2481,13 +2694,21 @@ export function createViewmodel(): ViewmodelAPI {
   group.name = 'viewmodel';
   group.userData.viewmodel = true;
 
-  // A tight fill light that only reaches the viewmodel; the arena is far away.
-  const fill = new THREE.PointLight(0xfff2dd, 1.35, 2.4, 2);
+  // Three tight lights that only reach the viewmodel; the arena is far away.
+  // Warm key from the upper left, cool rim from the right and a soft bounce
+  // from below so no face of the receiver goes pure black.
+  const fill = new THREE.PointLight(0xfff2dd, 1.5, 2.6, 2);
   fill.position.set(-0.55, 0.62, 0.55);
   group.add(fill);
-  const rim = new THREE.PointLight(0x9fd4ff, 0.7, 1.9, 2);
+  const rim = new THREE.PointLight(0x9fd4ff, 0.85, 2.1, 2);
   rim.position.set(0.7, 0.35, 0.2);
   group.add(rim);
+  const key = new THREE.PointLight(0xffffff, 0.6, 2.0, 2);
+  key.position.set(0.15, 0.85, 0.35);
+  group.add(key);
+  const bounce = new THREE.PointLight(0x8fa6c4, 0.3, 1.6, 2);
+  bounce.position.set(-0.2, -0.55, 0.15);
+  group.add(bounce);
 
   const rig = new THREE.Group();
   rig.scale.setScalar(VM_SCALE);
@@ -2573,9 +2794,16 @@ export function createViewmodel(): ViewmodelAPI {
 
   function fire(strength = 1): void {
     const s = Math.max(0.25, strength);
-    rZv += 0.85 * s * skinMotion;
-    rPv += 1.7 * s * skinMotion;
-    rRv += (Math.random() * 2 - 1) * 2.6 * s * skinMotion;
+    // Each weapon class kicks in its own direction. A sniper punches the rig
+    // back and up, an SMG rattles, and a shotgun adds a short pump cycle on
+    // top of the recoil spring.
+    const heavy = currentId === 'sniper' || currentId === 'rpg' || currentId === 'shotgun' || currentId === 'revolver' || currentId === 'maul' || currentId === 'battleAxe';
+    const light = currentId === 'uzi' || currentId === 'wildcat' || currentId === 'minigun' || currentId === 'paintball' || currentId === 'handgun' || currentId === 'daggers';
+    const punch = heavy ? 1.35 : light ? 0.72 : 1;
+    rZv += 0.85 * s * punch * skinMotion;
+    rPv += 1.7 * s * (heavy ? 1.5 : light ? 0.8 : 1) * skinMotion;
+    rRv += (Math.random() * 2 - 1) * (light ? 3.1 : 2.6) * s * skinMotion;
+    if (currentId === 'shotgun' || currentId === 'shorty') rZv += 0.5 * s * skinMotion;
     flashT = 0.05;
     if (current.flash) {
       current.flash.visible = true;
@@ -2665,8 +2893,11 @@ export function createViewmodel(): ViewmodelAPI {
 
     // ---- reload ----------------------------------------------------------
     const rp = s.reloading ? Math.max(0, Math.min(1, s.reload)) : 0;
-    const reloadDip = s.reloading ? Math.sin(Math.min(1, rp * 1.12) * Math.PI) : 0;
-    const reloadRoll = s.reloading ? Math.sin(rp * Math.PI * 2) * 0.5 : 0;
+    const heavyReload = currentId === 'shotgun' || currentId === 'sniper' || currentId === 'rpg' || currentId === 'revolver' || currentId === 'maul' || currentId === 'battleAxe';
+    const fastReload = currentId === 'uzi' || currentId === 'wildcat' || currentId === 'handgun' || currentId === 'knife' || currentId === 'daggers' || currentId === 'trowel';
+    const reloadScale = heavyReload ? 1.3 : fastReload ? 0.72 : 1;
+    const reloadDip = s.reloading ? Math.sin(Math.min(1, rp * 1.12) * Math.PI) * reloadScale : 0;
+    const reloadRoll = s.reloading ? Math.sin(rp * Math.PI * 2) * 0.5 * reloadScale : 0;
     tmpV.y -= reloadDip * 0.075;
     tmpV.z += reloadDip * 0.02;
     if (current.mag) {

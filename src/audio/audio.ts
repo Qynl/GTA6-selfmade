@@ -53,15 +53,18 @@ const SHOT_WINDOW_MS = 130;
  * Every id here has its own model and stats; only the sound is shared until a
  * dedicated voice is written, which is far better than a silent gun.
  */
-const AUDIO_FAMILY: Partial<Record<WeaponId, WeaponId>> = {
-  uzi: 'assault',
+/** Synthesised shot voices; most are a weapon id, a few are shared families. */
+type ShotFamily = WeaponId | 'smg' | 'minigun' | 'bow' | 'paint' | 'launcher';
+
+const AUDIO_FAMILY: Partial<Record<WeaponId, ShotFamily>> = {
+  uzi: 'smg',
   energyRifle: 'energy',
-  minigun: 'assault',
-  bow: 'sniper',
-  crossbow: 'sniper',
+  minigun: 'minigun',
+  bow: 'bow',
+  crossbow: 'bow',
   exogun: 'energy',
   freezeRay: 'energy',
-  flareGun: 'revolver',
+  flareGun: 'launcher',
   distortion: 'energy',
   katana: 'knife',
   battleAxe: 'knife',
@@ -73,10 +76,10 @@ const AUDIO_FAMILY: Partial<Record<WeaponId, WeaponId>> = {
   smoke: 'grenade',
   medkit: 'grenade',
   jumpPad: 'grenade',
-  paintball: 'assault',
-  slingshot: 'sniper',
-  wildcat: 'assault',
-  rpg: 'sniper',
+  paintball: 'paint',
+  slingshot: 'bow',
+  wildcat: 'smg',
+  rpg: 'launcher',
   shorty: 'shotgun',
   permafrost: 'energy',
   daggers: 'knife',
@@ -91,7 +94,7 @@ const AUDIO_FAMILY: Partial<Record<WeaponId, WeaponId>> = {
   riotShield: 'grenade',
   warHorn: 'grenade',
   spray: 'grenade',
-  grenadeLauncher: 'grenade',
+  grenadeLauncher: 'launcher',
 };
 const SHOT_BUDGET = 14;
 
@@ -341,7 +344,7 @@ export class AudioEngine implements AudioAPI {
 
     // New roster weapons borrow the closest synthesised family so every gun
     // has a voice before a bespoke sample exists.
-    switch (AUDIO_FAMILY[id] ?? id) {
+    switch (AUDIO_FAMILY[id] ?? (id as ShotFamily)) {
       case 'assault':
         this.noiseHit({ freq: 2600, freqEnd: 700, type: 'bandpass', q: 0.7, dur: 0.11, gain: 0.5, reverb: 0.2 });
         this.noiseHit({ freq: 5200, freqEnd: 1800, type: 'highpass', dur: 0.03, gain: 0.16, reverb: 0.05 });
@@ -389,6 +392,32 @@ export class AudioEngine implements AudioAPI {
       case 'flamethrower':
         this.noiseHit({ freq: 700, freqEnd: 1800, type: 'lowpass', q: 0.5, dur: 0.16, gain: 0.3, attack: 0.02, reverb: 0.12 });
         this.toneHit({ freq: 120, freqEnd: 90, dur: 0.12, gain: 0.16, reverb: 0.1 });
+        break;
+      case 'smg':
+        // Sharp, fast and thin: the Uzi and Wildcat chatter instead of booming.
+        this.noiseHit({ freq: 3600, freqEnd: 1100, type: 'bandpass', q: 0.8, dur: 0.055, gain: 0.34, reverb: 0.1 });
+        this.toneHit({ freq: 168, freqEnd: 72, dur: 0.07, gain: 0.34, reverb: 0.08 });
+        this.click(5200, 0.01, 0.07);
+        break;
+      case 'minigun':
+        // A low mechanical hose, not a rifle shot.
+        this.noiseHit({ freq: 2200, freqEnd: 600, type: 'bandpass', q: 0.6, dur: 0.06, gain: 0.42, reverb: 0.18 });
+        this.toneHit({ freq: 110, freqEnd: 46, dur: 0.09, gain: 0.5, reverb: 0.12 });
+        this.click(3000, 0.012, 0.08);
+        break;
+      case 'bow':
+        // String twang and a short arrow hiss.
+        this.toneHit({ freq: 240, freqEnd: 120, dur: 0.14, gain: 0.22, type: 'triangle', reverb: 0.2 });
+        this.noiseHit({ freq: 2600, freqEnd: 900, type: 'bandpass', q: 0.4, dur: 0.18, gain: 0.16, attack: 0.01, reverb: 0.15 });
+        break;
+      case 'paint':
+        this.noiseHit({ freq: 1500, freqEnd: 400, type: 'lowpass', q: 0.9, dur: 0.07, gain: 0.3, reverb: 0.08 });
+        this.toneHit({ freq: 320, freqEnd: 160, dur: 0.06, gain: 0.16, type: 'sine' });
+        break;
+      case 'launcher':
+        // Whoosh and a heavy tube thump.
+        this.noiseHit({ freq: 500, freqEnd: 1400, type: 'bandpass', q: 0.5, dur: 0.2, gain: 0.3, attack: 0.02, reverb: 0.25 });
+        this.toneHit({ freq: 70, freqEnd: 34, dur: 0.3, gain: 0.6, reverb: 0.3 });
         break;
       default:
         this.noiseHit({ freq: 2400, freqEnd: 800, dur: 0.08, gain: 0.4 });

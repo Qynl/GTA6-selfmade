@@ -59,8 +59,10 @@ export class SkinShowcase {
     under.position.set(0, -0.9, 1.6);
     this.scene.add(under);
 
-    this.camera.position.set(0, 0.12, 2);
-    this.camera.lookAt(0, 0, 0);
+    // Hero angle: slightly above the bore, side-on. A low camera looks up under
+    // the gun and turns every fitted part into a floating plank.
+    this.camera.position.set(0, 0.42, 2);
+    this.camera.lookAt(0, -0.02, 0);
   }
 
   mount(host: HTMLElement): void {
@@ -107,7 +109,7 @@ export class SkinShowcase {
         }
       });
       this.key = nextKey;
-      this.turntable.rotation.set(0.05, -1.15, 0);
+      this.turntable.rotation.set(-0.12, -1.05, 0);
       this.rimLight.color.setHex(wrap ? wrap.glow : skin.palette.glow);
       this.resize();
       return true;
@@ -148,8 +150,8 @@ export class SkinShowcase {
     for (const material of this.glowMats) {
       material.emissiveIntensity = (material.userData.glowBase ?? 0.2) * (0.9 + Math.sin(this.clock * 2.1) * 0.25);
     }
-    this.turntable.rotation.y = -1.15 + Math.sin(this.clock * 0.42) * 0.34;
-    this.turntable.rotation.x = 0.05 + Math.sin(this.clock * 0.6) * 0.025;
+    this.turntable.rotation.y = -1.05 + Math.sin(this.clock * 0.42) * 0.3;
+    this.turntable.rotation.x = -0.12 + Math.sin(this.clock * 0.6) * 0.02;
     this.turntable.position.y = Math.sin(this.clock * 0.73) * 0.018;
     this.renderer.render(this.scene, this.camera);
   };

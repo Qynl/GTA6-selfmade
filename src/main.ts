@@ -776,11 +776,12 @@ document.querySelector('#gearBtn')?.addEventListener('click', () => {
 });
 
 /** Key labels for the HUD dock hints, so a rebind shows the right key. */
-function hudKeyLabels(): { emote: string; melee: string; utility: string } {
+function hudKeyLabels(): { emote: string; melee: string; utility: string; jump: string } {
   return {
     emote: keyLabel(settings.keybinds.emote),
     melee: keyLabel(settings.keybinds.melee),
     utility: keyLabel(settings.keybinds.utility),
+    jump: keyLabel(settings.keybinds.jump),
   };
 }
 
@@ -891,14 +892,27 @@ renderer.domElement.addEventListener('click', () => {
 player.events = {
   onJump: () => audio.jump(),
   onDoubleJump: () => audio.doubleJump(),
+  onAirDash: () => {
+    audio.doubleJump();
+    if (settings.cameraShake) shake = Math.min(1.4, shake + 0.28);
+  },
   onLand: (impact) => audio.land(impact),
   onSlide: () => audio.slide(),
   onFootstep: (speed) => audio.footstep(speed),
 };
 
 let shake = 0;
+/** 1 -> 0 over one slide-spin; drives a full camera roll flourish. */
+let spinRollT = 0;
 weapons.onShake = (amount) => {
   if (settings.cameraShake) shake = Math.min(1.4, shake + amount);
+};
+weapons.onTech = (kind) => {
+  if (kind === 'slideSpin') {
+    hud.toast('SLIDE SPIN · BACKSTAB', true);
+    audio.hitmarker(true);
+    spinRollT = 1;
+  }
 };
 weapons.onKill = (bot, head, weapon) => {
   session.elims += 1;
@@ -2051,7 +2065,13 @@ function updatePlayingCamera(dt: number): void {
     (player.airCrouching ? 0.012 : 0) +
     shakeZ;
   cameraRoll = damp(cameraRoll, targetRoll, 9, dt);
-  camera.rotation.z = cameraRoll;
+  // Slide-spin flourish: one eased 360° roll that lands exactly where it
+  // started. It never touches yaw or pitch, so the reticle is honest while
+  // the camera sells the spin.
+  if (spinRollT > 0) spinRollT = Math.max(0, spinRollT - dt / 0.38);
+  const spinK = 1 - spinRollT;
+  const spinEase = spinK * spinK * (3 - 2 * spinK);
+  camera.rotation.z = cameraRoll + spinEase * Math.PI * 2;
 }
 
 
@@ -2505,6 +2525,7 @@ function frame(now: number): void {
     const modeMods = {
       moveMult: weapons.weapon.moveMult,
       doubleJump: weapons.weapon.doubleJump,
+      airDash: weapons.weapon.airDash === true,
       autoSprint: settings.autoSprint,
       easySlide: settings.easySlide,
     };
@@ -2743,6 +2764,8 @@ function runBootSequence(): void {
   const tip = loader.querySelector('#ldTip') as HTMLElement | null;
   const tips = [
     'Slide-jump: sprint, slide, then jump at the end of the slide — it keeps your momentum.',
+    'Scythe tech: press jump again in the air to dash up to the high ground.',
+    'Knife tech: attack during a slide to spin into a 150-damage backstab.',
     'Fists grant a double jump. Swap to your rifle and back mid-air for a triple jump.',
     'Your own grenades never hurt you. Ride the blast to reach the catwalk.',
     'The Assault Rifle deals 12 damage up close and 6 at range. Headshots are ×1.25.',

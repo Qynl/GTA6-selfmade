@@ -132,6 +132,7 @@ export class Hud {
         </div>
 
         <div class="weapon-dock">
+          <div class="tech-tip"><b>TECH</b> slide + <kbd id="hintTechMelee">F</kbd> backstab · scythe <kbd id="hintTechJump">SPACE</kbd> air dash</div>
           <div class="weapon-title" id="weaponTitle">Assault Rifle</div>
           <div class="slots" id="slots"></div>
           <div class="dock-hints">
@@ -224,7 +225,7 @@ export class Hud {
     showFps: boolean;
     showHints: boolean;
     /** Player-chosen key labels for the dock hints. */
-    keys?: { emote: string; melee: string; utility: string };
+    keys?: { emote: string; melee: string; utility: string; jump: string };
   }): void {
     this.hud.style.setProperty('--ch-color', opts.color);
     this.hud.style.setProperty('--ch-gap', `${opts.gap}px`);
@@ -238,6 +239,8 @@ export class Hud {
       this.$('#hintEmote').textContent = opts.keys.emote;
       this.$('#hintMelee').textContent = opts.keys.melee;
       this.$('#hintUtility').textContent = opts.keys.utility;
+      this.$('#hintTechMelee').textContent = opts.keys.melee;
+      this.$('#hintTechJump').textContent = opts.keys.jump;
     }
   }
 

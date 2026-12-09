@@ -4,6 +4,7 @@ import { clamp, damp } from '../core/math';
 import type {
   AudioAPI,
   BotEntity,
+  BotHit,
   BotManagerAPI,
   EffectsAPI,
   RemoteTargetAPI,
@@ -70,6 +71,17 @@ interface Grenade {
   weapon: WeaponStats;
 }
 
+/** A slow round that actually travels: arrows, bolts, paint, rockets, flares. */
+interface Projectile {
+  mesh: THREE.Mesh;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  weapon: WeaponStats;
+  life: number;
+  traveled: number;
+  alive: boolean;
+}
+
 export class WeaponSystem {
   readonly loadout: Record<WeaponSlot, WeaponId>;
   private ammo = new Map<WeaponId, AmmoState>();
@@ -99,6 +111,9 @@ export class WeaponSystem {
   private firstHitAt = new Map<number, number>();
   private elapsed = 0;
   private grenades: Grenade[] = [];
+  private projectiles: Projectile[] = [];
+  private projectileGeo = new Map<string, THREE.BufferGeometry>();
+  private projectileMats = new Map<string, THREE.MeshStandardMaterial>();
   /** Short-lived translucent smoke puffs from a Smoke Grenade. */
   private puffs: { mesh: THREE.Mesh; life: number; max: number; grow: number }[] = [];
   private grenadeMesh: THREE.Mesh;
@@ -110,6 +125,8 @@ export class WeaponSystem {
   onShot: ((origin: THREE.Vector3, dir: THREE.Vector3, weapon: WeaponStats) => void) | null = null;
   onGrenadeExplode: ((pos: THREE.Vector3) => void) | null = null;
   onAction: ((kind: 'melee' | 'grenade') => void) | null = null;
+  /** Movement tech feedback: the slide-spin knife backstab. */
+  onTech: ((kind: 'slideSpin') => void) | null = null;
 
   constructor(private deps: WeaponDeps, loadout: Record<WeaponSlot, WeaponId>) {
     this.loadout = { ...loadout };
@@ -272,6 +289,7 @@ export class WeaponSystem {
       this.deps.audio.equip(w.id, this.deps.skinPitch?.(w.id));
       // Swapping onto fists/bow mid-air re-arms the double jump (see Player).
       if (w.doubleJump) this.deps.player.allowSwapJump();
+      if (w.airDash) this.deps.player.armAirDash();
     }
     this.slotIndex = SLOT_ORDER.indexOf(w.slot);
   }
@@ -469,8 +487,9 @@ export class WeaponSystem {
       }
     }
 
-    // --- grenades ---------------------------------------------------------
+    // --- grenades and travelling rounds -----------------------------------
     this.updateGrenades(dt);
+    this.updateProjectiles(dt);
     this.updatePuffs(dt);
 
     // --- viewmodel --------------------------------------------------------
@@ -549,6 +568,14 @@ export class WeaponSystem {
     const fellBack = muzzle.distanceToSquared(eye) < 0.04;
     if (fellBack) muzzle.copy(eye);
 
+    // Slow weapons launch a real round that travels, drops and can be dodged.
+    if (w.projectile) {
+      this.launchProjectile(w, muzzle, baseDir, spread);
+      this.shotsFired += 1;
+      this.finishShot(w, baseDir, muzzle);
+      return;
+    }
+
     const pellets = w.id === 'shotgun' ? w.pellets : 1;
     // Accuracy is per projectile, so a 10-pellet shotgun blast that lands
     // three pellets reads 30%, not 300%.
@@ -623,25 +650,13 @@ export class WeaponSystem {
         this.deps.effects.impact(worldHit.point, worldHit.normal, 'world');
       }
 
-      this.deps.effects.tracer(muzzle, _v8.copy(eye).addScaledVector(dir, endDist), 0xfff1b8, 0.016);
+      this.deps.effects.tracer(
+        muzzle,
+        _v8.copy(eye).addScaledVector(dir, endDist),
+        w.tracerColor ?? 0xfff1b8,
+        w.tracerWidth ?? 0.016,
+      );
     }
-
-    // Bloom grows with sustained fire and is capped per weapon.
-    // Every automatic ranged weapon blooms, including the new roster entries.
-    const bloomCfg = BLOOM[w.id] ?? (w.auto && w.ranged ? ([0.0026, 0.016] as const) : undefined);
-    if (bloomCfg) this.bloom = Math.min(bloomCfg[1], this.bloom + bloomCfg[0]);
-    this.sinceShot = 0;
-
-    // Recoil + feedback. The horizontal term follows a fixed ladder, so the
-    // spray pattern is learnable instead of random.
-    const adsFactor = 1 - this.adsT * 0.5;
-    const idx = this.recoilShot % RECOIL_PATTERN.length;
-    this.recoilShot++;
-    const vert = w.recoil * RECOIL_PATTERN[idx].v * (w.id === 'shotgun' ? 0.7 : 1) * adsFactor;
-    const horiz = w.recoilYaw * RECOIL_PATTERN[idx].h * adsFactor;
-    player.addRecoil(vert, horiz);
-    this.onShake?.(w.recoil * 0.04 * adsFactor);
-    this.deps.effects.muzzleFlash(muzzle, baseDir, w.pellets > 1 ? 1.5 : 1);
 
     if (remoteDamage > 0) {
       // One aggregate hit per trigger pull; the relay applies it once so a
@@ -658,7 +673,272 @@ export class WeaponSystem {
         this.deps.audio.hitmarkerKill();
       }
     }
+    this.finishShot(w, baseDir, muzzle);
+  }
+
+  /**
+   * Shared shot tail: bloom, per-weapon recoil ladder, shake and muzzle flash.
+   * Hitscan and travelling rounds both go through here, so the feel of a gun
+   * lives in one place while its projectile behaviour lives in another.
+   */
+  private finishShot(w: WeaponStats, dir: THREE.Vector3, muzzle: THREE.Vector3): void {
+    const bloomCfg = BLOOM[w.id] ?? (w.auto && w.ranged ? ([0.0026, 0.016] as const) : undefined);
+    if (bloomCfg) this.bloom = Math.min(bloomCfg[1], this.bloom + bloomCfg[0]);
+    this.sinceShot = 0;
+
+    // Recoil + feedback. The horizontal term follows a fixed ladder per family,
+    // so an SMG sways, a rifle climbs and a sniper punches once.
+    const adsFactor = 1 - this.adsT * 0.5;
+    const pattern = recoilPattern(w);
+    const idx = this.recoilShot % pattern.length;
+    this.recoilShot++;
+    const vert = w.recoil * pattern[idx].v * (w.id === 'shotgun' ? 0.7 : 1) * adsFactor;
+    const horiz = w.recoilYaw * pattern[idx].h * adsFactor;
+    this.deps.player.addRecoil(vert, horiz);
+    this.onShake?.(w.recoil * 0.04 * adsFactor);
+    this.deps.effects.muzzleFlash(muzzle, dir, (w.pellets > 1 ? 1.25 : 1) * (w.muzzleScale ?? 1));
     this.onFire?.();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Travelling rounds                                                   */
+  /* ------------------------------------------------------------------ */
+
+  private launchProjectile(
+    w: WeaponStats,
+    muzzle: THREE.Vector3,
+    baseDir: THREE.Vector3,
+    spread: number,
+  ): void {
+    const kind = w.projectile!;
+    const speed = w.projectileSpeed ?? 50;
+    const count = w.pellets > 1 ? Math.min(4, w.pellets) : 1;
+    for (let i = 0; i < count; i++) {
+      const dir = _v4.copy(baseDir);
+      if (spread > 0) {
+        const r = spread * Math.sqrt(Math.random());
+        const theta = Math.random() * Math.PI * 2;
+        const up = Math.abs(dir.y) > 0.95 ? _v5.set(0, 0, 1) : _v5.set(0, 1, 0);
+        const right = _v6.crossVectors(dir, up).normalize();
+        const trueUp = _v7.crossVectors(right, dir).normalize();
+        dir
+          .addScaledVector(right, Math.cos(theta) * r)
+          .addScaledVector(trueUp, Math.sin(theta) * r)
+          .normalize();
+      }
+      const mesh = new THREE.Mesh(this.projectileGeometry(kind), this.projectileMaterial(kind, w));
+      mesh.position.copy(muzzle);
+      mesh.frustumCulled = false;
+      mesh.quaternion.setFromUnitVectors(FWD, dir);
+      this.deps.scene.add(mesh);
+      this.projectiles.push({
+        mesh,
+        pos: muzzle.clone(),
+        vel: dir.clone().multiplyScalar(speed),
+        weapon: w,
+        life: 3,
+        traveled: 0,
+        alive: true,
+      });
+    }
+  }
+
+  private projectileGeometry(kind: NonNullable<WeaponStats['projectile']>): THREE.BufferGeometry {
+    const cached = this.projectileGeo.get(kind);
+    if (cached) return cached;
+    let geo: THREE.BufferGeometry;
+    switch (kind) {
+      case 'arrow':
+        geo = new THREE.CylinderGeometry(0.011, 0.011, 0.62, 5);
+        break;
+      case 'bolt':
+        geo = new THREE.CylinderGeometry(0.013, 0.013, 0.5, 5);
+        break;
+      case 'rocket':
+        geo = new THREE.CylinderGeometry(0.07, 0.09, 0.52, 8);
+        break;
+      case 'ball':
+        geo = new THREE.SphereGeometry(0.085, 8, 6);
+        break;
+      case 'flare':
+        geo = new THREE.SphereGeometry(0.08, 6, 5);
+        break;
+      default:
+        geo = new THREE.SphereGeometry(0.06, 6, 5);
+    }
+    // Point the long axis down +Z so one quaternion aims every round forward.
+    if (kind === 'arrow' || kind === 'bolt' || kind === 'rocket') geo.rotateX(Math.PI / 2);
+    this.projectileGeo.set(kind, geo);
+    return geo;
+  }
+
+  private projectileMaterial(
+    kind: NonNullable<WeaponStats['projectile']>,
+    w: WeaponStats,
+  ): THREE.MeshStandardMaterial {
+    const cached = this.projectileMats.get(w.id);
+    if (cached) return cached;
+    const color = w.tracerColor ?? 0xfff1b8;
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: kind === 'rocket' || kind === 'flare' ? 1.7 : 0.8,
+      roughness: 0.4,
+      metalness: 0.2,
+    });
+    this.projectileMats.set(w.id, mat);
+    return mat;
+  }
+
+  private updateProjectiles(dt: number): void {
+    if (this.projectiles.length === 0) return;
+    for (const p of this.projectiles) {
+      if (!p.alive) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.killProjectile(p);
+        continue;
+      }
+      const gravity = p.weapon.projectileGravity ?? 0;
+      if (gravity) p.vel.y -= gravity * dt;
+      const stepLen = p.vel.length() * dt;
+      if (stepLen < 1e-5) continue;
+      const dir = _v1.copy(p.vel).normalize();
+      const worldHit = this.deps.world.raycast(p.pos, dir, stepLen + 0.05);
+      const maxDist = worldHit ? Math.min(worldHit.dist, stepLen + 0.05) : stepLen + 0.05;
+      const botHit = this.deps.bots.raycast(p.pos, dir, maxDist);
+      const remoteHit = this.deps.remote?.raycast(p.pos, dir, maxDist) ?? null;
+
+      const hitBot =
+        botHit && (!remoteHit || botHit.dist <= remoteHit.dist) && (!worldHit || botHit.dist <= worldHit.dist);
+      const hitRemote =
+        !hitBot && remoteHit && (!worldHit || remoteHit.dist <= worldHit.dist);
+
+      // A rocket is a blast: the impact point detonates instead of dealing a
+      // direct bullet hit, so the splash is the damage.
+      if (p.weapon.projectile === 'rocket') {
+        if (hitBot && botHit) {
+          this.explodeProjectile(p, botHit.point);
+          this.killProjectile(p);
+          continue;
+        }
+        if (hitRemote && remoteHit) {
+          this.explodeProjectile(p, remoteHit.point);
+          this.killProjectile(p);
+          continue;
+        }
+        if (worldHit) {
+          this.explodeProjectile(p, worldHit.point);
+          this.killProjectile(p);
+          continue;
+        }
+      } else if (hitBot && botHit) {
+        this.projectileHitBot(p, botHit);
+        this.killProjectile(p);
+        continue;
+      } else if (hitRemote && remoteHit) {
+        this.projectileHitRemote(p, remoteHit.point, remoteHit.head);
+        this.killProjectile(p);
+        continue;
+      } else if (worldHit) {
+        this.deps.effects.impact(worldHit.point, worldHit.normal, 'world');
+        this.killProjectile(p);
+        continue;
+      }
+
+      p.traveled += stepLen;
+      p.pos.addScaledVector(dir, stepLen);
+      p.mesh.position.copy(p.pos);
+      p.mesh.quaternion.setFromUnitVectors(FWD, dir);
+    }
+    this.projectiles = this.projectiles.filter((p) => p.alive);
+  }
+
+  private killProjectile(p: Projectile): void {
+    p.alive = false;
+    this.deps.scene.remove(p.mesh);
+  }
+
+  private projectileHitBot(p: Projectile, hit: BotHit): void {
+    const dist = p.traveled + hit.dist;
+    const base = damageAtRange(p.weapon, dist);
+    const dmg = Math.max(1, base * (hit.head ? p.weapon.critMult : 1));
+    this.shotsHit += 1;
+    this.damageDealt += dmg;
+    const dir = _v2.copy(p.vel).normalize();
+    this.deps.effects.blood(hit.point, dir);
+    this.deps.effects.damageNumber(hit.point, Math.round(dmg), hit.head);
+    this.hitmarkerT = hit.head ? 0.26 : 0.2;
+    this.hitmarkerCrit = hit.head;
+    this.deps.audio.hitmarker(hit.head);
+    this.onDamage?.(Math.round(dmg), hit.head);
+    const first = this.firstHitAt.get(hit.bot.id);
+    if (first === undefined || this.elapsed - first > 4) this.firstHitAt.set(hit.bot.id, this.elapsed);
+    const killed = this.deps.bots.damage(hit.bot, dmg, hit.head);
+    if (killed) {
+      const started = this.firstHitAt.get(hit.bot.id);
+      if (started !== undefined) {
+        const ttk = this.elapsed - started;
+        if (ttk > 0.02 && ttk < 3.5 && (this.bestTTK === 0 || ttk < this.bestTTK)) this.bestTTK = ttk;
+      }
+      this.firstHitAt.delete(hit.bot.id);
+      this.deps.effects.killBurst(hit.point);
+      this.deps.audio.hitmarkerKill();
+      this.onKill?.(hit.bot, hit.head, p.weapon);
+    }
+  }
+
+  private projectileHitRemote(p: Projectile, point: THREE.Vector3, head: boolean): void {
+    const dist = p.traveled + (this.deps.remote ? this.deps.remote.position.distanceTo(point) : 0);
+    const base = damageAtRange(p.weapon, dist);
+    const dmg = Math.max(1, base * (head ? p.weapon.critMult : 1));
+    this.shotsHit += 1;
+    this.damageDealt += dmg;
+    this.deps.effects.blood(point, _v2.copy(p.vel).normalize());
+    this.deps.effects.damageNumber(point, Math.round(dmg), head);
+    this.hitmarkerT = 0.2;
+    this.hitmarkerCrit = head;
+    this.deps.audio.hitmarker(head);
+    this.onDamage?.(Math.round(dmg), head);
+    this.deps.onRemoteHit?.(dmg, head);
+  }
+
+  /** Rocket blast: direct hit, splash around it, and self-knockback for jumps. */
+  private explodeProjectile(p: Projectile, pos: THREE.Vector3): void {
+    const radius = 5.6;
+    const maxDamage = 95;
+    this.deps.effects.explosion(pos, radius);
+    this.deps.audio.explosion();
+    this.onShake?.(0.9);
+    const center = pos.clone();
+    for (const bot of this.deps.bots.bots) {
+      if (!bot.alive) continue;
+      const to = _v1.set(bot.pos.x, bot.pos.y + 1.0, bot.pos.z).sub(center);
+      const d = to.length();
+      if (d > radius) continue;
+      const falloff = 1 - clamp(d / radius, 0, 1);
+      const dmg = maxDamage * (0.35 + 0.65 * falloff);
+      const killed = this.deps.bots.damage(bot, dmg, false);
+      this.damageDealt += dmg;
+      this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.3, bot.pos.z), Math.round(dmg), false);
+      this.onDamage?.(Math.round(dmg), false);
+      if (killed) this.onKill?.(bot, false, p.weapon);
+    }
+    const remoteDmg = this.deps.remote?.explode(center, radius, maxDamage) ?? 0;
+    if (remoteDmg > 0) {
+      this.onDamage?.(Math.round(remoteDmg), false);
+      this.deps.onRemoteHit?.(remoteDmg, false);
+    }
+    const player = this.deps.player;
+    const toPlayer = _v1.set(player.pos.x, player.pos.y + 0.9, player.pos.z).sub(center);
+    const d = toPlayer.length();
+    if (d < radius * 1.15) {
+      const falloff = 1 - clamp(d / (radius * 1.15), 0, 1);
+      toPlayer.y = 0;
+      if (toPlayer.lengthSq() > 0.0001) toPlayer.normalize();
+      player.addImpulse(_v3.set(toPlayer.x * 9 * falloff, 16 * falloff, toPlayer.z * 9 * falloff));
+      this.onShake?.(0.6 * falloff);
+    }
   }
 
   private performMelee(w: WeaponStats): void {
@@ -667,7 +947,11 @@ export class WeaponSystem {
     const player = this.deps.player;
     const eye = player.eye(_v1);
     const dir = player.aimDirection(_v2);
-    const range = (w.meleeRange ?? TUNING.meleeRange) + 0.4;
+    // RIVALS tech: attacking with the knife out of a slide spins you into a
+    // backstab. It reaches all around you, ignores facing, and lands the full
+    // 3.75x execute — the movement read the player asked for.
+    const slideSpin = w.id === 'knife' && player.sliding;
+    const range = ((w.meleeRange ?? TUNING.meleeRange) + 0.4) * (slideSpin ? 1.3 : 1);
 
     // Pick the closest bot inside a forgiving cone.
     let best: BotEntity | null = null;
@@ -679,7 +963,14 @@ export class WeaponSystem {
       const dist = toBody.length();
       if (dist > range + bot.radius) continue;
       const dot = toBody.clone().normalize().dot(dir);
-      if (dot < 0.55) continue;
+      if (dot < 0.55 && !slideSpin) continue;
+      // A spin still needs a clear line to the target: the blade must never
+      // reach through a wall, which the facing-free spin otherwise allowed.
+      if (slideSpin) {
+        const toDir = toBody.clone().normalize();
+        const wall = this.deps.world.raycast(eye, toDir, Math.max(0.1, dist - bot.radius - 0.05));
+        if (wall) continue;
+      }
       if (dist < bestDist) {
         bestDist = dist;
         best = bot;
@@ -696,18 +987,16 @@ export class WeaponSystem {
         .set(remote.position.x, remote.position.y + 1.0, remote.position.z)
         .sub(eye);
       const dist = toBody.length();
-      if (dist <= range + 0.5) {
-        const dot = toBody.clone().normalize().dot(dir);
-        if (dot >= 0.55) {
-          remoteBest = true;
-          remoteHead = dot > 0.92 && Math.abs(toBody.y) > 0.45;
-        }
+      const dot = toBody.clone().normalize().dot(dir);
+      if (dist <= range + 0.5 && (slideSpin || dot >= 0.55)) {
+        remoteBest = true;
+        remoteHead = dot > 0.92 && Math.abs(toBody.y) > 0.45;
       }
     }
 
     if (remoteBest && remote) {
-      let backstab = false;
-      if (w.id === 'knife') {
+      let backstab = slideSpin;
+      if (w.id === 'knife' && !slideSpin) {
         const fwdX = Math.sin(remote.faceYaw);
         const fwdZ = Math.cos(remote.faceYaw);
         const toPlayerX = this.deps.player.pos.x - remote.position.x;
@@ -731,6 +1020,7 @@ export class WeaponSystem {
       this.deps.audio.meleeHit(crit, this.deps.skinPitch?.(w.id));
       this.onDamage?.(Math.round(dmg), crit);
       this.deps.onRemoteHit?.(dmg, crit);
+      if (slideSpin) this.onTech?.('slideSpin');
       return;
     }
 
@@ -740,8 +1030,8 @@ export class WeaponSystem {
 
     // Knife backstab: hitting a bot that is facing away is a 150-damage
     // execution, matching the advertised melee tech.
-    let backstab = false;
-    if (w.id === 'knife') {
+    let backstab = slideSpin;
+    if (w.id === 'knife' && !slideSpin) {
       const fwdX = Math.sin(best.faceYaw);
       const fwdZ = Math.cos(best.faceYaw);
       const toPlayerX = this.deps.player.pos.x - best.pos.x;
@@ -764,6 +1054,7 @@ export class WeaponSystem {
     this.hitmarkerCrit = crit;
     this.deps.audio.meleeHit(crit, this.deps.skinPitch?.(w.id));
     this.onDamage?.(Math.round(dmg), crit);
+    if (slideSpin) this.onTech?.('slideSpin');
     if (killed) {
       this.deps.effects.killBurst(hitPoint);
       this.deps.audio.hitmarkerKill();
@@ -1031,6 +1322,8 @@ export class WeaponSystem {
       (g.mesh.material as THREE.Material).dispose();
     }
     this.grenades.length = 0;
+    for (const p of this.projectiles) this.killProjectile(p);
+    this.projectiles.length = 0;
   }
 
   dispose(): void {
@@ -1052,8 +1345,13 @@ const BLOOM: Partial<Record<WeaponId, [number, number]>> = {
   shotgun: [0, 0],
 };
 
-/** Learnable spray ladder: mostly vertical, with the AR's side-to-side sway. */
-const RECOIL_PATTERN = [
+interface RecoilStep {
+  v: number;
+  h: number;
+}
+
+/** Rifle ladder: a steady climb with the AR's side-to-side sway. */
+const RIFLE_PATTERN: RecoilStep[] = [
   { v: 1, h: 0 },
   { v: 1.02, h: 0.55 },
   { v: 1.05, h: -0.35 },
@@ -1065,6 +1363,74 @@ const RECOIL_PATTERN = [
   { v: 1.2, h: -0.25 },
   { v: 1.22, h: 0.7 },
 ];
+
+/** SMG: fast side-to-side chatter, less climb than a rifle. */
+const SMG_PATTERN: RecoilStep[] = [
+  { v: 1, h: 0 },
+  { v: 1.06, h: 0.9 },
+  { v: 1.1, h: -0.8 },
+  { v: 1.14, h: 1.1 },
+  { v: 1.18, h: -1.1 },
+  { v: 1.22, h: 0.7 },
+  { v: 1.26, h: -0.6 },
+  { v: 1.3, h: 0.9 },
+];
+
+/** Burst: three tight rounds, almost straight up. */
+const BURST_PATTERN: RecoilStep[] = [
+  { v: 1, h: 0 },
+  { v: 1.06, h: 0.3 },
+  { v: 1.12, h: -0.3 },
+];
+
+/** Minigun: a wide, low, rattling hose of fire. */
+const MINIGUN_PATTERN: RecoilStep[] = [
+  { v: 1, h: 0.35 },
+  { v: 1.04, h: -0.4 },
+  { v: 1.08, h: 0.5 },
+  { v: 1.12, h: -0.5 },
+];
+
+/** Single-shot weapons: one clean punch. */
+const SINGLE_PATTERN: RecoilStep[] = [{ v: 1, h: 0 }];
+
+/** Every family kicks in its own shape instead of sharing one ladder. */
+function recoilPattern(w: WeaponStats): RecoilStep[] {
+  switch (w.id) {
+    case 'uzi':
+    case 'wildcat':
+      return SMG_PATTERN;
+    case 'minigun':
+      return MINIGUN_PATTERN;
+    case 'burst':
+    case 'distortion':
+      return BURST_PATTERN;
+    case 'assault':
+    case 'energyRifle':
+    case 'permafrost':
+      return RIFLE_PATTERN;
+    case 'shotgun':
+    case 'sniper':
+    case 'revolver':
+    case 'handgun':
+    case 'bow':
+    case 'crossbow':
+    case 'rpg':
+    case 'slingshot':
+    case 'paintball':
+    case 'flamethrower':
+    case 'energy':
+    case 'exogun':
+    case 'freezeRay':
+    case 'flareGun':
+    case 'shorty':
+      return SINGLE_PATTERN;
+    default:
+      return w.auto ? RIFLE_PATTERN : SINGLE_PATTERN;
+  }
+}
+
+const FWD = new THREE.Vector3(0, 0, 1);
 
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();

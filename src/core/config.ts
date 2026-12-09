@@ -31,6 +31,14 @@ export const TUNING = {
    * rocket; this caps the combined result.
    */
   doubleJumpMaxRise: 10.6,
+  /**
+   * Scythe air dash: one upward burst per airtime. It replaces the jump's
+   * rise instead of stacking on top of it, so a dash off a slide-jump apex
+   * reaches the high ground without turning into flight.
+   */
+  airDashVelocity: 15.4,
+  /** Small forward shove in the dash, for gap crossings. */
+  airDashForward: 2.6,
   coyoteTime: 0.13,
   jumpBuffer: 0.15,
   /** Releasing jump early clips the arc — variable-height jumps feel smooth. */
