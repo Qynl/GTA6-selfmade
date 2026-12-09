@@ -118,6 +118,8 @@ export class WeaponSystem {
   private flames: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; grow: number }[] = [];
   private flameGeo: THREE.ConeGeometry | null = null;
   private flameMats: THREE.MeshBasicMaterial[] | null = null;
+  /** Burn damage over time from the Flamethrower, keyed by bot id. */
+  private burns = new Map<number, { until: number; next: number; weapon: WeaponStats }>();
   /** Short-lived translucent smoke puffs from a Smoke Grenade. */
   private puffs: { mesh: THREE.Mesh; life: number; max: number; grow: number }[] = [];
   private grenadeMesh: THREE.Mesh;
@@ -398,6 +400,7 @@ export class WeaponSystem {
       const dmg = w.damage * 4;
       if (botHit) {
         const killed = this.deps.bots.damage(botHit.bot, dmg, false);
+        this.deps.bots.applySlow(botHit.bot, 2, 0.45);
         this.damageDealt += dmg;
         this.deps.effects.damageNumber(botHit.point, Math.round(dmg), false);
         this.hitmarkerT = 0.22;
@@ -414,7 +417,8 @@ export class WeaponSystem {
         this.deps.onRemoteHit?.(dmg, false);
       }
       charge.ammo -= 1;
-      this.cooldown = w.fireDelay;
+      // One cold beam per trigger pull, not a 12-per-second hose.
+      this.cooldown = Math.max(0.4, w.fireDelay);
       this.deps.audio.shot(w.id, this.deps.skinPitch?.(w.id));
       this.onAction?.('grenade');
       return true;
@@ -532,6 +536,7 @@ export class WeaponSystem {
     this.updateGrenades(dt);
     this.updateProjectiles(dt);
     this.updateFlames(dt);
+    this.updateBurns();
     this.updatePuffs(dt);
 
     // --- viewmodel --------------------------------------------------------
@@ -621,7 +626,7 @@ export class WeaponSystem {
       return;
     }
 
-    const pellets = w.id === 'shotgun' ? w.pellets : 1;
+    const pellets = w.pellets > 1 && (w.id === 'shotgun' || w.id === 'spray' || w.id === 'paintball') ? w.pellets : 1;
     // Accuracy is per projectile, so a 10-pellet shotgun blast that lands
     // three pellets reads 30%, not 300%.
     this.shotsFired += pellets;
@@ -675,6 +680,7 @@ export class WeaponSystem {
         this.deps.effects.blood(botHit.point, dir);
         this.deps.effects.damageNumber(botHit.point, Math.round(dmg), botHit.head);
         const killed = this.deps.bots.damage(botHit.bot, dmg, botHit.head);
+        if (w.id === 'flamethrower' && !killed) this.applyBurn(botHit.bot, w);
         this.onDamage?.(Math.round(dmg), botHit.head);
         const first = this.firstHitAt.get(botHit.bot.id);
         // A fresh engagement after a lull starts a new TTK window; otherwise a
@@ -1316,6 +1322,38 @@ export class WeaponSystem {
     }
   }
 
+  /** Flamethrower burn: 6 dps for 2 s, refreshed on a new hit. */
+  private applyBurn(bot: BotEntity, w: WeaponStats): void {
+    const existing = this.burns.get(bot.id);
+    if (existing) {
+      existing.until = this.elapsed + 2;
+      return;
+    }
+    this.burns.set(bot.id, { until: this.elapsed + 2, next: this.elapsed + 0.5, weapon: w });
+  }
+
+  private updateBurns(): void {
+    if (this.burns.size === 0) return;
+    for (const [id, b] of this.burns) {
+      const bot = this.deps.bots.bots.find((x) => x.id === id);
+      if (!bot || !bot.alive || this.elapsed >= b.until) {
+        this.burns.delete(id);
+        continue;
+      }
+      if (this.elapsed < b.next) continue;
+      b.next += 0.5;
+      const killed = this.deps.bots.damage(bot, 3, false);
+      this.damageDealt += 3;
+      this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.4, bot.pos.z), 3, false);
+      this.onDamage?.(3, false);
+      if (killed) {
+        this.deps.effects.killBurst(_v2);
+        this.onKill?.(bot, false, b.weapon);
+        this.burns.delete(id);
+      }
+    }
+  }
+
   /** A cone of fire that travels, expands and fades. */
   private spawnFlame(from: THREE.Vector3, dir: THREE.Vector3): void {
     if (!this.flameGeo) {
@@ -1437,6 +1475,7 @@ export class WeaponSystem {
     this.projectiles.length = 0;
     for (const f of this.flames) this.deps.scene.remove(f.mesh);
     this.flames.length = 0;
+    this.burns.clear();
   }
 
   dispose(): void {

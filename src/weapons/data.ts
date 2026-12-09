@@ -654,20 +654,28 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     tracerColor: 0xbfeaff, tracerWidth: 0.014, muzzleScale: 0.9,
     description: 'A long stream of frost rounds. Fast, flat and cold-blooded.',
   }),
-  daggers: melee({
-    id: 'daggers', name: 'Daggers', slot: 'melee', keys: 35, tier: 'Standard',
-    damage: 22, fireDelay: 0.28, moveMult: 1.14, meleeRange: 3.2, critMult: 1.6, auto: true,
-    description: 'Twin quick blades. Stab, step, stab again.',
+  daggers: ranged({
+    id: 'daggers', name: 'Daggers', slot: 'secondary', keys: 30, tier: 'Standard',
+    damage: 30, damageFar: 22, falloffStart: 20, falloffEnd: 40, critMult: 1.5,
+    fireDelay: 0.38, magSize: 3, reserve: 9, reloadTime: 1.15,
+    spread: 0.012, adsSpread: 0.004, adsFov: 74, moveMult: 1.04,
+    recoil: 0.4, recovery: 10,
+    projectile: 'bolt', projectileSpeed: 55, tracerColor: 0xcfe6ff, tracerWidth: 0.016,
+    description: 'Thrown twin daggers. Three per hand, fast to re-arm.',
   }),
   maul: melee({
     id: 'maul', name: 'Maul', slot: 'melee', keys: 80, tier: 'Contraband',
     damage: 92, fireDelay: 1.25, moveMult: 1, meleeRange: 3.2, critMult: 1.5,
     description: 'A sledge with a spike. Two hits, or one to the head.',
   }),
-  gunblade: melee({
-    id: 'gunblade', name: 'Gunblade', slot: 'melee', keys: 65, tier: 'Prime',
-    damage: 48, fireDelay: 0.62, moveMult: 1.06, meleeRange: 4, critMult: 1.35,
-    description: 'Sword, cylinder, trigger. Reach that the knife cannot match.',
+  gunblade: ranged({
+    id: 'gunblade', name: 'Gunblade', slot: 'primary', keys: 65, tier: 'Prime',
+    damage: 40, damageFar: 16, falloffStart: 8, falloffEnd: 22, critMult: 1.35,
+    fireDelay: 0.55, magSize: 12, reserve: 36, reloadTime: 1.5,
+    spread: 0.02, adsSpread: 0.004, adsFov: 70, moveMult: 1.04,
+    recoil: 0.9, recovery: 9, meleeRange: 4,
+    tracerColor: 0xffd28a, tracerWidth: 0.018,
+    description: 'Gunblade. Fires a heavy slug; quick melee cuts with the blade.',
   }),
   trowel: melee({
     id: 'trowel', name: 'Trowel', slot: 'melee', keys: 0, tier: 'Standard',
@@ -701,27 +709,35 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     fireDelay: 1.1, magSize: 2,
     description: 'Sticks a mine to the floor. It fires the moment someone walks in.',
   }),
-  riotShield: utility({
-    id: 'riotShield', name: 'Riot Shield', slot: 'utility', keys: 35, tier: 'Standard',
-    damage: 0, damageFar: 0, fireDelay: 1.8, magSize: 1,
-    description: 'Brace behind the slab: 45 health back in one hit. One per life.',
+  riotShield: melee({
+    id: 'riotShield', name: 'Riot Shield', slot: 'melee', keys: 35, tier: 'Standard',
+    damage: 40, fireDelay: 0.8, moveMult: 0.92, meleeRange: 3, critMult: 1.2,
+    description: 'A slab of a shield. Bash with it and hold the line.',
   }),
   warHorn: utility({
     id: 'warHorn', name: 'War Horn', slot: 'utility', keys: 55, tier: 'Prime',
     damage: 0, damageFar: 0, fireDelay: 2.2, magSize: 1,
     description: 'A rallying blast: 20 health and a full top-up for both guns.',
   }),
-  spray: utility({
-    id: 'spray', name: 'Spray', slot: 'utility', keys: 0, tier: 'Standard',
-    damage: 12, damageFar: 6, falloffStart: 1.5, falloffEnd: 3.4,
-    fireDelay: 0.55, magSize: 2,
-    description: 'A cheap can of paint. It stings anything in the splash.',
+  spray: ranged({
+    id: 'spray', name: 'Spray', slot: 'secondary', keys: 5, tier: 'Standard',
+    damage: 8, damageFar: 2, falloffStart: 4, falloffEnd: 12,
+    critMult: 1.15, fireDelay: 0.1, auto: true, pellets: 2,
+    magSize: 30, reserve: 90, reloadTime: 1.3,
+    spread: 0.06, adsSpread: 0.02, adsFov: 80, moveMult: 1,
+    recoil: 0.15, recoilYaw: 0.3, recovery: 11,
+    tracerColor: 0xff5c7a, tracerWidth: 0.012, muzzleScale: 0.8,
+    description: 'Automatic paint spray. Short range, fast and cheap.',
   }),
-  grenadeLauncher: utility({
-    id: 'grenadeLauncher', name: 'Grenade Launcher', slot: 'utility', keys: 70, tier: 'Contraband',
-    damage: 88, damageFar: 20, falloffStart: 2, falloffEnd: 5,
-    fireDelay: 1.4, magSize: 2,
-    description: 'Lobs a heavy round over cover. The long fuse is the cost.',
+  grenadeLauncher: ranged({
+    id: 'grenadeLauncher', name: 'Grenade Launcher', slot: 'primary', keys: 70, tier: 'Contraband',
+    damage: 88, damageFar: 40, falloffStart: 10, falloffEnd: 40, critMult: 1,
+    fireDelay: 0.9, magSize: 6, reserve: 24, reloadTime: 2.5,
+    spread: 0.02, adsSpread: 0.006, adsFov: 66, moveMult: 0.9,
+    recoil: 2.4, recovery: 7,
+    projectile: 'rocket', projectileSpeed: 34, projectileGravity: 14,
+    tracerColor: 0xffb020, tracerWidth: 0.04, muzzleScale: 1.5,
+    description: 'Lobs a heavy round over cover. Six in the drum, long reload.',
   }),
 };
 
@@ -731,17 +747,17 @@ export const SLOT_KEYS = ['1', '2', '3', '4'];
 
 export const PRIMARY_IDS: WeaponId[] = [
   'assault', 'burst', 'sniper', 'shotgun', 'energyRifle', 'minigun', 'flamethrower', 'bow', 'crossbow', 'paintball',
-  'wildcat', 'rpg', 'distortion', 'permafrost',
+  'wildcat', 'rpg', 'distortion', 'permafrost', 'gunblade', 'grenadeLauncher',
 ];
 export const SECONDARY_IDS: WeaponId[] = [
-  'handgun', 'revolver', 'energy', 'exogun', 'flareGun', 'shorty', 'uzi', 'slingshot',
+  'handgun', 'revolver', 'energy', 'exogun', 'flareGun', 'shorty', 'uzi', 'slingshot', 'spray', 'daggers',
 ];
 export const MELEE_IDS: WeaponId[] = [
-  'fists', 'knife', 'katana', 'battleAxe', 'chainsaw', 'spear', 'scythe', 'daggers', 'maul', 'gunblade', 'trowel',
+  'fists', 'knife', 'katana', 'battleAxe', 'chainsaw', 'spear', 'scythe', 'maul', 'trowel', 'riotShield',
 ];
 export const UTILITY_IDS: WeaponId[] = [
   'grenade', 'flashbang', 'molotov', 'smoke', 'medkit', 'jumpPad', 'freezeRay',
-  'grappler', 'warper', 'warpstone', 'satchel', 'tripmine', 'riotShield', 'warHorn', 'spray', 'grenadeLauncher',
+  'grappler', 'warper', 'warpstone', 'satchel', 'tripmine', 'warHorn',
 ];
 
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];

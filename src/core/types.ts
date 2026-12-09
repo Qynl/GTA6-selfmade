@@ -326,6 +326,8 @@ export interface BotManagerAPI {
   raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): BotHit | null;
   /** Returns true when the hit killed the bot. */
   damage(bot: BotEntity, amount: number, head: boolean): boolean;
+  /** Freeze Ray chill: slow the bot's movement for a short time. */
+  applySlow(bot: BotEntity, seconds: number, factor: number): void;
   reset(): void;
   setEnabled(on: boolean): void;
   setDifficulty(level: number): void;

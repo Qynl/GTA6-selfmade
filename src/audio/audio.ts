@@ -77,6 +77,8 @@ const AUDIO_FAMILY: Partial<Record<WeaponId, ShotFamily>> = {
   medkit: 'grenade',
   jumpPad: 'grenade',
   paintball: 'paint',
+  spray: 'smg',
+  gunblade: 'revolver',
   slingshot: 'bow',
   wildcat: 'smg',
   rpg: 'launcher',

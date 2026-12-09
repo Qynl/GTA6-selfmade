@@ -290,6 +290,9 @@ interface Unit {
   canSee: boolean;
   seenAgo: number;
   hurtT: number;
+  /** Freeze Ray chill time left, in seconds. */
+  slowT?: number;
+  slowFactor?: number;
   respawnT: number;
   phase: number;
   squash: number;
@@ -887,6 +890,14 @@ export class BotManager implements BotManagerAPI {
     return best;
   }
 
+  /** Freeze Ray: chill the bot so it moves slower for a short time. */
+  applySlow(bot: BotEntity, seconds: number, factor: number): void {
+    const u = this.byId.get(bot.id);
+    if (!u || !u.e.alive) return;
+    u.slowT = Math.max(u.slowT ?? 0, seconds);
+    u.slowFactor = factor;
+  }
+
   damage(bot: BotEntity, amount: number, head: boolean): boolean {
     const u = this.byId.get(bot.id);
     if (!u || !u.e.alive) return false;
@@ -1477,6 +1488,12 @@ export class BotManager implements BotManagerAPI {
       }
     } else if (u.avoidT > 0) {
       u.avoidT = Math.max(0, u.avoidT - dt);
+    }
+
+    // Freeze Ray chill: slow every movement state, including a rush.
+    if ((u.slowT ?? 0) > 0) {
+      u.slowT = Math.max(0, (u.slowT ?? 0) - dt);
+      speed *= u.slowFactor ?? 0.5;
     }
 
     // Horizontal velocity smoothing (snappy, no ice skating).
