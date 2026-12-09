@@ -5,6 +5,24 @@ import { weaponIcon } from './icons';
 import { HomePanel } from './home';
 import type { CaseOpenCurrency, CaseOpenResult, WrapOpenResult } from '../core/armory';
 
+/** One colour per weapon, matched to its factory finish in the viewmodel. */
+const WEAPON_ACCENT: Record<string, string> = {
+  assault: '#f3ca62', burst: '#5fd7ff', sniper: '#c8d98a', shotgun: '#ff8a2a', shorty: '#d8a85a',
+  handgun: '#ff5a5f', revolver: '#ffb347', uzi: '#ff5a5f', wildcat: '#ff6a5f', permafrost: '#9fe8ff',
+  energy: '#b98cff', energyRifle: '#b98cff', exogun: '#a78bfa', distortion: '#c4b5fd', freezeRay: '#bdf0ff',
+  flareGun: '#ff7a3a', minigun: '#d4ad33', flamethrower: '#ff8a2a', bow: '#d8b878', crossbow: '#c9a06a',
+  paintball: '#ff6aa0', rpg: '#9aa86a', grenadeLauncher: '#c8b050', slingshot: '#ff6a5f',
+  katana: '#e8eef6', knife: '#dfe6f0', daggers: '#dfe6f0', gunblade: '#e8eef6', battleAxe: '#e8eef6',
+  chainsaw: '#ff6a4a', spear: '#dfe6f0', scythe: '#c8e08a', maul: '#e8eef6', trowel: '#dfe6f0',
+  fists: '#c4b5fd', grenade: '#a3b86a', flashbang: '#dfe6f0', molotov: '#ff8a2a', smoke: '#a3b86a',
+  medkit: '#ff6a6a', jumpPad: '#67e8f9', grappler: '#67e8f9', warper: '#c4b5fd', warpstone: '#c4b5fd',
+  satchel: '#a3b86a', tripmine: '#c4b5fd', riotShield: '#9fe8ff', warHorn: '#ffd27a', spray: '#ff6aa0',
+};
+
+function weaponAccent(id: WeaponId): string {
+  return WEAPON_ACCENT[id] ?? '#ffd447';
+}
+
 export type ScreenName =
   | 'main'
   | 'pause'
@@ -23,7 +41,7 @@ export interface MenuCallbacks {
   onLoadout: (slot: WeaponSlot, id: WeaponId) => void;
   onTheatre: () => void;
   onBuySkin: (id: string) => string;
-  onEquipSkin: (id: string) => void;
+  onEquipSkin: (id: string, weapon?: WeaponId | 'all') => void;
   onEquipWrap: (id: string) => void;
   onBuyWrap: (id: string) => string;
   onOpenWrapBox: (boxId: string) => WrapOpenResult | string;
@@ -133,7 +151,7 @@ export class Menus {
         onSettings: () => this.show('settings', 'main'),
         onLoadout: () => this.show('loadout', 'main'),
         onBuySkin: (id) => callbacks.onBuySkin(id),
-        onEquipSkin: (id) => callbacks.onEquipSkin(id),
+        onEquipSkin: (id, weapon) => callbacks.onEquipSkin(id, weapon),
         onEquipWrap: (id) => callbacks.onEquipWrap(id),
         onBuyWrap: (id) => callbacks.onBuyWrap(id),
         onOpenWrapBox: (boxId) => callbacks.onOpenWrapBox(boxId),
@@ -181,10 +199,10 @@ export class Menus {
     const card = (slot: WeaponSlot, id: WeaponId): string => {
       const w = WEAPONS[id];
       return `
-        <button class="weapon-card" data-slot="${slot}" data-weapon="${id}">
+        <button class="weapon-card" data-slot="${slot}" data-weapon="${id}" style="--wacc:${weaponAccent(id)}">
           <span class="wc-cost">${w.keys === 0 ? 'FREE' : `${w.keys} KEYS`}</span>
           <div class="wc-top">
-            <span class="wc-icon">${weaponIcon(id, 30)}</span>
+            <span class="wc-icon">${weaponIcon(id, 64)}</span>
             <span class="wc-name">${w.name}</span>
           </div>
           <div class="wc-desc">${w.description}</div>
@@ -407,7 +425,7 @@ export class Menus {
       <div class="screen" id="scr-loadout">
         <div class="screen-inner">
           <div class="panel">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div class="loadout-head">
               <h2 style="font-size:12px;letter-spacing:3px;color:#ffc531;font-weight:900">LOADOUT</h2>
               <span style="font-size:9px;color:rgba(255,255,255,.35);letter-spacing:1px">EVERY WEAPON IS UNLOCKED IN TRAINING</span>
             </div>

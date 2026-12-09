@@ -73,6 +73,7 @@ export class Theatre {
       </footer>
 
       <div class="th-player hidden">
+        <div class="th-fade"></div>
         <div class="th-bars"><i></i><i></i></div>
         <div class="th-titlecard">
           <span class="th-now">NOW PLAYING</span>
@@ -289,6 +290,10 @@ export class Theatre {
     if (active) {
       this.endEl.classList.add('hidden');
       this.pauseBtn.textContent = 'PAUSE';
+      // Restart the fade-from-black for every new replay.
+      this.playerEl.classList.remove('fade-in');
+      void this.playerEl.offsetWidth;
+      this.playerEl.classList.add('fade-in');
       this.titlecardEl.classList.remove('faded');
       if (this.titleTimer) window.clearTimeout(this.titleTimer);
       this.titleTimer = window.setTimeout(() => {

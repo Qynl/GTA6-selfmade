@@ -19,6 +19,7 @@ export class SkinShowcase {
   private host: HTMLElement | null = null;
   private observer: ResizeObserver | null = null;
   private model: ShowcaseModel | null = null;
+  private glowMats: THREE.MeshStandardMaterial[] = [];
   private key = '';
   private modelWidth = 0.9;
   private modelHeight = 0.4;
@@ -95,6 +96,16 @@ export class SkinShowcase {
       this.clearModel();
       this.turntable.add(built.group);
       this.model = built;
+      this.glowMats = [];
+      built.group.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of materials) {
+          const standard = material as THREE.MeshStandardMaterial;
+          if (standard.emissiveMap) this.glowMats.push(standard);
+        }
+      });
       this.key = nextKey;
       this.turntable.rotation.set(0.05, -1.15, 0);
       this.rimLight.color.setHex(wrap ? wrap.glow : skin.palette.glow);
@@ -134,6 +145,9 @@ export class SkinShowcase {
     const dt = Math.min((now - this.last) / 1000, 0.05);
     this.last = now;
     this.clock += dt;
+    for (const material of this.glowMats) {
+      material.emissiveIntensity = (material.userData.glowBase ?? 0.2) * (0.9 + Math.sin(this.clock * 2.1) * 0.25);
+    }
     this.turntable.rotation.y = -1.15 + Math.sin(this.clock * 0.42) * 0.34;
     this.turntable.rotation.x = 0.05 + Math.sin(this.clock * 0.6) * 0.025;
     this.turntable.position.y = Math.sin(this.clock * 0.73) * 0.018;
@@ -159,6 +173,7 @@ export class SkinShowcase {
   }
 
   private clearModel(): void {
+    this.glowMats = [];
     if (!this.model) return;
     this.turntable.remove(this.model.group);
     this.model.dispose();

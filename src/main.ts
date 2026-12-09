@@ -3,13 +3,15 @@ import './ui/style.css';
 import './ui/lobby.css';
 import './ui/armory.css';
 import './ui/online.css';
+import './ui/mapVote.css';
 import { TUNING } from './core/config';
 import { clamp, damp, lerp, smoothstep } from './core/math';
 import type { BotEntity, GameSettings, MapDef, RemoteTargetAPI, WeaponId, WeaponSlot } from './core/types';
 import { Input } from './core/input';
 import { loadSave, saveGame, saveSoon, DEFAULT_SETTINGS, type SaveData } from './core/settings';
 import { buildEnvironment, buildRange } from './world/map';
-import { ARENA_BOT_BOUNDS, ARENA_BOT_SPAWN, ARENA_PLAYER_SPAWN, buildArena } from './world/arena';
+import { ARENA_BOT_SPAWN, ARENA_PLAYER_SPAWN } from './world/arena';
+import { buildDuelMaps, type DuelMap } from './world/maps';
 import { CollisionWorld } from './world/collision';
 import { Player } from './player/player';
 import { createViewmodel } from './weapons/viewmodels';
@@ -21,6 +23,8 @@ import { WEAPONS } from './weapons/data';
 import { Hud } from './ui/hud';
 import { Menus, type ScoreRow } from './ui/menu';
 import { Theatre } from './ui/theatre';
+import { RoundLoadout } from './ui/roundLoadout';
+import { MapVote } from './ui/mapVote';
 import { ReplayPlayback, type CameraTour } from './replay/playback';
 import { ReplayRecorder, deleteClip, loadClips, saveClip, type ReplayClip } from './replay/recorder';
 import {
@@ -82,7 +86,13 @@ function normalizeSave(): void {
     ? save.ownedSkins.filter((id): id is string => typeof id === 'string')
     : [];
   if (!save.ownedSkins.includes('standard')) save.ownedSkins.unshift('standard');
-  if (!save.ownedSkins.includes(save.equippedSkin)) save.equippedSkin = 'standard';
+  // The universal slot holds only a universal finish. A weapon finish belongs
+  // in equippedWeaponSkins; an older save may still carry one here, so clean it
+  // instead of painting that finish onto every other weapon.
+  const universal = skinById(save.equippedSkin);
+  if (!universal || universal.weapon || !save.ownedSkins.includes(universal.id)) {
+    save.equippedSkin = 'standard';
+  }
   save.claimedTiers = Array.isArray(save.claimedTiers)
     ? save.claimedTiers.filter((n) => Number.isFinite(n))
     : [];
@@ -100,7 +110,9 @@ function normalizeSave(): void {
     ? Object.fromEntries(
         Object.entries(save.equippedWeaponSkins).filter(([wid, sid]) => {
           const skin = typeof sid === 'string' ? skinById(sid) : undefined;
-          return !!skin && skin.weapon === wid && save.ownedSkins.includes(skin.id);
+          // Standard may be stored per weapon: it is the way back from a
+          // weapon finish, and it has no weapon of its own.
+          return !!skin && (skin.id === 'standard' || skin.weapon === wid) && save.ownedSkins.includes(skin.id);
         }),
       )
     : {};
@@ -156,10 +168,18 @@ scene.add(camera);
 
 buildEnvironment(scene, renderer);
 const rangeMap = buildRange(scene);
-const arenaMap = buildArena(scene);
-arenaMap.group.visible = false;
+// Arena + the three voted maps. `duelMaps[0]` is Arena, which the online duel
+// keeps using; the local duel plays the map the vote picked.
+const duelMaps: DuelMap[] = buildDuelMaps(scene);
 const rangeWorld = new CollisionWorld(rangeMap.boxes);
-const arenaWorld = new CollisionWorld(arenaMap.boxes);
+const duelWorlds = new Map<DuelMap, CollisionWorld>();
+for (const dm of duelMaps) {
+  dm.map.group.visible = false;
+  duelWorlds.set(dm, new CollisionWorld(dm.map.boxes));
+}
+let activeDuel: DuelMap = duelMaps[0];
+const arenaMap = activeDuel.map;
+const arenaWorld = duelWorlds.get(activeDuel)!;
 
 let activeMap: MapDef = rangeMap;
 let activeWorld: CollisionWorld = rangeWorld;
@@ -168,10 +188,15 @@ function useMap(next: MapDef, world: CollisionWorld): void {
   activeMap = next;
   activeWorld = world;
   rangeMap.group.visible = next === rangeMap;
-  arenaMap.group.visible = next === arenaMap;
+  for (const dm of duelMaps) dm.map.group.visible = next === dm.map;
   const [sx, sy, sz] = next.spawn;
   player.setWorld(world, new THREE.Vector3(sx, sy, sz));
   weapons.setWorld(world);
+}
+
+/** The collision world that belongs to one duel map. */
+function duelWorldFor(dm: DuelMap): CollisionWorld {
+  return duelWorlds.get(dm) ?? arenaWorld;
 }
 
 const player = new Player(activeWorld, new THREE.Vector3(rangeMap.spawn[0], rangeMap.spawn[1], rangeMap.spawn[2]));
@@ -201,16 +226,14 @@ bots.setWorldRaycast((origin, dir, maxDist) => {
 });
 
 
-// Arena is asymmetric along both axes: both fighters start on intended
-// raised end pads and look straight down the map. The centre arch is the
-// first piece of cover between them.
-const DUEL_PLAYER_YAW = Math.PI;
-const DUEL_BOT_YAW = 0;
+// Arena is mirror-symmetric: both fighters start on identical raised end pads
+// and look straight down the map. The central deck is the first piece of cover
+// and the landmark to orient by. Online matches always use Arena.
 const DUEL_SPAWN_PITCH = -0.03;
 
 const ONLINE_SPAWNS = [
-  { x: ARENA_PLAYER_SPAWN[0], y: ARENA_PLAYER_SPAWN[1], z: ARENA_PLAYER_SPAWN[2], yaw: DUEL_PLAYER_YAW },
-  { x: ARENA_BOT_SPAWN[0], y: ARENA_BOT_SPAWN[1], z: ARENA_BOT_SPAWN[2], yaw: DUEL_BOT_YAW },
+  { x: ARENA_PLAYER_SPAWN[0], y: ARENA_PLAYER_SPAWN[1], z: ARENA_PLAYER_SPAWN[2], yaw: duelMaps[0].spawnYaw },
+  { x: ARENA_BOT_SPAWN[0], y: ARENA_BOT_SPAWN[1], z: ARENA_BOT_SPAWN[2], yaw: duelMaps[0].opponentYaw },
 ];
 
 let net: NetClient | P2PSession | null = null;
@@ -315,7 +338,7 @@ weapons.onGrenadeExplode = (pos) => {
 
 const hud = new Hud(app);
 hud.show(false);
-hud.setMeta('ARENA', save.elims);
+hud.setMeta('SHOOTING RANGE', save.elims);
 
 let mode: 'menu' | 'playing' | 'paused' | 'dead' | 'theatre' | 'roundOver' = 'menu';
 type SessionKind = 'range' | 'duel';
@@ -323,15 +346,12 @@ type SessionKind = 'range' | 'duel';
 const DUEL_TARGET = 5;
 const ROUND_SECONDS = 90;
 const DUEL_INTRO_TIME = 2.6;
-// The two spawns sit on the matching raised pads at opposite short ends.
-const DUEL_PLAYER_SPAWN = new THREE.Vector3(...ARENA_PLAYER_SPAWN);
-const DUEL_BOT_SPAWN = new THREE.Vector3(...ARENA_BOT_SPAWN);
 const duel = {
   active: false,
   round: 1,
   playerWins: 0,
   botWins: 0,
-  phase: 'idle' as 'idle' | 'intro' | 'freeze' | 'live' | 'roundEnd' | 'matchEnd',
+  phase: 'idle' as 'idle' | 'intro' | 'loadout' | 'freeze' | 'live' | 'roundEnd' | 'matchEnd',
   freezeT: 0,
   roundTimer: 0,
   roundEndsAt: 0,
@@ -402,9 +422,12 @@ function persistEconomy(): void {
 /** Resolve the finish for the weapon currently in hand. */
 function equippedSkinFor(wid: WeaponId) {
   const specific = save.equippedWeaponSkins[wid];
+  if (specific === 'standard') return skinById('standard');
   const weaponSkin = specific ? skinById(specific) : undefined;
   if (weaponSkin?.weapon === wid && save.ownedSkins.includes(weaponSkin.id)) return weaponSkin;
-  return skinById(save.equippedSkin);
+  const universal = skinById(save.equippedSkin);
+  if (universal && !universal.weapon && save.ownedSkins.includes(universal.id)) return universal;
+  return skinById('standard');
 }
 
 /** Apply the per-weapon skin and universal wrap, only when the combination changes. */
@@ -419,10 +442,15 @@ function syncEquippedCosmetics(force = false): void {
   viewmodel.setWrap(wrapById(wrapId));
 }
 
-function equipSkin(id: string): void {
+function equipSkin(id: string, scope?: WeaponId | 'all'): void {
   if (!save.ownedSkins.includes(id)) return;
   const skin = skinById(id);
-  if (skin.weapon) {
+  if (id === 'standard') {
+    // One weapon goes back to the factory finish. In FULL COLLECTION Standard
+    // is the universal fallback; it must not wipe the other weapon picks.
+    if (scope && scope !== 'all') save.equippedWeaponSkins[scope] = 'standard';
+    else save.equippedSkin = 'standard';
+  } else if (skin.weapon) {
     save.equippedWeaponSkins[skin.weapon] = skin.id;
   } else {
     save.equippedSkin = skin.id;
@@ -627,7 +655,7 @@ function rollDailyShop(): void {
 
 const menus = new Menus(app, settings, save, {
   onPlay: () => startSession(true, 'range'),
-  onDuel: () => startDuel(),
+  onDuel: () => startDuel(true),
   onDuelRematch: () => {
     if (online.result) {
       online.result = false;
@@ -651,7 +679,7 @@ const menus = new Menus(app, settings, save, {
   onLoadout: (slot, id) => setLoadout(slot, id),
   onTheatre: () => openTheatre(),
   onBuySkin: (id) => buySkin(id),
-  onEquipSkin: (id) => equipSkin(id),
+  onEquipSkin: (id, weapon) => equipSkin(id, weapon),
   onEquipWrap: (id) => equipWrap(id),
   onBuyWrap: (id) => buyWrap(id),
   onOpenWrapBox: (boxId) => buyWrapBox(boxId),
@@ -708,13 +736,33 @@ const theatre = new Theatre(app, {
 theatre.setClips(loadClips());
 menus.show('main');
 
+/* Pre-round loadout picker (RIVALS-style). Every pick is applied through the
+ * same setLoadout path the pause menu uses, so the live viewmodel updates. */
+let roundLoadoutOpen = false;
+const roundLoadout = new RoundLoadout(app, {
+  onChange: (slot, id) => setLoadout(slot, id),
+  onConfirm: () => confirmRoundLoadout(),
+});
+
+/* Pre-match map vote. The lobby is visible behind the overlay; a pick starts
+ * the duel on that map, and Escape returns to the lobby without a change. */
+const mapVote = new MapVote(app, {
+  onPick: (map) => {
+    activeDuel = map;
+    startSession(true, 'duel');
+  },
+  onCancel: () => {
+    // Nothing to restore: the vote is only opened from the main lobby.
+  },
+});
+
 // Saved toggles must affect the live scene before the first settings change.
 effects.setBloodEnabled(settings.showBlood);
 effects.setNumbersEnabled(settings.showDamageNumbers);
 viewmodel.setSwayScale(settings.viewmodelSway ? 1 : 0);
 
 document.querySelector('#gearBtn')?.addEventListener('click', () => {
-  if (mode === 'theatre') return;
+  if (mode === 'theatre' || roundLoadoutOpen) return;
   if (online.active) {
     openOnlineMenu();
     return;
@@ -804,6 +852,7 @@ input.onLockChange = (locked) => {
     return;
   }
   if (mode !== 'playing' || introT > 0) return;
+  if (roundLoadoutOpen) return;
   hud.setPrompt('CLICK TO AIM');
   // Chrome swallows the Esc keydown when it releases pointer lock, so fall
   // back to a delayed pause. A just-respawned lock request may legitimately
@@ -911,14 +960,15 @@ bots.onPlayerHit = (damage, from) => {
 /* -------------------------------------------------------------------------- */
 
 function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
+  dismissRoundLoadout();
   if (recorder.recording) finalizeRecording();
   if (online.active) closeOnlineSession();
   online.result = false;
   hud.setPing(null);
   const isDuel = kind === 'duel';
-  const sessionMap = isDuel ? arenaMap : rangeMap;
-  useMap(sessionMap, isDuel ? arenaWorld : rangeWorld);
-  bots.setSpawns(sessionMap.botSpawns, isDuel ? ARENA_BOT_BOUNDS : undefined);
+  const sessionMap = isDuel ? activeDuel.map : rangeMap;
+  useMap(sessionMap, isDuel ? duelWorldFor(activeDuel) : rangeWorld);
+  bots.setSpawns(sessionMap.botSpawns, isDuel ? activeDuel.botBounds : undefined);
   duel.active = isDuel;
   if (isDuel) {
     duel.round = 1;
@@ -958,15 +1008,15 @@ function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
   if (isDuel) {
     bots.setCount(1);
     bots.setEnabled(true);
-    player.respawn(DUEL_PLAYER_SPAWN.clone());
-    bots.placeBot(0, DUEL_BOT_SPAWN, DUEL_BOT_YAW);
+    player.respawn(new THREE.Vector3(...activeDuel.spawn));
+    bots.placeBot(0, new THREE.Vector3(...activeDuel.opponentSpawn), activeDuel.opponentYaw);
   } else {
     bots.setCount(settings.botCount);
     bots.setEnabled(settings.botsEnabled);
     player.respawn(new THREE.Vector3(sessionMap.spawn[0], sessionMap.spawn[1] + 0.2, sessionMap.spawn[2]));
     bots.reset();
   }
-  player.yaw = isDuel ? DUEL_PLAYER_YAW : 0;
+  player.yaw = isDuel ? activeDuel.spawnYaw : 0;
   player.pitch = isDuel ? DUEL_SPAWN_PITCH : 0;
   player.respawnYaw = player.yaw;
   weapons.respawnReset();
@@ -980,14 +1030,14 @@ function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
   hud.setDuelMode(isDuel);
   hud.setDuelOpponent('BOT');
   hud.setDuelScore(duel.playerWins, duel.botWins);
-  hud.setMeta(isDuel ? 'ARENA' : 'SHOOTING RANGE', save.elims);
+  hud.setMeta(isDuel ? activeDuel.name.toUpperCase() : 'SHOOTING RANGE', save.elims);
   hud.show(true);
   hud.setGameplayVisible(false);
   hud.showCinematic(
     true,
     isDuel ? '1V1 DUEL' : 'THE TRAINING RANGE',
-    isDuel ? 'FIRST TO 5 · ROUND 1' : 'SLIDE · JUMP · AIM',
-    isDuel ? 'ARENA' : 'MATCH START',
+    isDuel ? `FIRST TO 5 · ROUND 1 · ${activeDuel.name.toUpperCase()}` : 'SLIDE · JUMP · AIM',
+    isDuel ? activeDuel.name.toUpperCase() : 'MATCH START',
   );
   menus.hide();
   menus.toggleScoreboard([], false);
@@ -995,8 +1045,18 @@ function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
   input.requestLock();
 }
 
-function startDuel(): void {
+function startDuel(withVote = false): void {
+  if (withVote) {
+    openMapVote();
+    return;
+  }
   startSession(true, 'duel');
+}
+
+/** Open the pre-match map vote. The lobby stays behind the overlay. */
+function openMapVote(): void {
+  if (mode !== 'menu' || online.active) return;
+  mapVote.open(duelMaps);
 }
 
 /** Short round freeze, then reset both fighters for the next round. */
@@ -1005,20 +1065,20 @@ function beginDuelRound(): void {
     finishDuel();
     return;
   }
-  duel.phase = 'freeze';
-  duel.freezeT = 1.5;
+  duel.phase = 'loadout';
+  duel.freezeT = 0;
   duel.roundEndsAt = 0;
   hud.setDuelTarget(DUEL_TARGET);
   hud.setDuelTimer(ROUND_SECONDS);
   duel.playerDied = false;
-  player.respawn(DUEL_PLAYER_SPAWN.clone());
-  player.yaw = DUEL_PLAYER_YAW;
+  player.respawn(new THREE.Vector3(...activeDuel.spawn));
+  player.yaw = activeDuel.spawnYaw;
   player.pitch = DUEL_SPAWN_PITCH;
   player.respawnYaw = player.yaw;
   weapons.respawnReset();
   bots.setEnabled(true);
   bots.setCount(1);
-  bots.placeBot(0, DUEL_BOT_SPAWN, DUEL_BOT_YAW);
+  bots.placeBot(0, new THREE.Vector3(...activeDuel.opponentSpawn), activeDuel.opponentYaw);
   bots.setNameplatesVisible(false);
   spawnGuard = 1.0;
   suppressLockPauseUntil = performance.now() + 2200;
@@ -1026,11 +1086,51 @@ function beginDuelRound(): void {
   hud.show(true);
   hud.setDuelMode(true);
   hud.setDuelScore(duel.playerWins, duel.botWins);
-  hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, 'ARENA');
+  viewmodel.group.visible = true;
+  input.resetButtons();
+  // RIVALS-style pre-round loadout: the round clock stays stopped until the
+  // player deploys (or the picker's own countdown does it for them).
+  openRoundLoadout();
+}
+
+/** Open the pre-round picker and freeze the duel until the player deploys. */
+function openRoundLoadout(): void {
+  if (!duel.active || roundLoadoutOpen) return;
+  roundLoadoutOpen = true;
+  duel.phase = 'loadout';
+  duel.freezeT = 0;
+  duel.roundEndsAt = 0;
+  input.exitLock();
+  hud.setPrompt(null);
+  hud.showCinematic(false);
+  hud.setGameplayVisible(false);
+  viewmodel.group.visible = true;
+  roundLoadout.open(settings.loadout, duel.round);
+}
+
+/** Deploy: apply the picks, then run the short round card and start the clock. */
+function confirmRoundLoadout(): void {
+  if (!roundLoadoutOpen) return;
+  roundLoadoutOpen = false;
+  roundLoadout.close();
+  if (!duel.active) return;
+  duel.phase = 'freeze';
+  duel.freezeT = 1.15;
+  duel.roundEndsAt = 0;
+  hud.setDuelScore(duel.playerWins, duel.botWins);
+  hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, activeDuel.name.toUpperCase());
   hud.setGameplayVisible(false);
   viewmodel.group.visible = true;
   input.resetButtons();
+  suppressLockPauseUntil = performance.now() + 1400;
   input.requestLock();
+}
+
+/** Close the picker without deploying (leaving the match, match over, etc.). */
+function dismissRoundLoadout(): void {
+  if (!roundLoadoutOpen) return;
+  roundLoadoutOpen = false;
+  roundLoadout.close();
 }
 
 function beginNextDuelRound(): void {
@@ -1059,7 +1159,7 @@ function winDuelRound(reason: 'elimination' | 'time' = 'elimination'): void {
     true,
     `ROUND ${duel.round} WON`,
     `${duel.playerWins} — ${duel.botWins}`,
-    reason === 'time' ? 'ARENA · TIME UP' : 'ARENA',
+    reason === 'time' ? `${activeDuel.name.toUpperCase()} · TIME UP` : activeDuel.name.toUpperCase(),
   );
   hud.setGameplayVisible(false);
   bots.setNameplatesVisible(false);
@@ -1076,7 +1176,7 @@ function loseDuelRoundByTime(): void {
   mode = 'roundOver';
   hud.setDuelScore(duel.playerWins, duel.botWins);
   hud.setDuelTimer(0);
-  hud.showCinematic(true, `ROUND ${duel.round} LOST`, `${duel.playerWins} — ${duel.botWins}`, 'ARENA · TIME UP');
+  hud.showCinematic(true, `ROUND ${duel.round} LOST`, `${duel.playerWins} — ${duel.botWins}`, `${activeDuel.name.toUpperCase()} · TIME UP`);
   hud.setGameplayVisible(false);
   bots.setNameplatesVisible(false);
 }
@@ -1095,6 +1195,7 @@ function endDuelByTime(): void {
 }
 
 function finishDuel(): void {
+  dismissRoundLoadout();
   const won = duel.playerWins >= DUEL_TARGET;
   duel.phase = 'matchEnd';
   mode = 'menu';
@@ -1683,6 +1784,7 @@ function pause(): void {
 }
 
 function quitToMenu(): void {
+  dismissRoundLoadout();
   if (mode === 'playing') {
     save.playtime += session.elapsed;
     session.elapsed = 0;
@@ -1751,9 +1853,14 @@ function die(killerName = 'THE RANGE', from?: THREE.Vector3): void {
 }
 
 function respawn(): void {
-  player.respawn(new THREE.Vector3(activeMap.spawn[0], activeMap.spawn[1] + 0.2, activeMap.spawn[2]));
-  player.yaw = activeMap === arenaMap ? DUEL_PLAYER_YAW : 0;
-  player.pitch = activeMap === arenaMap ? DUEL_SPAWN_PITCH : 0;
+  const dm = duel.active ? activeDuel : null;
+  player.respawn(
+    dm
+      ? new THREE.Vector3(...dm.spawn)
+      : new THREE.Vector3(activeMap.spawn[0], activeMap.spawn[1] + 0.2, activeMap.spawn[2]),
+  );
+  player.yaw = dm ? dm.spawnYaw : 0;
+  player.pitch = dm ? DUEL_SPAWN_PITCH : 0;
   player.respawnYaw = player.yaw;
   weapons.respawnReset();
   bots.reset();
@@ -1776,6 +1883,7 @@ function respawn(): void {
 /* -------------------------------------------------------------------------- */
 
 window.addEventListener('keydown', (e) => {
+  if (roundLoadoutOpen) return; // the picker handles its own keys in capture
   if (mode === 'theatre') {
     if (e.code === 'Escape') {
       e.preventDefault();
@@ -1992,16 +2100,22 @@ function updateDuelIntroCamera(dt: number): void {
   const eye = player.eye(_camEye);
   const aim = player.aimDirection(_camAim).multiplyScalar(28).add(eye);
 
-  // Start outside the south-east corner, high enough that the whole floating
-  // box and the cloud line read at once. The sweep then drops over the ramp
-  // and corner cover before settling into the player's eyes.
+  // Start outside the south-east corner of the map, high enough that the whole
+  // play space reads at once. The sweep then drops over the cover before
+  // settling into the player's eyes. The radius comes from the map's own
+  // bounds, so Crossroads / Docks / Bridge open as well as Arena.
+  const b = activeDuel.botBounds;
+  const cx = (b.min[0] + b.max[0]) / 2;
+  const cz = (b.min[2] + b.max[2]) / 2;
+  const span = Math.min(38, Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]));
+  const startR = span * 1.1 + 8;
   const pos = _camA
-    .set(50, 36, 70)
-    .lerp(_camB.set(15, 8, 22), k1)
+    .set(cx + startR, Math.min(34, 12 + span * 0.62), cz + startR * 1.28)
+    .lerp(_camB.set(cx + span * 0.36, 7.5, cz + span * 0.52), k1)
     .lerp(eye, k2);
   const look = _camC
-    .set(0, 2.0, 0)
-    .lerp(_camB.set(0, 2.6, -2.0), k1)
+    .set(cx, 2.0, cz)
+    .lerp(_camB.set(cx, 2.6, cz - 2.0), k1)
     .lerp(aim, k2);
 
   camera.position.copy(pos);
@@ -2021,14 +2135,12 @@ function endIntro(): void {
   camera.fov = settings.fov;
   camera.updateProjectionMatrix();
   if (duel.active) {
-    duel.phase = 'freeze';
-    duel.freezeT = 1.5;
     bots.setNameplatesVisible(false);
-    hud.showCinematic(true, `ROUND ${duel.round}`, `${duel.playerWins} — ${duel.botWins}`, 'ARENA');
-    hud.setGameplayVisible(false);
     viewmodel.group.visible = true;
     spawnGuard = 1.0;
     input.resetButtons();
+    // First round of the match: pick a loadout before the clock starts.
+    openRoundLoadout();
     return;
   }
   bots.setNameplatesVisible(true);
@@ -2124,11 +2236,25 @@ function exitTheatre(): void {
 function beginPlayback(item: ReplayClip | CameraTour): void {
   stopPlayback(false);
   // The theatre can be opened from the main menu, where the training range is
-  // the active map. Select the map named by the clip/tour instead of letting an
-  // Arena flythrough fly through the range.
-  const wantsArena = (item.map ?? '').toLowerCase().includes('arena');
-  const targetMap = wantsArena ? arenaMap : rangeMap;
-  const targetWorld = wantsArena ? arenaWorld : rangeWorld;
+  // the active map. Find the map named by the clip/tour across the whole
+  // registry (Arena, Crossroads, Docks, Bridge, Training Range) so a recorded
+  // duel plays back on the battlefield it was played on.
+  const wanted = (item.map ?? '').toLowerCase();
+  const catalogue: Array<{ def: MapDef; world: CollisionWorld }> = [
+    { def: rangeMap, world: rangeWorld },
+    ...duelMaps.map((dm) => ({ def: dm.map, world: duelWorldFor(dm) })),
+  ];
+  const target =
+    catalogue.find((entry) => entry.def.name.toLowerCase() === wanted) ??
+    catalogue.find(
+      (entry) =>
+        wanted.length > 2 &&
+        (wanted.includes(entry.def.name.toLowerCase()) || entry.def.name.toLowerCase().includes(wanted)),
+    ) ??
+    catalogue.find((entry) => entry.def === arenaMap) ??
+    catalogue[0];
+  const targetMap = target.def;
+  const targetWorld = target.world;
   playbackPrevMap = activeMap;
   playbackPrevWorld = activeWorld;
   playbackSavedPos.copy(player.pos);
@@ -2312,6 +2438,18 @@ function frame(now: number): void {
       return;
     }
 
+    // Pre-round loadout: world frozen, round clock stopped, picker owns input.
+    if (duel.active && duel.phase === 'loadout') {
+      weapons.update(dt, { ...snap, fire: false, firePressed: false, fireReleased: false, aim: false, reloadPressed: false, quickMeleePressed: false, quickUtilityPressed: false, slotPressed: null, wheel: 0, mouseDX: 0, mouseDY: 0 }, 1);
+      updatePlayingCamera(dt);
+      effects.update(dt, camera);
+      hud.update(buildHudState(snap));
+      hud.setPrompt(null);
+      renderer.render(scene, camera);
+      input.endFrame();
+      return;
+    }
+
     // Duel round freeze: the spawn is set, the card is up, no one moves yet.
     if (duel.active && duel.freezeT > 0) {
       duel.freezeT = Math.max(0, duel.freezeT - dt);
@@ -2411,14 +2549,24 @@ function frame(now: number): void {
     if (menus.scoreboardOpen) menus.setScoreboard(buildScoreboard());
 
     if (player.pos.y < -20) {
+      // Out of bounds: put the player back on the deck WITHOUT restoring
+      // health. The arena shell is tall enough that this should only fire as a
+      // safety net, and a safety net must never be a free heal.
       if (online.active) {
         const sp = ONLINE_SPAWNS[online.slot] ?? ONLINE_SPAWNS[0];
-        player.respawn(new THREE.Vector3(sp.x, sp.y, sp.z));
+        player.place(new THREE.Vector3(sp.x, sp.y, sp.z));
         player.yaw = sp.yaw;
         player.respawnYaw = sp.yaw;
+      } else if (duel.active) {
+        player.place(new THREE.Vector3(...activeDuel.spawn));
+        player.yaw = activeDuel.spawnYaw;
+        player.respawnYaw = player.yaw;
       } else {
-        respawn();
+        player.place(new THREE.Vector3(activeMap.spawn[0], activeMap.spawn[1] + 0.2, activeMap.spawn[2]));
+        player.yaw = 0;
+        player.respawnYaw = player.yaw;
       }
+      input.resetButtons();
     }
   } else if (mode === 'dead') {
     if (online.active) hud.update(buildHudState(snap));
@@ -2512,7 +2660,7 @@ function buildHudState(snap: ReturnType<Input['snapshot']>): Parameters<Hud['upd
     xpMult: 1,
     fps: measuredFps,
     ping: 8,
-    region: 'ARENA',
+    region: activeMap.name.toUpperCase(),
     eliminationsSession: session.elims,
     streak: session.streak,
     scoped: wsnap.scoped,

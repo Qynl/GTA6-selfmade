@@ -183,7 +183,8 @@ folder; none of them are shipped as game assets.
 This is a 1:1-**feel** fan recreation based on public RIVALS reference material,
 not a byte-for-byte copy of the Roblox game. It ships two hand-built maps (Arena
 and a training range), 1v1 local and 1v1 online first-to-5 over direct P2P or
-the optional relay, the fixed four-slot loadout with all ten weapons, a full
+the optional relay, the fixed four-slot loadout with 49 weapons across four
+slots, a pre-round loadout picker, a full
 cosmetic lobby with skins, tickets, the 20-tier pass and daily store, and
 original procedural art and audio. RIVALS' full map catalogue, 5v5 rotation and
 cloud-synced account progression are not included; the HUD, movement and gunplay

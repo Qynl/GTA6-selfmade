@@ -11,7 +11,7 @@ export interface MoveMods {
   doubleJump: boolean;
   /** Auto-sprint setting. */
   autoSprint: boolean;
-  /** Easy slide setting: one tap of crouch while sprinting slides. */
+  /** Easy slide setting: one tap of crouch while moving slides. */
   easySlide: boolean;
 }
 
@@ -25,12 +25,27 @@ export interface PlayerEvents {
 }
 
 /**
- * Source-flavoured arena movement with Rivals' slide-jump tech:
- *  - sprint by default, slide is a speed boost with a low crouched hitbox
- *  - slide-jump keeps ~all horizontal momentum (the core tech)
- *  - air-strafing so you can carry speed through the air
- *  - double jump while a double-jump weapon is equipped
- *  - step-up over 0.42 m ledges, capsule vs OBB collision, ramp sliding
+ * RIVALS-flavoured arena movement.
+ *
+ * Speed budget (metres/second, one unit = one metre):
+ *   run 8.4 · crouch 6.1 · slide burst 11.5 · hard cap 11.8
+ *
+ *  - one normal run speed; there is no separate walk/sprint state that
+ *    silently changes how fast you move;
+ *  - the slide is a SHORT punchy burst (0.62 s) that always bursts to the same
+ *    11.5 m/s once, then drains back to run speed — a slide off a walk, a ramp
+ *    or the end of another slide feels identical;
+ *  - slide-jump preserves the remaining momentum (the core Rivals tech) but is
+ *    capped, and it sets the jump velocity instead of adding to it;
+ *  - air-strafing turns the arc without a ramp-boost rocket;
+ *  - double jump while a double-jump weapon is equipped, with a vertical cap;
+ *  - step-up over 0.42 m ledges, capsule vs OBB collision, ramp sliding;
+ *  - a crouch/slide is never ended into a ceiling: the short capsule stays
+ *    until a full stand probe is clear.
+ *
+ * `clampHorizontal()` is the single speed governor: it runs after every
+ * acceleration source and again at the end of the step, so chained slides,
+ * ramps, bunny hops and air strafes can never exceed TUNING.moveSpeedCap.
  */
 export class Player {
   readonly pos = new THREE.Vector3();
@@ -57,7 +72,7 @@ export class Player {
   doubleJumpUsed = false;
   /** Jumps spent since leaving the ground (double + weapon-swap triple). */
   airJumpsUsed = 0;
-  /** Crouch held mid-air: tucks the capsule, drops faster, strafes harder. */
+  /** Crouch held mid-air: tucks the capsule, strafes harder. */
   airCrouching = false;
 
   health: number = TUNING.maxHealth;
@@ -71,6 +86,10 @@ export class Player {
   private coyote = 0;
   private slideT = 0;
   private slideDir = new THREE.Vector3(0, 0, -1);
+  /** Speed captured on slide entry; the glide is clamped to it every frame. */
+  private slideEntrySpeed = 0;
+  /** Seconds spent off the floor since the last on-ground slide frame. */
+  private slideAirT = 0;
   private landDip = 0;
   private landDipVel = 0;
   /** Downward speed captured on the landing frame, before the snap zeros it. */
@@ -193,55 +212,44 @@ export class Player {
     if (input.forward < 0) wishScale = TUNING.backwardSpeedScale;
     else if (input.forward === 0 && input.right !== 0) wishScale = TUNING.strafeSpeedScale;
 
-    const wantsSprint =
-      (input.sprint || mods.autoSprint) && !this.crouching && !this.sliding && input.forward >= 0;
-    this.sprinting = wantsSprint && hasWish;
-    const maxSpeed = (this.sprinting ? TUNING.sprintSpeed : TUNING.walkSpeed) * mods.moveMult * wishScale;
+    // `sprinting` is only a presentation flag (FOV / viewmodel). It never
+    // changes the movement target: running is always the same speed.
+    this.speed = Math.hypot(this.vel.x, this.vel.z);
+    this.sprinting = this.onGround && hasWish && this.speed > TUNING.sprintSpeed * 0.7;
 
     // --- crouch / slide ---------------------------------------------------
-    this.speed = Math.hypot(this.vel.x, this.vel.z);
+    // Never grow the capsule into a ceiling. A crouch that is still blocked
+    // stays crouched until the full-height probe is clear, even in the air.
+    if (this.crouching && !this.sliding && !input.crouch && this.canStand()) {
+      this.crouching = false;
+    }
 
     if (input.crouchPressed && this.onGround && !this.sliding && this.slideCooldown <= 0) {
-      if (this.speed >= TUNING.slideMinEntry * mods.moveMult || (mods.easySlide && this.speed > 3)) {
-        this.beginSlide();
+      if (this.speed >= TUNING.slideMinEntry * mods.moveMult || (mods.easySlide && this.speed > 3.5)) {
+        this.beginSlide(mods);
       } else if (!mods.easySlide) {
         this.crouching = true;
       }
     }
     if (input.crouch && !this.sliding) this.crouching = true;
-    // Air crouch tucks the whole capsule; it is also the setup for a landing
-    // slide because the crouch is still held when the feet touch down.
+    // Air crouch tucks the capsule and sharpens the strafe; it is also the
+    // setup for a landing slide because the crouch is still held on touchdown.
     this.airCrouching = !this.onGround && !this.sliding && input.crouch;
-    if (!input.crouch && this.crouching && !this.sliding) {
-      // Never stand up into a ceiling: probe the full capsule first.
-      const stand = _step.copy(this.pos);
-      stand.y += 0.04;
-      if (!this.world.overlaps(stand, TUNING.standHeight, TUNING.playerRadius)) {
-        this.crouching = false;
-      }
-    }
 
     if (this.sliding) {
       this.slideT -= dt;
-      // A second crouch tap cancels the slide into a short momentum hop. The
-      // length guard stops the opening tap from cancelling the slide it just
-      // started on the same frame.
-      if (
-        input.crouchPressed &&
-        this.onGround &&
-        this.slideT < TUNING.slideDuration - 0.18
-      ) {
+      // Ramp seams and kerbs drop `onGround` for a frame. That used to cancel
+      // a slide at random, so only real airtime ends it.
+      this.slideAirT = this.onGround ? 0 : this.slideAirT + dt;
+      // A second crouch tap cancels the slide and stands you up. The length
+      // guard stops the opening tap from cancelling the slide it just started.
+      if (input.crouchPressed && this.onGround && this.slideT < TUNING.slideDuration - 0.18) {
         this.endSlide();
-        this.vel.y = Math.max(this.vel.y, TUNING.jumpVelocity * 0.38);
-        this.onGround = false;
-        this.sinceJump = 0;
-        this.jumpCutT = TUNING.jumpCutWindow;
-        this.events.onJump?.();
-      } else {
-        const slideStillHeld = input.crouch || this.slideT > 0;
-        if (!this.onGround || this.slideT <= 0 || this.speed < TUNING.slideMinEntry * 0.72 || !slideStillHeld) {
-          this.endSlide();
-        }
+      } else if (this.slideT <= 0 || this.slideAirT > TUNING.slideAirGrace) {
+        this.endSlide();
+      } else if (this.speed < TUNING.slideExitSpeed) {
+        // Blocked by a wall or a steep face: do not keep grinding.
+        this.endSlide();
       }
     }
 
@@ -268,24 +276,27 @@ export class Player {
 
     if (this.jumpBuffer > 0) {
       if (this.sliding) {
-        // Slide jump: preserve virtually all horizontal momentum.
+        // Slide jump: one clean exit. Keep the remaining horizontal momentum
+        // (capped), and SET the jump velocity. Adding it to an existing rise
+        // made chained slide-jumps stack into a rocket.
+        const sp = Math.min(this.speed, TUNING.slideJumpCap, TUNING.moveSpeedCap);
         this.endSlide();
-        const sp = Math.min(this.speed, TUNING.slideJumpCap);
-        if (sp > 0.01) {
-          this.vel.x = (this.vel.x / this.speed) * sp;
-          this.vel.z = (this.vel.z / this.speed) * sp;
+        if (this.speed > 0.001) {
+          const k = sp / this.speed;
+          this.vel.x *= k;
+          this.vel.z *= k;
         }
-        this.vel.y = TUNING.jumpVelocity * 1.02;
+        this.speed = sp;
+        this.vel.y = TUNING.jumpVelocity;
         this.jumpBuffer = 0;
         this.onGround = false;
         this.sinceJump = 0;
         this.jumpCutT = TUNING.jumpCutWindow;
         this.events.onJump?.();
       } else if (this.coyote > 0) {
-        // Ramp super-jump: leaving a sloped surface converts some of the
-        // slope into extra height, the tech the movement guide calls out.
-        const slopeBoost = this.groundNormal.y < 0.97 ? TUNING.rampJumpBoost : 0;
-        this.vel.y = TUNING.jumpVelocity + slopeBoost;
+        // Straight jump. No ramp-lip boost: a random huge launch off a seam is
+        // exactly the "sometimes way too fast" bug this movement had.
+        this.vel.y = TUNING.jumpVelocity;
         this.jumpBuffer = 0;
         this.coyote = 0;
         this.onGround = false;
@@ -293,12 +304,18 @@ export class Player {
         this.jumpCutT = TUNING.jumpCutWindow;
         this.events.onJump?.();
       } else if (mods.doubleJump && !this.doubleJumpUsed) {
-        this.vel.y = Math.max(this.vel.y, 0) + TUNING.doubleJumpVelocity;
+        // A double jump replaces most of the current rise instead of adding to
+        // it, and its result is capped.
+        this.vel.y = Math.min(
+          Math.max(this.vel.y, 0) * 0.2 + TUNING.doubleJumpVelocity,
+          TUNING.doubleJumpMaxRise,
+        );
         this.doubleJumpUsed = true;
         this.airJumpsUsed += 1;
         this.jumpBuffer = 0;
         this.events.onDoubleJump?.();
       }
+      this.clampHorizontal();
     }
 
     // --- acceleration -----------------------------------------------------
@@ -313,41 +330,52 @@ export class Player {
       }
       this.speed = newSpeed;
       if (hasWish) {
-        this.accelerate(wx, wz, maxSpeed, TUNING.groundAccel, dt);
+        // Auto sprint is a real setting: off means the player walks at
+        // walkSpeed until Shift is held. It used to be read nowhere, so the
+        // toggle in Settings did nothing.
+        const runSpeed = mods.autoSprint || input.sprint ? TUNING.sprintSpeed : TUNING.walkSpeed;
+        const target = (this.crouching ? TUNING.walkSpeed : runSpeed) * mods.moveMult * wishScale;
+        this.accelerate(wx, wz, target, TUNING.groundAccel, dt);
       }
     } else if (this.sliding) {
-      // Low, linear friction: a slide keeps most of its boost for its full
-      // duration, which is what makes slide-jump chaining viable.
-      const drop = TUNING.slideFriction * dt;
-      const newSpeed = Math.max(0, this.speed - drop);
+      // Slide: one fixed burst on entry, then a linear drain back to run speed
+      // over the slide. No ramp assist and no steering-only speed gain, so a
+      // slide can never build up from the previous one.
+      const runTarget = TUNING.sprintSpeed * mods.moveMult;
+      const drain = (this.slideEntrySpeed - runTarget) / Math.max(0.01, TUNING.slideDuration);
+      const newSpeed = Math.max(0, this.speed - drain * dt);
       if (this.speed > 0.001) {
         const k = newSpeed / this.speed;
         this.vel.x *= k;
         this.vel.z *= k;
       }
       this.speed = newSpeed;
-      if (hasWish) {
-        this.accelerate(wx, wz, Math.max(this.speed, maxSpeed * 0.7), TUNING.groundAccel * TUNING.slideSteer, dt);
+      if (hasWish && this.speed > 0.05) {
+        // Steering rotates the slide direction toward the stick without adding
+        // speed. A fixed turn rate reads clean and cannot flick you sideways.
+        const dirx = this.vel.x / this.speed;
+        const dirz = this.vel.z / this.speed;
+        const cross = dirx * wz - dirz * wx;
+        const dot = dirx * wx + dirz * wz;
+        const turn = clamp(
+          Math.atan2(cross, dot),
+          -TUNING.slideSteerRate * dt,
+          TUNING.slideSteerRate * dt,
+        );
+        const c = Math.cos(turn);
+        const s = Math.sin(turn);
+        this.vel.x = (dirx * c - dirz * s) * this.speed;
+        this.vel.z = (dirx * s + dirz * c) * this.speed;
       }
-      if (this.groundNormal.y < 0.995) {
-        // Downhill ramp glide: add a little extra speed along the slope.
-        const slopeX = this.groundNormal.x;
-        const slopeZ = this.groundNormal.z;
-        const len = Math.hypot(slopeX, slopeZ) || 1;
-        const dirX = -slopeX / len;
-        const dirZ = -slopeZ / len;
-        const accel = TUNING.rampSlideAccel * dt * (1 - this.groundNormal.y);
-        this.vel.x += dirX * accel;
-        this.vel.z += dirZ * accel;
-        this.speed = Math.hypot(this.vel.x, this.vel.z);
-      }
+      this.clampHorizontal();
     } else {
       // Air: Source-style wish clipping lets you strafe-accelerate. An air
       // crouch raises the wish cap and control, so tucking mid-jump turns the
-      // arc sharply instead of drifting past the target.
+      // arc sharply instead of drifting past the target. The hard cap below
+      // makes sure this can never become unbounded speed.
       const tuck = this.airCrouching;
       if (hasWish) {
-        const cap = TUNING.airWishCap * (tuck ? 1.16 : 1);
+        const cap = tuck ? TUNING.airCrouchWishCap : TUNING.airWishCap;
         const wishSpeed = Math.min(cap, TUNING.sprintSpeed * mods.moveMult);
         const current = this.vel.x * wx + this.vel.z * wz;
         const add = wishSpeed - current;
@@ -366,8 +394,7 @@ export class Player {
 
     // --- integrate --------------------------------------------------------
     if (!this.onGround) {
-      const gravity = TUNING.gravity * (this.airCrouching ? TUNING.airCrouchGravity : 1);
-      this.vel.y -= gravity * dt;
+      this.vel.y -= TUNING.gravity * dt;
       // Variable jump height: let go of jump early and the arc clips.
       if (this.jumpCutT > 0) {
         this.jumpCutT = Math.max(0, this.jumpCutT - dt);
@@ -382,6 +409,10 @@ export class Player {
       this.airCrouching = false;
       if (this.vel.y < 0) this.vel.y = -2;
     }
+
+    // Single governor: every ground, slide, air and hop source above has
+    // already had its say; nothing is allowed past the cap from here on.
+    this.clampHorizontal();
 
     const radius = TUNING.playerRadius;
     const height = this.capsuleHeight;
@@ -463,35 +494,33 @@ export class Player {
       this.airTime = 0;
       this.landDipVel -= 1.6 + impact * 2.6;
       if (impact > 0.12) this.events.onLand?.(impact);
-      // Landing with speed keeps it (slide-jump chaining).
-      if (this.speed > TUNING.sprintSpeed * 0.95) {
-        const keep = TUNING.bhopPreserve;
-        this.vel.x *= keep;
-        this.vel.z *= keep;
-      }
+      // Landing keeps momentum for a slide-jump chain. It never multiplies
+      // speed, and the one governor below is the hard ceiling.
+      this.clampHorizontal();
       // Held jump re-launches on the exact landing frame, so no ground
       // friction is ever applied mid-chain.
       if (input.jump && this.speed > TUNING.bhopMinSpeed && this.sinceJump > 0.16) {
-        const slopeBoost = this.groundNormal.y < 0.97 ? TUNING.rampJumpBoost : 0;
-        this.vel.y = TUNING.jumpVelocity + slopeBoost;
+        this.vel.y = TUNING.jumpVelocity;
         this.onGround = false;
         this.sinceJump = 0;
         this.jumpBuffer = 0;
+        this.jumpCutT = TUNING.jumpCutWindow;
         this.events.onJump?.();
       } else if (
         input.crouch &&
         !this.sliding &&
         this.slideCooldown <= 0 &&
-        this.speed > TUNING.sprintSpeed * 0.55
+        this.speed > TUNING.sprintSpeed * 0.8
       ) {
-        // Holding crouch through a landing drops straight into a slide, and
-        // tucking in the air lines that landing slide up automatically.
-        this.beginSlide();
+        // Holding crouch through a landing drops straight into a slide, as long
+        // as you land with real pace. A slow hop does not create a burst.
+        this.beginSlide(mods);
       }
     }
 
     // --- bookkeeping ------------------------------------------------------
     this.speed = Math.hypot(this.vel.x, this.vel.z);
+    this.sprinting = this.onGround && hasWish && this.speed > TUNING.sprintSpeed * 0.7;
     if (this.onGround) {
       this.bobPhase += dt * TUNING.bobFrequency * clamp(this.speed / TUNING.sprintSpeed, 0.35, 1.6);
       this.stepDistance += this.speed * dt;
@@ -500,9 +529,6 @@ export class Player {
         this.events.onFootstep?.(this.speed);
       }
     }
-
-    // Cooldown so taps don't spam-slide while standing still.
-    if (this.sliding) this.slideCooldown = 0.08;
 
     // Smooth crouch/slide eye height.
     const targetEye = this.eyeHeight;
@@ -536,29 +562,104 @@ export class Player {
     this.vel.z += wz * a;
   }
 
-  private beginSlide(): void {
+  /**
+   * Start a slide burst. The boost happens here, once: the entry speed is a
+   * fixed value (not a multiplier of whatever you carried in), so every slide
+   * feels the same. The glide can steer but never accelerate past that entry.
+   */
+  private beginSlide(mods: MoveMods): void {
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (sp < 1) return;
     this.sliding = true;
     this.crouching = true;
     this.slideT = TUNING.slideDuration;
-    const sp = this.speed;
-    if (sp > 0.01) {
-      this.slideDir.set(this.vel.x / sp, 0, this.vel.z / sp);
-      const target = Math.min(sp * TUNING.slideBoost, TUNING.slideMaxSpeed);
-      this.vel.x = this.slideDir.x * target;
-      this.vel.z = this.slideDir.z * target;
-    }
-    this.speed = Math.hypot(this.vel.x, this.vel.z);
+    this.slideAirT = 0;
+    this.slideDir.set(this.vel.x / sp, 0, this.vel.z / sp);
+    const target = Math.min(
+      TUNING.slideSpeed * mods.moveMult,
+      TUNING.moveSpeedCap,
+    );
+    // A slow entry (easy-slide tap) still gets the same fixed burst; the speed
+    // class decides whether the slide is allowed, not how fast it goes.
+    this.vel.x = this.slideDir.x * target;
+    this.vel.z = this.slideDir.z * target;
+    this.speed = target;
+    this.slideEntrySpeed = target;
     this.events.onSlide?.();
     // Slide lowers the capsule; nudge the eye down immediately.
     this.eyeCurrent = Math.min(this.eyeCurrent, TUNING.eyeSlide + 0.15);
   }
 
+  /**
+   * End the slide without ever growing the capsule into a ceiling. Standing up
+   * is retried every frame in update() once the full-height probe is clear.
+   */
   endSlide(): void {
     if (!this.sliding) return;
     this.sliding = false;
-    this.crouching = false;
     this.slideT = 0;
+    this.slideAirT = 0;
+    this.slideEntrySpeed = 0;
+    // A short cooldown makes each slide a deliberate move instead of a stutter.
+    this.slideCooldown = TUNING.slideCooldown;
+    if (this.canStand()) this.crouching = false;
     this.events.onSlideEnd?.();
+  }
+
+  /** True when the full standing capsule fits at the current position. */
+  private canStand(): boolean {
+    _step.copy(this.pos);
+    _step.y += 0.04;
+    return !this.world.overlaps(_step, TUNING.standHeight, TUNING.playerRadius);
+  }
+
+  /** Scale the horizontal velocity down to `max` if it is over. */
+  private limitSpeed(max: number): void {
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (sp > max && sp > 0.0001) {
+      const k = max / sp;
+      this.vel.x *= k;
+      this.vel.z *= k;
+      this.speed = max;
+    } else {
+      this.speed = sp;
+    }
+  }
+
+  /** The one hard governor over every horizontal movement source. */
+  private clampHorizontal(max = TUNING.moveSpeedCap): void {
+    this.limitSpeed(max);
+  }
+
+  /**
+   * Move to a new spot and kill momentum without touching health.
+   *
+   * Used by the out-of-bounds guard: falling off the deck used to call
+   * respawn(), which silently healed the player. A teleport must never be a
+   * free heal, so it only resets position and movement state.
+   */
+  place(pos: THREE.Vector3): void {
+    this.pos.copy(pos);
+    this.viewY = pos.y;
+    this.vel.set(0, 0, 0);
+    this.speed = 0;
+    this.onGround = false;
+    this.sliding = false;
+    this.crouching = false;
+    this.doubleJumpUsed = false;
+    this.landDip = 0;
+    this.landDipVel = 0;
+    this.eyeCurrent = TUNING.eyeStand;
+    this.fallVy = 0;
+    this.airJumpsUsed = 0;
+    this.sinceJump = 10;
+    this.jumpBuffer = 0;
+    this.jumpCutT = 0;
+    this.airCrouching = false;
+    this.slideEntrySpeed = 0;
+    this.slideCooldown = 0;
+    this.slideT = 0;
+    this.slideAirT = 0;
   }
 
   takeDamage(amount: number): void {
@@ -597,6 +698,10 @@ export class Player {
     this.jumpBuffer = 0;
     this.jumpCutT = 0;
     this.airCrouching = false;
+    this.slideEntrySpeed = 0;
+    this.slideCooldown = 0;
+    this.slideT = 0;
+    this.slideAirT = 0;
     // Settle onto the floor immediately so the first jump is a real jump.
     const ground = this.world.groundHit(this.pos, TUNING.playerRadius, 2.5);
     if (ground) {

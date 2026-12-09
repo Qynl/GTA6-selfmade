@@ -60,7 +60,7 @@ export interface HomeCallbacks {
   onSettings: () => void;
   onLoadout: () => void;
   onBuySkin: (id: string) => string;
-  onEquipSkin: (id: string) => void;
+  onEquipSkin: (id: string, weapon?: WeaponId | 'all') => void;
   onEquipWrap: (id: string) => void;
   onBuyWrap: (id: string) => string;
   onOpenWrapBox: (boxId: string) => WrapOpenResult | string;
@@ -182,6 +182,12 @@ export class HomePanel {
   }
 
   private skinEquipped(skin: SkinDef): boolean {
+    if (skin.id === 'standard') {
+      // Standard is the universal factory finish. In FULL COLLECTION it only
+      // tracks the global fallback; per-weapon picks stay untouched.
+      if (this.lockerWeapon === 'all') return this.save.equippedSkin === 'standard';
+      return (this.save.equippedWeaponSkins?.[this.lockerWeapon] ?? this.save.equippedSkin) === 'standard';
+    }
     if (skin.weapon) return this.save.equippedWeaponSkins?.[skin.weapon] === skin.id;
     return this.save.equippedSkin === skin.id;
   }
@@ -370,9 +376,9 @@ export class HomePanel {
               <img class="hero-mode-img" src="./art/home-bg.jpg" alt="" />
               <span class="hero-mode-glow"></span>
               <span class="hero-mode-copy">
-                <span class="eyebrow">RANKED · FIRST TO 5</span>
+                <span class="eyebrow">RANKED · FIRST TO 5 · 4 MAPS</span>
                 <strong>ARENA<br />DUEL</strong>
-                <em>Mirrored balcony spawns. One floating Arena. Slide-jump, air-tuck and scope on the same loadout.</em>
+                <em>Four battlefields, voted at the start. Pick the map, pick your loadout, then race to five rounds.</em>
                 <span class="hero-play">PLAY <i>▶</i></span>
               </span>
               <span class="hero-mode-meta">
@@ -397,7 +403,7 @@ export class HomePanel {
             </div>
 
             <div class="quick-row">
-              <button type="button" data-act="loadout"><b>LOADOUT</b><i>4 slots · 10 weapons</i></button>
+              <button type="button" data-act="loadout"><b>LOADOUT</b><i>4 slots · 49 weapons</i></button>
               <button type="button" data-home-tab="cases"><b>SKIN CASES</b><i>249 R$ · 10 tickets</i></button>
               <button type="button" data-act="theatre"><b>THEATRE</b><i>Saved match replays</i></button>
               <button type="button" data-act="settings"><b>SETTINGS</b><i>FOV · sense · crosshair</i></button>
@@ -581,13 +587,15 @@ export class HomePanel {
         </button>`;
       }
       const list = ALL_SKINS.filter((s) => s.weapon === id);
-      const ownedCount = list.filter((s) => this.owned(s.id)).length;
-      const equippedId = this.save.equippedWeaponSkins?.[id];
+      // Same fallback as the in-hand finish: a weapon with no pick uses the
+      // global skin, which is Standard by default. The rail must not say
+      // "0 / 4 OWNED" on a gun that is visibly running Standard Issue.
+      const equippedId = this.save.equippedWeaponSkins?.[id] ?? this.save.equippedSkin;
       const equippedSkin = equippedId ? skinById(equippedId) : null;
       return `<button type="button" class="rail-item ${on ? 'on' : ''}" data-locker-weapon="${id}">
         <span class="rail-icon">${weaponIcon(id, 22)}</span>
-        <span class="rail-copy"><b>${WEAPONS[id].name.toUpperCase()}</b><i>${equippedSkin ? esc(equippedSkin.name.toUpperCase()) : `${ownedCount} / ${list.length} OWNED`}</i></span>
-        <span class="rail-count">${list.length}</span>
+        <span class="rail-copy"><b>${WEAPONS[id].name.toUpperCase()}</b><i>${equippedSkin ? esc(equippedSkin.name.toUpperCase()) : 'STANDARD ISSUE'}</i></span>
+        <span class="rail-count">${list.length + 1}</span>
       </button>`;
     };
     return `
@@ -607,14 +615,14 @@ export class HomePanel {
           <button type="button" class="stage-arrow right" data-skin-step="1" aria-label="Next skin">›</button>
           <span class="stage-live"><b></b>LIVE FINISH PREVIEW</span>
           <div class="stage-weapon" style="--rarity:${rarityColor(active.rarity)};--s1:${active.gradient[0]};--s2:${active.gradient[1]}">
-            ${skinGun(active, 330)}
+            ${skinGun(active, 330, this.lockerWeapon === 'all' ? undefined : this.lockerWeapon)}
           </div>
           <div class="stage-info">
             <span class="stage-kicker">${esc(active.collection)} · ${active.rarity.toUpperCase()}</span>
             <h2>${esc(active.name)}</h2>
-            <i>${active.weapon ? WEAPONS[active.weapon].name.toUpperCase() : 'UNIVERSAL OPERATOR SKIN'}</i>
+            <i>${active.id === 'standard' ? 'UNIVERSAL FACTORY FINISH' : active.weapon ? WEAPONS[active.weapon].name.toUpperCase() : 'UNIVERSAL OPERATOR SKIN'}</i>
             <p>${esc(active.tagline)}</p>
-            <span class="stage-traits">${esc(skinTraits(active, 3, active.weapon).join(' · '))}</span>
+            <span class="stage-traits">${active.id === 'standard' ? 'FACTORY FINISH · ORIGINAL COLOURS' : esc(skinTraits(active, 3, active.weapon).join(' · '))}</span>
             <div class="stage-actions">${this.stageAction(active)}</div>
           </div>
         </main>
@@ -631,13 +639,16 @@ export class HomePanel {
   }
 
   private armorySkinList(): SkinDef[] {
+    // Standard Issue stays available as the way back from a weapon finish.
+    // A skin is never a one-way door: pick Standard to restore the factory gun.
+    const standard = skinById('standard');
     let skins = ALL_SKINS.filter((skin) => skin.id !== 'standard');
     if (this.lockerWeapon === 'all') {
       skins = [...skins.filter((skin) => !!skin.weapon), ...skins.filter((skin) => !skin.weapon)];
     } else {
       skins = skins.filter((skin) => skin.weapon === this.lockerWeapon);
     }
-    return skins;
+    return [standard, ...skins];
   }
 
   private activeSkin(): SkinDef {
@@ -651,7 +662,7 @@ export class HomePanel {
   private armorySkinCard(skin: SkinDef, activeId: string): string {
     const owned = this.owned(skin.id);
     const equipped = this.skinEquipped(skin);
-    const weapon = skin.weapon ?? CARD_WEAPON[skin.id];
+    const weapon = skin.weapon ?? (skin.id === 'standard' && this.lockerWeapon !== 'all' ? this.lockerWeapon : CARD_WEAPON[skin.id]);
     return `<button type="button" class="armory-skin ${owned ? 'owned' : 'locked'} ${equipped ? 'equipped' : ''} ${activeId === skin.id ? 'selected' : ''}" data-skin-select="${skin.id}" style="--rarity:${rarityColor(skin.rarity)};--s1:${skin.gradient[0]};--s2:${skin.gradient[1]};--ink:${skinInk(skin)}">
       <span class="as-art">
         ${skinWeaponIcon(skin, 64, weapon)}
@@ -1655,7 +1666,7 @@ export class HomePanel {
         case 'equip-skin': {
           const id = actionEl.dataset.skin;
           if (id) {
-            this.callbacks.onEquipSkin(id);
+            this.callbacks.onEquipSkin(id, this.lockerWeapon);
             this.refresh();
             this.toast(`${skinById(id).name} equipped`);
           }
@@ -1856,10 +1867,10 @@ function skinInk(skin: SkinDef): string {
   return `#${skin.palette.goldLight.toString(16).padStart(6, '0')}`;
 }
 
-function skinGun(skin: SkinDef, size: number): string {
+function skinGun(skin: SkinDef, size: number, weaponOverride?: WeaponId): string {
   const trim = `#${skin.palette.gold.toString(16).padStart(6, '0')}`;
   const body = `#${skin.palette.ceramic.toString(16).padStart(6, '0')}`;
-  const weapon = skin.weapon ?? CARD_WEAPON[skin.id] ?? 'assault';
+  const weapon = weaponOverride ?? skin.weapon ?? CARD_WEAPON[skin.id] ?? 'assault';
   return `<span class="skin-gun" style="--gun-trim:${trim};--gun-body:${body};--gun-glow:${skin.gradient[0]}">
     <span class="gun-layer gun-body">${skinWeaponIcon(skin, size, weapon)}</span>
     <span class="gun-layer gun-trim">${skinWeaponIcon(skin, size, weapon)}</span>

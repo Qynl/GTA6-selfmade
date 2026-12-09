@@ -78,7 +78,7 @@ export const SKINS: SkinDef[] = [
     rarity: 'Standard',
     price: 0,
     currency: 'coins',
-    tagline: 'The white-and-gold loadout every recruit starts with.',
+    tagline: 'Factory finish. Every weapon keeps its own field colours.',
     gradient: ['#f3ca62', '#8a6213'],
     palette: P(0xd9a72e, 0xf3ca62, 0x9c7018, 0xf2f0ea, 0xd6d3ca, 0xc9ccd2, 0x8b5cf6),
   },

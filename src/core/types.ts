@@ -5,16 +5,59 @@ import type * as THREE from 'three';
 /* ------------------------------------------------------------------------- */
 
 export type WeaponId =
+  // Primaries
   | 'assault'
   | 'sniper'
   | 'shotgun'
   | 'burst'
+  | 'uzi'
+  | 'energyRifle'
+  | 'minigun'
+  | 'flamethrower'
+  | 'bow'
+  | 'crossbow'
+  | 'paintball'
+  | 'slingshot'
+  | 'wildcat'
+  | 'rpg'
+  // Secondaries
   | 'handgun'
   | 'revolver'
   | 'energy'
+  | 'exogun'
+  | 'freezeRay'
+  | 'flareGun'
+  | 'distortion'
+  | 'shorty'
+  | 'permafrost'
+  // Melee
   | 'fists'
   | 'knife'
-  | 'grenade';
+  | 'katana'
+  | 'battleAxe'
+  | 'chainsaw'
+  | 'spear'
+  | 'scythe'
+  | 'daggers'
+  | 'maul'
+  | 'gunblade'
+  | 'trowel'
+  // Utility
+  | 'grenade'
+  | 'flashbang'
+  | 'molotov'
+  | 'smoke'
+  | 'medkit'
+  | 'jumpPad'
+  | 'grappler'
+  | 'warper'
+  | 'warpstone'
+  | 'satchel'
+  | 'tripmine'
+  | 'riotShield'
+  | 'warHorn'
+  | 'spray'
+  | 'grenadeLauncher';
 
 export type WeaponSlot = 'primary' | 'secondary' | 'melee' | 'utility';
 
@@ -66,7 +109,26 @@ export interface WeaponStats {
 /* World                                                                      */
 /* ------------------------------------------------------------------------- */
 
-export type MatKind = 'tile' | 'tileDark' | 'trim' | 'metal' | 'glass' | 'gold' | 'accent' | 'pad' | 'red' | 'arena' | 'arenaDark';
+export type MatKind =
+  | 'tile'
+  | 'tileDark'
+  | 'trim'
+  | 'metal'
+  | 'glass'
+  | 'gold'
+  | 'accent'
+  | 'pad'
+  | 'red'
+  | 'arena'
+  | 'arenaDark'
+  // Extra-map palette: solid, cheap materials that read at a distance.
+  | 'grass'
+  | 'asphalt'
+  | 'brick'
+  | 'roof'
+  | 'water'
+  | 'sand'
+  | 'stone';
 
 export interface BoxDef {
   /** Centre of the box in metres. */

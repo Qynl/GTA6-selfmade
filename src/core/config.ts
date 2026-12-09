@@ -5,6 +5,9 @@
  * Rivals is built on Roblox: WalkSpeed 16 studs/s, JumpPower 50 with gravity
  * 196.2 studs/s^2 (a ~6.4 stud / 1.8 m jump). We keep that floaty, high-jump
  * read while tightening the ground response so it feels like an arena FPS.
+ *
+ * Movement budget (no walk/sprint split — one fast run speed):
+ *   run 8.4 · crouch 6.1 · slide burst 11.5 · hard cap 11.8
  */
 export const TUNING = {
   // --- capsule -------------------------------------------------------------
@@ -20,52 +23,70 @@ export const TUNING = {
 
   // --- gravity / jumping ---------------------------------------------------
   gravity: 27.2,
-  jumpVelocity: 9.8, // ~1.76 m apex — the floaty Roblox jump read
-  /** Extra launch off a ramp lip (ground normal below ~20 degrees). */
-  rampJumpBoost: 3.1,
-  doubleJumpVelocity: 8.35, // added on top of current vertical velocity
+  jumpVelocity: 9.8, // ~1.77 m apex — the floaty Roblox jump read
+  doubleJumpVelocity: 8.35,
+  /**
+   * Ceiling for the vertical speed a double jump can leave you with. The second
+   * jump used to add on top of an existing rise and could launch you like a
+   * rocket; this caps the combined result.
+   */
+  doubleJumpMaxRise: 10.6,
   coyoteTime: 0.13,
   jumpBuffer: 0.15,
   /** Releasing jump early clips the arc — variable-height jumps feel smooth. */
   jumpCutWindow: 0.16,
   jumpCutGravity: 1.9,
-  // Roblox keeps a chunk of momentum in the air; we allow a little extra on
-  // slide-jumps, which is the single most important Rivals movement tech.
-  airControl: 0.78,
+  // Roblox keeps a chunk of momentum in the air. Air control turns the arc;
+  // it can never add unlimited speed because of the hard horizontal cap.
+  airControl: 0.9,
   airAccel: 34,
-  airWishCap: 3.7,
-  airDrag: 0.05,
+  airWishCap: 3.4,
+  airDrag: 0.04,
   terminalVelocity: 60,
-  // Air crouch ("tuck"): tighter ball, faster fall, sharper strafes.
-  airCrouchGravity: 1.28,
-  airCrouchControl: 1.32,
-  airCrouchDrag: 0.025,
+  // Air crouch ("tuck"): tighter ball and sharper strafes. It does NOT change
+  // gravity — a heavier fall made jump arcs feel broken.
+  airCrouchWishCap: 3.9,
+  airCrouchControl: 1.25,
+  airCrouchDrag: 0.02,
 
   // --- ground movement -----------------------------------------------------
+  /** Crouch (not slide) walk speed. */
   walkSpeed: 6.1,
-  sprintSpeed: 8.35, // auto-sprint on by default, like every Rivals player has it
-  groundAccel: 94,
-  groundFriction: 11.0,
-  strafeSpeedScale: 0.93,
-  backwardSpeedScale: 0.86,
+  /** The one normal run speed. Auto-sprint is always on, like Rivals. */
+  sprintSpeed: 8.4,
+  groundAccel: 96,
+  groundFriction: 11.5,
+  strafeSpeedScale: 0.94,
+  backwardSpeedScale: 0.88,
 
   // --- slide ---------------------------------------------------------------
-  slideBoost: 1.42, // ~11.9 m/s at sprint entry
-  slideMaxSpeed: 13.1,
-  /** Linear deceleration while sliding (m/s^2) — Rivals slides keep their speed. */
-  slideFriction: 2.55,
-  slideDuration: 1.25,
-  slideMinEntry: 5.4,
-  slideJumpPreserve: 1.0,
-  slideJumpCap: 14.1,
-  slideCooldown: 0.0, // Rivals has no slide cooldown
-  slideSteer: 1.4,
-  rampSlideAccel: 16.5,
+  /**
+   * RIVALS' slide is a short, punchy burst, not a long glide: it always bursts
+   * to the same speed (never a multiplier of whatever speed you happened to
+   * carry), drains back to run speed over the slide, and a slide-jump keeps
+   * most of what is left. One fixed entry speed means a slide from a walk, a
+   * ramp or a previous chain feels identical.
+   */
+  slideSpeed: 11.5,
+  slideDuration: 0.62,
+  slideMinEntry: 7.0, // you must actually be running to start one
+  slideJumpCap: 11.2,
+  slideCooldown: 0.22,
+  /** Radians per second the slide direction can be steered. */
+  slideSteerRate: 6.5,
+  /** Brief airtime (ramp seams, kerbs) that must not cancel a slide. */
+  slideAirGrace: 0.1,
+  /** Blocked / slowed below this, the slide gives up. */
+  slideExitSpeed: 3.8,
+
+  /**
+   * HARD horizontal speed ceiling for every movement source — slide, ramp,
+   * bunny hop, air strafing, landing preservation. One clamp after every
+   * velocity change means no chain of tech can ever run away.
+   */
+  moveSpeedCap: 11.8,
 
   // --- bunny hop -----------------------------------------------------------
-  bhopWindow: 0.1,
-  bhopSpeedCap: 14.4,
-  bhopPreserve: 1.0,
   bhopMinSpeed: 6.2,
 
   // --- camera --------------------------------------------------------------

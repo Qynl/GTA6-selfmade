@@ -14,6 +14,7 @@ import type { Player } from '../player/player';
 export const MAX_BOT_SLOTS = 6;
 export const SAMPLE_RATE = 12; // Hz
 export const MAX_SECONDS = 120;
+export const MAX_AUTO_SECONDS = 55;
 const STRIDE = 1 + 6 + MAX_BOT_SLOTS * 5; // 37 int16 per frame
 const MAX_FRAMES = SAMPLE_RATE * MAX_SECONDS;
 const STORE_KEY = 'rivals-theatre-v1';
@@ -206,7 +207,10 @@ export class ReplayRecorder {
     f[6] = player.alive ? 1 : 0;
     for (let s = 0; s < MAX_BOT_SLOTS; s++) {
       const id = this.botIds[s];
-      const bot = bots.find((b) => b.id === id);
+      // Ids are captured when the session starts; a respawn or roster rebuild
+      // can mint new ones, so fall back to the slot the bot was recorded in
+      // instead of writing an empty column for the rest of the match.
+      const bot = bots.find((b) => b.id === id) ?? bots[s];
       const o = 7 + s * 5;
       if (!bot) continue;
       f[o] = bot.alive ? 1 : 0;
@@ -254,8 +258,16 @@ export class ReplayRecorder {
   makeClip(since?: number): ReplayClip | null {
     if (!this.active || this.frames.length < 8) return null;
     const cutoff = since ? Math.max(0, this.elapsed - since) : 0;
-    const kept = this.frames.filter((f) => f[0] / 100 >= cutoff);
+    let kept = this.frames.filter((f) => f[0] / 100 >= cutoff);
     if (kept.length < 4) return null;
+    if (!since) {
+      // Auto-saved clips used to open with up to two minutes of the player
+      // standing in spawn. Start where the fight starts and cap the length so
+      // the gallery is highlights, not idle footage.
+      if (!this.hasAction(kept)) return null;
+      kept = this.trimToAction(kept);
+      if (kept.length < 8) return null;
+    }
     const first = kept[0][0] / 100;
     // Rebase frame times to the clip start. Without this a 30 s highlight of a
     // 2 min session keeps absolute timestamps and the player freezes on frame 0.
@@ -291,6 +303,40 @@ export class ReplayRecorder {
       date: Date.now(),
       bots: this.botInfo,
     };
+  }
+
+  /** Anything worth watching: a kill/death, or actual movement. */
+  private hasAction(frames: number[][]): boolean {
+    if (this.events.length > 0) return true;
+    let travel = 0;
+    for (let i = 1; i < frames.length; i++) {
+      travel += Math.hypot(frames[i][1] - frames[i - 1][1], frames[i][3] - frames[i - 1][3]) / 100;
+      if (travel > 2.5) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Drop the dead lead-in: start at the first movement or the first event
+   * (with a short run-up) and keep at most MAX_AUTO_SECONDS of clip.
+   */
+  private trimToAction(frames: number[][]): number[][] {
+    const window = SAMPLE_RATE;
+    let start = 0;
+    for (let i = 0; i < frames.length - window; i++) {
+      const t = frames[i][0] / 100;
+      const nearEvent = this.events.some((e) => e.t >= t - 1.5 && e.t <= t + 3);
+      const moved =
+        Math.hypot(frames[i + window][1] - frames[i][1], frames[i + window][3] - frames[i][3]) / 100;
+      if (nearEvent || moved > 0.7) {
+        start = i;
+        break;
+      }
+    }
+    if (start > 0) start = Math.max(0, start - Math.round(SAMPLE_RATE * 0.6));
+    const trimmed = frames.slice(start);
+    const maxFrames = MAX_AUTO_SECONDS * SAMPLE_RATE;
+    return trimmed.length > maxFrames ? trimmed.slice(trimmed.length - maxFrames) : trimmed;
   }
 
   finish(): ReplayClip | null {

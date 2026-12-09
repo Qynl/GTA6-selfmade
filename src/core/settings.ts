@@ -1,5 +1,20 @@
-import type { GameSettings } from './types';
+import type { GameSettings, WeaponId } from './types';
 import { STORAGE_KEY } from './config';
+import { WEAPONS } from '../weapons/data';
+
+/** Pick a real weapon for every loadout slot, whatever the save contains. */
+export function sanitizeLoadout(loadout: GameSettings['loadout']): GameSettings['loadout'] {
+  const pick = (slot: keyof GameSettings['loadout'], fallback: WeaponId): WeaponId => {
+    const id = loadout?.[slot];
+    return id && WEAPONS[id] && WEAPONS[id].slot === slot ? id : fallback;
+  };
+  return {
+    primary: pick('primary', 'assault'),
+    secondary: pick('secondary', 'handgun'),
+    melee: pick('melee', 'fists'),
+    utility: pick('utility', 'grenade'),
+  };
+}
 
 export const DEFAULT_SETTINGS: GameSettings = {
   sensitivity: 1.0,
@@ -144,6 +159,10 @@ export function loadSave(): SaveData {
     merged.bestTTK = Number.isFinite(merged.bestTTK) ? merged.bestTTK : 0;
     merged.settings.fov = Math.min(120, Math.max(70, merged.settings.fov));
     merged.settings.sensitivity = Math.min(4, Math.max(0.1, merged.settings.sensitivity));
+    // A save can name a weapon that no longer exists (or one from the wrong
+    // slot after a rebalance). Fall back to the default for that slot instead
+    // of crashing the loadout or equipping an undefined weapon.
+    merged.settings.loadout = sanitizeLoadout(merged.settings.loadout);
     return merged;
   } catch {
     return structuredClone(DEFAULT_SAVE);

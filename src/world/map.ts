@@ -28,7 +28,41 @@ const materialCache = new Map<string, THREE.MeshStandardMaterial>();
 function materialFor(kind: MatKind): THREE.MeshStandardMaterial {
   const hit = materialCache.get(kind);
   if (hit) return hit;
-  const mat = makeMaterial(kind, kind === 'arena' || kind === 'arenaDark' ? { roughness: 0.7, metalness: 0.02 } : undefined);
+  let mat: THREE.MeshStandardMaterial;
+  // The extra maps use a handful of solid colours instead of tiling textures:
+  // grass, asphalt, brick, roofs and water only need to read at a distance and
+  // solid materials keep three more maps cheap.
+  switch (kind) {
+    case 'grass':
+      mat = new THREE.MeshStandardMaterial({ color: 0x6f9c57, roughness: 1, metalness: 0 });
+      break;
+    case 'asphalt':
+      mat = new THREE.MeshStandardMaterial({ color: 0x474d57, roughness: 0.96, metalness: 0 });
+      break;
+    case 'brick':
+      mat = new THREE.MeshStandardMaterial({ color: 0x9c5246, roughness: 0.94, metalness: 0 });
+      break;
+    case 'roof':
+      mat = new THREE.MeshStandardMaterial({ color: 0x39424f, roughness: 0.88, metalness: 0.02 });
+      break;
+    case 'water':
+      mat = new THREE.MeshStandardMaterial({
+        color: 0x2f6f96,
+        roughness: 0.22,
+        metalness: 0.28,
+        transparent: true,
+        opacity: 0.86,
+      });
+      break;
+    case 'sand':
+      mat = new THREE.MeshStandardMaterial({ color: 0xd8c49a, roughness: 1, metalness: 0 });
+      break;
+    case 'stone':
+      mat = new THREE.MeshStandardMaterial({ color: 0x8a909a, roughness: 0.9, metalness: 0.02 });
+      break;
+    default:
+      mat = makeMaterial(kind, kind === 'arena' || kind === 'arenaDark' ? { roughness: 0.7, metalness: 0.02 } : undefined);
+  }
   materialCache.set(kind, mat);
   return mat;
 }
@@ -284,7 +318,7 @@ export function slab(
  * -x end. Centre y is always y0 + rise/2, so the low edge sits at
  * y0 + (thickness/2)cos(angle) — a sub-step lip that the controller walks over.
  */
-function ramp(
+export function ramp(
   ctx: BuildCtx,
   axis: 'x' | 'z',
   x: number,

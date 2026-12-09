@@ -46,6 +46,53 @@ interface ToneOpts {
 
 const MAX_VOICES = 56;
 const SHOT_WINDOW_MS = 130;
+
+/**
+ * Roster weapons that reuse an existing synthesised shot.
+ *
+ * Every id here has its own model and stats; only the sound is shared until a
+ * dedicated voice is written, which is far better than a silent gun.
+ */
+const AUDIO_FAMILY: Partial<Record<WeaponId, WeaponId>> = {
+  uzi: 'assault',
+  energyRifle: 'energy',
+  minigun: 'assault',
+  bow: 'sniper',
+  crossbow: 'sniper',
+  exogun: 'energy',
+  freezeRay: 'energy',
+  flareGun: 'revolver',
+  distortion: 'energy',
+  katana: 'knife',
+  battleAxe: 'knife',
+  chainsaw: 'knife',
+  spear: 'knife',
+  scythe: 'knife',
+  flashbang: 'grenade',
+  molotov: 'grenade',
+  smoke: 'grenade',
+  medkit: 'grenade',
+  jumpPad: 'grenade',
+  paintball: 'assault',
+  slingshot: 'sniper',
+  wildcat: 'assault',
+  rpg: 'sniper',
+  shorty: 'shotgun',
+  permafrost: 'energy',
+  daggers: 'knife',
+  maul: 'knife',
+  gunblade: 'knife',
+  trowel: 'knife',
+  grappler: 'grenade',
+  warper: 'grenade',
+  warpstone: 'grenade',
+  satchel: 'grenade',
+  tripmine: 'grenade',
+  riotShield: 'grenade',
+  warHorn: 'grenade',
+  spray: 'grenade',
+  grenadeLauncher: 'grenade',
+};
 const SHOT_BUDGET = 14;
 
 function makeImpulse(ctx: AudioContext, seconds = 1.5, decay = 3.2): AudioBuffer {
@@ -292,7 +339,9 @@ export class AudioEngine implements AudioAPI {
     const previousPitch = this.shotPitch;
     this.shotPitch = Math.max(0.7, Math.min(1.35, pitch));
 
-    switch (id) {
+    // New roster weapons borrow the closest synthesised family so every gun
+    // has a voice before a bespoke sample exists.
+    switch (AUDIO_FAMILY[id] ?? id) {
       case 'assault':
         this.noiseHit({ freq: 2600, freqEnd: 700, type: 'bandpass', q: 0.7, dur: 0.11, gain: 0.5, reverb: 0.2 });
         this.noiseHit({ freq: 5200, freqEnd: 1800, type: 'highpass', dur: 0.03, gain: 0.16, reverb: 0.05 });
@@ -336,6 +385,10 @@ export class AudioEngine implements AudioAPI {
         break;
       case 'grenade':
         this.noiseHit({ freq: 900, freqEnd: 2400, type: 'bandpass', q: 0.6, dur: 0.22, gain: 0.2, attack: 0.03, reverb: 0.1 });
+        break;
+      case 'flamethrower':
+        this.noiseHit({ freq: 700, freqEnd: 1800, type: 'lowpass', q: 0.5, dur: 0.16, gain: 0.3, attack: 0.02, reverb: 0.12 });
+        this.toneHit({ freq: 120, freqEnd: 90, dur: 0.12, gain: 0.16, reverb: 0.1 });
         break;
       default:
         this.noiseHit({ freq: 2400, freqEnd: 800, dur: 0.08, gain: 0.4 });

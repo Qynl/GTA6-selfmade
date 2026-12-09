@@ -99,6 +99,8 @@ export class WeaponSystem {
   private firstHitAt = new Map<number, number>();
   private elapsed = 0;
   private grenades: Grenade[] = [];
+  /** Short-lived translucent smoke puffs from a Smoke Grenade. */
+  private puffs: { mesh: THREE.Mesh; life: number; max: number; grow: number }[] = [];
   private grenadeMesh: THREE.Mesh;
 
   onKill: ((bot: BotEntity, head: boolean, weapon: WeaponStats) => void) | null = null;
@@ -224,9 +226,13 @@ export class WeaponSystem {
   }
 
   setLoadout(slot: WeaponSlot, id: WeaponId): void {
+    // Re-picking the weapon you already hold must not refill its magazine; that
+    // turned the pause menu into a free reload in the middle of a round.
     this.loadout[slot] = id;
     const w = WEAPONS[id];
-    this.ammo.set(id, { ammo: w.magSize, reserve: w.reserve });
+    // Swap-back must not refill: only the first time a weapon is ever seen in
+    // this life gets a full stash. respawnReset() and the War Horn refill.
+    if (!this.ammo.has(id)) this.ammo.set(id, { ammo: w.magSize, reserve: w.reserve });
     this.quickReturnT = 0;
     this.slotIndex = SLOT_ORDER.indexOf(slot);
     this.equipped = id;
@@ -256,9 +262,9 @@ export class WeaponSystem {
     this.cooldown = Math.max(this.cooldown, 0.02);
     if (w.id !== this.equipped) {
       this.equipped = w.id;
-      // Rivals lists a 0.65 s equip cooldown on the AR; melee is intentionally
-      // snappy so quick-melee combos still work.
-      this.equipT = w.slot === 'melee' ? 0.22 : 0.65;
+      // Melee is intentionally snappy so quick-melee combos still work.
+      // Heavier guns (lower moveMult) take longer to raise.
+      this.equipT = w.slot === 'melee' ? 0.22 : 0.46 + (1 - w.moveMult) * 0.9;
       this.adsT = 0;
       this.scoped = false;
       this.deps.viewmodel.setWeapon(w.id);
@@ -274,7 +280,7 @@ export class WeaponSystem {
     const meleeId = this.loadout.melee;
     const melee = WEAPONS[meleeId];
     if (this.quickReturnT <= 0) this.quickReturnSlot = this.slotIndex;
-    this.quickReturnT = 0.62;
+    this.quickReturnT = Math.max(0.62, melee.fireDelay);
     this.equipped = meleeId;
     this.slotIndex = SLOT_ORDER.indexOf('melee');
     this.adsT = 0;
@@ -291,17 +297,72 @@ export class WeaponSystem {
   quickUtility(): void {
     const utilId = this.loadout.utility;
     const util = WEAPONS[utilId];
+    // The quick-use key must respect the charge count too: it used to be a
+    // second, free path around the finite-utility fix.
+    const healOnly = utilId === 'medkit' || utilId === 'riotShield' || utilId === 'warHorn';
+    if (this.getAmmo(utilId).ammo <= 0 || (healOnly && this.deps.player.health >= TUNING.maxHealth)) {
+      this.deps.audio.dryFire();
+      return;
+    }
     if (this.quickReturnT <= 0) this.quickReturnSlot = this.slotIndex;
-    this.quickReturnT = 0.8;
+    this.quickReturnT = Math.max(0.8, util.fireDelay);
     this.equipped = utilId;
     this.slotIndex = SLOT_ORDER.indexOf('utility');
     this.adsT = 0;
     this.reloading = false;
     this.burstLeft = 0;
     this.deps.viewmodel.setWeapon(utilId);
-    this.deps.viewmodel.throwGrenade();
     this.deps.audio.equip(utilId, this.deps.skinPitch?.(utilId));
-    this.throwGrenade(util);
+    this.useUtility(util);
+  }
+
+  /**
+   * Spend one utility charge and run that item's effect. Shared by the normal
+   * fire path and the G quick-use key so both behave the same way.
+   * Returns false when the item cannot be used (empty, full health).
+   */
+  private useUtility(w: WeaponStats): boolean {
+    const charge = this.getAmmo(w.id);
+    if (charge.ammo <= 0) {
+      this.deps.audio.dryFire();
+      this.cooldown = 0.35;
+      return false;
+    }
+    if (w.id === 'jumpPad' || w.id === 'grappler' || w.id === 'warper') {
+      // Movement gear: an instant shove toward wherever you aim. The jump pad
+      // goes up, the grappler pulls hard, the warper is a short flat blink.
+      const dir = this.deps.player.aimDirection(_v2);
+      const forward = w.id === 'jumpPad' ? 6.4 : w.id === 'grappler' ? 9.5 : 8.0;
+      const up = w.id === 'jumpPad' ? 13.2 : w.id === 'grappler' ? 10.5 : 4.2;
+      this.deps.player.addImpulse(_v3.set(dir.x * forward, up, dir.z * forward));
+      charge.ammo -= 1;
+      this.cooldown = w.fireDelay;
+      this.deps.audio.jump();
+      this.onAction?.('grenade');
+      return true;
+    }
+    if (w.id === 'medkit' || w.id === 'riotShield' || w.id === 'warHorn') {
+      // Support gear is used in place instead of thrown. The riot shield buys
+      // shield health, the war horn heals and tops up both guns.
+      const before = this.deps.player.health;
+      const amount = w.id === 'medkit' ? 35 : w.id === 'riotShield' ? 45 : 20;
+      this.deps.player.heal(amount);
+      const gunsTopUp = w.id === 'warHorn' && !this.gunsFull();
+      if (gunsTopUp) this.refillGuns();
+      if (this.deps.player.health > before || gunsTopUp) {
+        charge.ammo -= 1;
+        this.cooldown = w.fireDelay;
+        this.deps.audio.reloadDone(w.id);
+        this.onAction?.('grenade');
+        return true;
+      }
+      this.deps.audio.dryFire();
+      this.cooldown = 0.4;
+      return false;
+    }
+    this.deps.viewmodel.throwGrenade();
+    this.throwGrenade(w);
+    return true;
   }
 
   update(dt: number, input: InputSnapshot, mouseAdsScale = 1): void {
@@ -367,19 +428,25 @@ export class WeaponSystem {
     // --- firing -----------------------------------------------------------
     if (this.quickReturnT <= 0 && this.equipT <= 0) {
       if (w.slot === 'utility') {
-        if (input.firePressed) {
-          this.deps.viewmodel.throwGrenade();
-          this.throwGrenade(w);
-        }
+        // Utility weapons carry a finite count (grenades, flashbangs ...).
+        // Without this check the throw was free forever.
+        if (input.firePressed && this.cooldown <= 0) this.useUtility(w);
       } else if (w.ranged) {
         const canSemi = input.firePressed;
         const canAuto = w.auto && input.fire;
         if (this.burstLeft > 0) {
           this.burstTimer -= dt;
           if (this.burstTimer <= 0) {
-            this.burstLeft--;
-            this.burstTimer = w.burstDelay;
-            this.fireHitscan(w, input);
+            // The follow-up rounds of a burst consume ammo too. Without this
+            // guard an empty magazine kept firing the rest of the burst.
+            if (this.reloading || this.getAmmo(w.id).ammo <= 0) {
+              this.burstLeft = 0;
+              this.startReload(w);
+            } else {
+              this.burstLeft--;
+              this.burstTimer = w.burstDelay;
+              this.fireHitscan(w, input);
+            }
           }
         } else if ((canSemi || canAuto) && this.cooldown <= 0) {
           if (this.reloading) {
@@ -393,8 +460,8 @@ export class WeaponSystem {
           }
         }
       } else {
-        // Melee / knife.
-        if (input.firePressed && this.cooldown <= 0) {
+        // Melee / knife. Chainsaw-class weapons swing while held.
+        if ((input.firePressed || (w.auto && input.fire)) && this.cooldown <= 0) {
           this.deps.viewmodel.melee();
           this.deps.audio.meleeSwing(this.deps.skinPitch?.(w.id));
           this.performMelee(w);
@@ -404,6 +471,7 @@ export class WeaponSystem {
 
     // --- grenades ---------------------------------------------------------
     this.updateGrenades(dt);
+    this.updatePuffs(dt);
 
     // --- viewmodel --------------------------------------------------------
     this.deps.viewmodel.update(dt, this.viewstate());
@@ -461,11 +529,13 @@ export class WeaponSystem {
     const state = this.getAmmo(w.id);
     state.ammo = Math.max(0, state.ammo - 1);
     this.cooldown = w.fireDelay;
-    if (w.burst > 1 && this.burstLeft === 0) {
+    if (w.burst > 1 && this.burstLeft === 0 && state.ammo > 0) {
       this.burstLeft = w.burst - 1;
       this.burstTimer = w.burstDelay;
     }
-    this.deps.viewmodel.fire(1);
+    // Recoil strength drives the viewmodel kick, so a sniper punches and an
+    // SMG barely moves. Every gun used to kick with the same force.
+    this.deps.viewmodel.fire(0.5 + Math.min(0.95, Math.max(0, w.recoil) * 0.13));
     this.deps.audio.shot(w.id, this.deps.skinPitch?.(w.id));
 
     const player = this.deps.player;
@@ -557,7 +627,8 @@ export class WeaponSystem {
     }
 
     // Bloom grows with sustained fire and is capped per weapon.
-    const bloomCfg = BLOOM[w.id];
+    // Every automatic ranged weapon blooms, including the new roster entries.
+    const bloomCfg = BLOOM[w.id] ?? (w.auto && w.ranged ? ([0.0026, 0.016] as const) : undefined);
     if (bloomCfg) this.bloom = Math.min(bloomCfg[1], this.bloom + bloomCfg[0]);
     this.sinceShot = 0;
 
@@ -700,6 +771,30 @@ export class WeaponSystem {
     }
   }
 
+  /** True when both guns have a full magazine and a full reserve. */
+  private gunsFull(): boolean {
+    for (const slot of ['primary', 'secondary'] as WeaponSlot[]) {
+      const id = this.loadout[slot];
+      const stats = WEAPONS[id];
+      const ammo = this.getAmmo(id);
+      if (ammo.ammo < stats.magSize || ammo.reserve < stats.reserve) return false;
+    }
+    return true;
+  }
+
+  /** War Horn: reload both guns in place without touching the utility count. */
+  private refillGuns(): void {
+    for (const slot of ['primary', 'secondary'] as WeaponSlot[]) {
+      const id = this.loadout[slot];
+      const stats = WEAPONS[id];
+      this.ammo.set(id, { ammo: stats.magSize, reserve: stats.reserve });
+    }
+    if (this.loadout.primary === this.equipped || this.loadout.secondary === this.equipped) {
+      this.reloading = false;
+      this.reloadT = 0;
+    }
+  }
+
   private throwGrenade(w: WeaponStats): void {
     const player = this.deps.player;
     const eye = player.eye(_v1);
@@ -716,11 +811,15 @@ export class WeaponSystem {
     vel.y += 2.4;
     vel.addScaledVector(player.vel, 0.45);
 
+    // Each throwable has its own fuse: satchels are short, the launcher lobs a
+    // slow round, and the subspace mine waits until someone walks into it.
+    const fuse =
+      w.id === 'tripmine' ? 9 : w.id === 'satchel' ? 3.2 : w.id === 'grenadeLauncher' ? 2.2 : TUNING.grenadeFuse;
     this.grenades.push({
       mesh,
       vel,
       pos: spawn.clone(),
-      fuse: TUNING.grenadeFuse,
+      fuse,
       bounces: 0,
       alive: true,
       weapon: w,
@@ -728,9 +827,11 @@ export class WeaponSystem {
     this.deps.audio.meleeSwing(this.deps.skinPitch?.(w.id));
     this.onAction?.('grenade');
     this.onFire?.();
-    this.cooldown = Math.max(this.cooldown, 0.6);
-    this.getAmmo(w.id).ammo = Math.max(0, this.getAmmo(w.id).ammo - 1);
-    if (this.getAmmo(w.id).ammo <= 0) this.startReload(w);
+    this.cooldown = Math.max(this.cooldown, w.fireDelay);
+    // Charges are spent here and refilled by respawnReset(). No reload: a
+    // thrown utility refills at the spawn, exactly like RIVALS.
+    const charge = this.getAmmo(w.id);
+    charge.ammo = Math.max(0, charge.ammo - 1);
   }
 
   private updateGrenades(dt: number): void {
@@ -763,6 +864,19 @@ export class WeaponSystem {
       g.mesh.position.copy(g.pos);
       g.mesh.rotation.x += dt * 7;
       g.mesh.rotation.z += dt * 5;
+      // The subspace mine fires on proximity, not only on its long timer.
+      if (g.weapon.id === 'tripmine') {
+        for (const bot of this.deps.bots.bots) {
+          if (!bot.alive) continue;
+          if (bot.pos.distanceToSquared(g.pos) < 2.6 * 2.6) {
+            g.fuse = 0;
+            break;
+          }
+        }
+        // Online opponents are not in the bot list; trip on them too.
+        const remote = this.deps.remote?.position;
+        if (remote && g.fuse > 0 && remote.distanceToSquared(g.pos) < 2.6 * 2.6) g.fuse = 0;
+      }
       if (g.fuse <= 0) {
         this.detonate(g);
         g.alive = false;
@@ -775,11 +889,47 @@ export class WeaponSystem {
 
   private detonate(g: Grenade): void {
     const pos = g.pos;
-    const radius = TUNING.grenadeRadius;
-    this.deps.effects.explosion(pos, radius);
-    this.deps.audio.explosion(this.deps.skinPitch?.(g.weapon.id));
-    this.onShake?.(0.9);
+    // Each throwable has its own effect: a flashbang blinds and shakes with no
+    // damage, a molotov burns a smaller patch, a grenade is the heavy default.
+    const flash = g.weapon.id === 'flashbang';
+    const smoke = g.weapon.id === 'smoke';
+    const fire = g.weapon.id === 'molotov';
+    const warp = g.weapon.id === 'warpstone';
+    // Blast table for the second roster batch: [radius, close damage].
+    const blast: Partial<Record<WeaponId, [number, number]>> = {
+      satchel: [5.4, 96],
+      tripmine: [4.6, 105],
+      grenadeLauncher: [5, 88],
+      spray: [3.4, 12],
+    };
+    const custom = blast[g.weapon.id];
+    const radius = flash ? 3.2 : smoke ? 4 : fire ? 4.6 : custom ? custom[0] : TUNING.grenadeRadius;
+    const maxDamage = flash || smoke || warp ? 0 : fire ? 62 : custom ? custom[1] : TUNING.grenadeDamage;
+    // A smoke canister pops and a warpstone chimes; neither detonates.
+    if (smoke) this.deps.audio.grenadeBounce(0.7);
+    else if (warp) this.deps.audio.grenadeBounce(1.2);
+    else this.deps.audio.explosion(this.deps.skinPitch?.(g.weapon.id));
+    this.onShake?.(flash ? 1.5 : smoke ? 0.12 : 0.9);
     this.onGrenadeExplode?.(pos.clone());
+    if (flash) {
+      // A white flash plus the shake is the flashbang's whole job. It must not
+      // play a fireball explosion.
+      this.deps.effects.muzzleFlash(pos, _v1.set(0, 1, 0), 4.5);
+      return;
+    }
+    if (smoke) {
+      // A real expanding cloud that fades; smoke never damages or shoves.
+      this.spawnSmoke(pos);
+      return;
+    }
+    if (warp) {
+      // Warpstone: no blast, just a fold in space that puts you on the stone.
+      this.deps.effects.muzzleFlash(pos, _v1.set(0, 1, 0), 3.2);
+      this.deps.player.place(_v1.set(pos.x, pos.y + 1.2, pos.z));
+      this.onShake?.(0.35);
+      return;
+    }
+    this.deps.effects.explosion(pos, radius);
 
     for (const bot of this.deps.bots.bots) {
       if (!bot.alive) continue;
@@ -787,7 +937,7 @@ export class WeaponSystem {
       const dist = to.length();
       if (dist > radius) continue;
       const falloff = 1 - clamp(dist / radius, 0, 1);
-      const dmg = TUNING.grenadeDamage * (0.35 + 0.65 * falloff);
+      const dmg = maxDamage * (0.35 + 0.65 * falloff);
       const killed = this.deps.bots.damage(bot, dmg, false);
       this.damageDealt += dmg;
       this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.3, bot.pos.z), Math.round(dmg), false);
@@ -795,7 +945,7 @@ export class WeaponSystem {
       if (killed) this.onKill?.(bot, false, g.weapon);
     }
 
-    const remoteDmg = this.deps.remote?.explode(pos, radius, TUNING.grenadeDamage) ?? 0;
+    const remoteDmg = this.deps.remote?.explode(pos, radius, maxDamage) ?? 0;
     if (remoteDmg > 0 && this.deps.remote) {
       this.deps.effects.damageNumber(
         _v2.set(this.deps.remote.position.x, this.deps.remote.position.y + 1.3, this.deps.remote.position.z),
@@ -823,8 +973,50 @@ export class WeaponSystem {
     }
   }
 
+  /** Expanding, fading smoke cloud built from a few translucent shells. */
+  private spawnSmoke(pos: THREE.Vector3): void {
+    for (let i = 0; i < 5; i++) {
+      const mesh = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ color: 0xb9c2cc, transparent: true, opacity: 0.5, depthWrite: false }),
+      );
+      const a = (i / 5) * Math.PI * 2;
+      mesh.position.set(pos.x + Math.cos(a) * 0.5, pos.y + 0.45 + (i % 2) * 0.45, pos.z + Math.sin(a) * 0.5);
+      mesh.scale.setScalar(0.4);
+      this.deps.scene.add(mesh);
+      this.puffs.push({ mesh, life: 4.2, max: 4.2, grow: 0.9 + i * 0.12 });
+    }
+  }
+
+  private updatePuffs(dt: number): void {
+    if (this.puffs.length === 0) return;
+    for (const p of this.puffs) {
+      p.life -= dt;
+      const t = 1 - Math.max(0, p.life) / p.max;
+      p.mesh.scale.setScalar(0.4 + t * p.grow * 2.2);
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - t);
+    }
+    this.puffs = this.puffs.filter((p) => {
+      if (p.life > 0) return true;
+      this.deps.scene.remove(p.mesh);
+      p.mesh.geometry.dispose();
+      (p.mesh.material as THREE.Material).dispose();
+      return false;
+    });
+  }
+
+  private clearPuffs(): void {
+    for (const p of this.puffs) {
+      this.deps.scene.remove(p.mesh);
+      p.mesh.geometry.dispose();
+      (p.mesh.material as THREE.Material).dispose();
+    }
+    this.puffs.length = 0;
+  }
+
   /** Called on respawn. */
   respawnReset(): void {
+    this.clearPuffs();
     this.refillAll();
     this.reloading = false;
     this.adsT = 0;
