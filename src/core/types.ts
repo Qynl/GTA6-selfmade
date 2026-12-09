@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { KeyBinds } from './binds';
 
 /* ------------------------------------------------------------------------- */
 /* Weapons                                                                    */
@@ -407,4 +408,6 @@ export interface GameSettings {
   };
   quality: 'low' | 'medium' | 'high';
   showScoreboardHints: boolean;
+  /** Player-chosen key for each action. */
+  keybinds: KeyBinds;
 }

@@ -1,5 +1,15 @@
 import type { GameSettings, WeaponId, WeaponSlot } from '../core/types';
 import type { SaveData } from '../core/settings';
+import {
+  BIND_ROWS,
+  DEFAULT_BINDS,
+  RESERVED_BINDS,
+  keyLabel,
+  keyToCode,
+  withBind,
+  type BindAction,
+  type KeyBinds,
+} from '../core/binds';
 import { MELEE_IDS, PRIMARY_IDS, SECONDARY_IDS, UTILITY_IDS, WEAPONS } from '../weapons/data';
 import { weaponIcon } from './icons';
 import { HomePanel } from './home';
@@ -38,6 +48,7 @@ export interface MenuCallbacks {
   onDuel: () => void;
   onDuelRematch: () => void;
   onSettings: (patch: Partial<GameSettings>) => void;
+  onBinds: (binds: KeyBinds) => void;
   onLoadout: (slot: WeaponSlot, id: WeaponId) => void;
   onTheatre: () => void;
   onBuySkin: (id: string) => string;
@@ -124,6 +135,8 @@ export class Menus {
   private scoreOpen = false;
   private scoreEl: HTMLElement;
   private home: HomePanel;
+  /** Action waiting for its new key, or null when no row is listening. */
+  private rebinding: BindAction | null = null;
 
   constructor(root: HTMLElement, settings: GameSettings, save: SaveData, callbacks: MenuCallbacks) {
     this.root = root;
@@ -167,6 +180,9 @@ export class Menus {
     this.bind();
     this.syncSettings();
     this.syncLoadout();
+    // Capture phase: a row that is waiting for a key owns the keyboard, so the
+    // game cannot pause or jump underneath it.
+    window.addEventListener('keydown', this.onRebindKey, true);
   }
 
   get isOpen(): boolean {
@@ -214,6 +230,23 @@ export class Menus {
           </div>
         </button>`;
     };
+
+    const groupTitle = (group: string) =>
+      `<div class="binds-group">${group}</div>`;
+
+    const bindRow = (row: (typeof BIND_ROWS)[number]): string => `
+      <div class="bind-row">
+        <span>${row.label}</span>
+        <button type="button" class="bind-key" data-bind="${row.action}" aria-label="Change the ${row.label} key">${keyLabel(this.settings.keybinds[row.action] ?? '')}</button>
+      </div>`;
+
+    const bindGroups = (['Movement', 'Weapons', 'Interface'] as const)
+      .map((group) =>
+        `<div class="binds-col">${groupTitle(group)}${BIND_ROWS.filter((r) => r.group === group)
+          .map(bindRow)
+          .join('')}</div>`,
+      )
+      .join('');
 
     return `
       <!-- MAIN -->
@@ -411,6 +444,14 @@ export class Menus {
                 </div>
               </div>
             </div>
+            <div class="settings-binds">
+              <div class="binds-head">
+                <h3>CONTROLS</h3>
+                <p>Click a key, then press the key you want. Esc cancels. Tab, Enter and 1–4 stay with the game. Fire and aim stay on the mouse.</p>
+              </div>
+              <div class="binds-grid">${bindGroups}</div>
+              <div class="binds-note" id="bindNote">Keys save as soon as you press them.</div>
+            </div>
             <div class="settings-actions">
               <button class="btn btn-ghost btn-small" data-act="defaults">Reset defaults</button>
               <div class="btn-row">
@@ -473,6 +514,11 @@ export class Menus {
   private bind(): void {
     this.layer.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
+      const bindEl = target.closest('[data-bind]') as HTMLElement | null;
+      if (bindEl) {
+        this.startRebind(bindEl.dataset.bind as BindAction);
+        return;
+      }
       const actionEl = target.closest('[data-act]') as HTMLElement | null;
       if (actionEl) {
         const act = actionEl.dataset.act;
@@ -631,9 +677,77 @@ export class Menus {
       showScoreboardHints: true,
       invertY: false,
       quality: 'high',
+      keybinds: { ...DEFAULT_BINDS },
     };
     this.callbacks.onSettings(patch);
     this.syncSettings();
+    this.setBindNote('Default keys restored.');
+  }
+
+  /** Wait for the next key press and give it to this action. */
+  private startRebind(action: BindAction): void {
+    if (!BIND_ROWS.some((r) => r.action === action)) return;
+    this.rebinding = action;
+    this.syncBinds();
+    const row = BIND_ROWS.find((r) => r.action === action);
+    this.setBindNote(`Press a key for ${row?.label ?? action}. Esc cancels.`);
+  }
+
+  private onRebindKey = (e: KeyboardEvent): void => {
+    const action = this.rebinding;
+    if (!action) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (e.code === 'Escape' || (!e.code && e.key === 'Escape')) {
+      this.rebinding = null;
+      this.syncBinds();
+      this.setBindNote('Change cancelled.');
+      return;
+    }
+    const code = e.code || keyToCode(e.key);
+    if (!code) {
+      this.setBindNote('That key is not supported. Pick another key.');
+      return;
+    }
+    const reserved = RESERVED_BINDS[code];
+    if (reserved) {
+      this.setBindNote(`${keyLabel(code)} is used for ${reserved}. Pick another key.`);
+      return;
+    }
+    if (code === 'MetaLeft' || code === 'MetaRight') {
+      this.setBindNote('That key belongs to the system. Pick another key.');
+      return;
+    }
+    const { binds, swapped } = withBind(this.settings.keybinds, action, code);
+    this.settings.keybinds = binds;
+    this.rebinding = null;
+    this.callbacks.onBinds(binds);
+    this.syncBinds();
+    const row = BIND_ROWS.find((r) => r.action === action);
+    const other = swapped ? BIND_ROWS.find((r) => r.action === swapped) : undefined;
+    this.setBindNote(
+      other && swapped
+        ? `${row?.label} is now ${keyLabel(code)}. ${other.label} took ${keyLabel(binds[swapped])}.`
+        : `${row?.label} is now ${keyLabel(code)}.`,
+    );
+  };
+
+  private setBindNote(text: string): void {
+    const el = this.layer.querySelector('#bindNote') as HTMLElement | null;
+    if (el) el.textContent = text;
+  }
+
+  /** Repaint every key button from the current settings. */
+  private syncBinds(): void {
+    for (const btn of Array.from(this.layer.querySelectorAll('[data-bind]')) as HTMLElement[]) {
+      const action = btn.dataset.bind as BindAction;
+      const listening = action === this.rebinding;
+      btn.classList.toggle('listening', listening);
+      btn.textContent = listening
+        ? 'PRESS A KEY'
+        : keyLabel(this.settings.keybinds[action] ?? '');
+    }
   }
 
   syncSettings(): void {
@@ -654,6 +768,7 @@ export class Menus {
         el.value = String(value);
       }
     }
+    this.syncBinds();
   }
 
   syncLoadout(): void {

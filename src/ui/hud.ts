@@ -135,10 +135,10 @@ export class Hud {
           <div class="weapon-title" id="weaponTitle">Assault Rifle</div>
           <div class="slots" id="slots"></div>
           <div class="dock-hints">
-            <span class="hint-chip"><b>Emote</b><kbd>B</kbd></span>
+            <span class="hint-chip"><b>Emote</b><kbd id="hintEmote">B</kbd></span>
             <span class="hint-chip"><b>Scoreboard</b><kbd>Tab</kbd></span>
-            <span class="hint-chip"><b>Quick Melee</b><kbd>F</kbd></span>
-            <span class="hint-chip"><b>Quick Utility</b><kbd>G</kbd></span>
+            <span class="hint-chip"><b>Quick Melee</b><kbd id="hintMelee">F</kbd></span>
+            <span class="hint-chip"><b>Quick Utility</b><kbd id="hintUtility">G</kbd></span>
           </div>
         </div>
       </div>
@@ -223,6 +223,8 @@ export class Hud {
     dynamic: boolean;
     showFps: boolean;
     showHints: boolean;
+    /** Player-chosen key labels for the dock hints. */
+    keys?: { emote: string; melee: string; utility: string };
   }): void {
     this.hud.style.setProperty('--ch-color', opts.color);
     this.hud.style.setProperty('--ch-gap', `${opts.gap}px`);
@@ -232,6 +234,11 @@ export class Hud {
     this.hud.classList.toggle('dynamic-crosshair', opts.dynamic);
     this.hud.classList.toggle('hide-fps', !opts.showFps);
     this.hud.classList.toggle('hide-hints', !opts.showHints);
+    if (opts.keys) {
+      this.$('#hintEmote').textContent = opts.keys.emote;
+      this.$('#hintMelee').textContent = opts.keys.melee;
+      this.$('#hintUtility').textContent = opts.keys.utility;
+    }
   }
 
   show(visible: boolean): void {

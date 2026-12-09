@@ -9,6 +9,7 @@ import { clamp, damp, lerp, smoothstep } from './core/math';
 import type { BotEntity, GameSettings, MapDef, RemoteTargetAPI, WeaponId, WeaponSlot } from './core/types';
 import { Input } from './core/input';
 import { loadSave, saveGame, saveSoon, DEFAULT_SETTINGS, type SaveData } from './core/settings';
+import { keyLabel } from './core/binds';
 import { buildEnvironment, buildRange } from './world/map';
 import { ARENA_BOT_SPAWN, ARENA_PLAYER_SPAWN } from './world/arena';
 import { buildDuelMaps, type DuelMap } from './world/maps';
@@ -676,6 +677,7 @@ const menus = new Menus(app, settings, save, {
   onQuit: () => quitToMenu(),
   onRespawn: () => respawn(),
   onSettings: (patch) => applySettings(patch),
+  onBinds: (binds) => applySettings({ keybinds: binds }),
   onLoadout: (slot, id) => setLoadout(slot, id),
   onTheatre: () => openTheatre(),
   onBuySkin: (id) => buySkin(id),
@@ -773,11 +775,21 @@ document.querySelector('#gearBtn')?.addEventListener('click', () => {
   menus.show('settings', mode === 'paused' ? 'pause' : 'main');
 });
 
+/** Key labels for the HUD dock hints, so a rebind shows the right key. */
+function hudKeyLabels(): { emote: string; melee: string; utility: string } {
+  return {
+    emote: keyLabel(settings.keybinds.emote),
+    melee: keyLabel(settings.keybinds.melee),
+    utility: keyLabel(settings.keybinds.utility),
+  };
+}
+
 function applySettings(patch: Partial<GameSettings>): void {
   Object.assign(settings, patch);
   save.settings = settings;
   applyAudioVolumes();
   applyQuality();
+  input.setBinds(settings.keybinds);
   hud.setStyleSettings({
     color: settings.crosshairColor,
     gap: settings.crosshairGap,
@@ -787,6 +799,7 @@ function applySettings(patch: Partial<GameSettings>): void {
     dynamic: settings.dynamicCrosshair,
     showFps: settings.showFps,
     showHints: settings.showScoreboardHints,
+    keys: hudKeyLabels(),
   });
   bots.setDifficulty(settings.botDifficulty);
   // Never let the settings panel delete or multiply the opponent during a
@@ -832,6 +845,7 @@ hud.setStyleSettings({
   dynamic: settings.dynamicCrosshair,
   showFps: settings.showFps,
   showHints: settings.showScoreboardHints,
+  keys: hudKeyLabels(),
 });
 
 /* -------------------------------------------------------------------------- */
@@ -839,6 +853,7 @@ hud.setStyleSettings({
 /* -------------------------------------------------------------------------- */
 
 const input = new Input(renderer.domElement);
+input.setBinds(settings.keybinds);
 let lockPauseTimer = 0;
 let suppressLockPauseUntil = 0;
 

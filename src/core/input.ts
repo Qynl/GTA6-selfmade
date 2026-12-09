@@ -5,6 +5,8 @@
  * "pressed" edges and accumulated mouse delta.
  */
 
+import { DEFAULT_BINDS, type BindAction, type KeyBinds } from './binds';
+
 export interface InputSnapshot {
   forward: number;
   right: number;
@@ -46,6 +48,8 @@ export class Input {
   /** Suppresses gameplay input while menus are open. */
   enabled = true;
 
+  private binds: KeyBinds = { ...DEFAULT_BINDS };
+
   onLockChange: ((locked: boolean) => void) | null = null;
 
   constructor(private target: HTMLElement) {
@@ -58,6 +62,11 @@ export class Input {
     document.addEventListener('mouseup', this.handleMouseUp);
     document.addEventListener('contextmenu', this.handleContextMenu);
     document.addEventListener('wheel', this.handleWheel, { passive: false });
+  }
+
+  /** Apply the player's key table. Missing entries fall back to the default. */
+  setBinds(binds: KeyBinds): void {
+    this.binds = { ...DEFAULT_BINDS, ...binds };
   }
 
   /** Drop any held mouse buttons (menu clicks can bleed into the first frame). */
@@ -147,46 +156,53 @@ export class Input {
     this.wheelDelta += Math.sign(e.deltaY);
   };
 
-  private has(code: string): boolean {
-    return this.down.has(code);
+  private held(action: BindAction): boolean {
+    const code = this.binds[action];
+    return !!code && this.down.has(code);
   }
 
-  private hit(code: string): boolean {
-    return this.pressed.has(code);
+  private tapped(action: BindAction): boolean {
+    const code = this.binds[action];
+    return !!code && this.pressed.has(code);
   }
 
   snapshot(): InputSnapshot {
     const active = this.enabled;
-    const forward = active ? (this.has('KeyW') ? 1 : 0) - (this.has('KeyS') ? 1 : 0) : 0;
-    const right = active ? (this.has('KeyD') ? 1 : 0) - (this.has('KeyA') ? 1 : 0) : 0;
+    const forward = active ? (this.held('forward') ? 1 : 0) - (this.held('back') ? 1 : 0) : 0;
+    const right = active ? (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0) : 0;
 
     let slotPressed: number | null = null;
     for (let i = 0; i < 4; i++) {
-      if (this.hit(`Digit${i + 1}`)) slotPressed = i;
+      if (this.pressed.has(`Digit${i + 1}`)) slotPressed = i;
     }
+
+    const jump = this.held('jump');
+    const jumpPressed = this.tapped('jump');
+    const interactPressed = this.tapped('interact');
 
     return {
       forward,
       right,
-      jump: active && this.has('Space'),
-      jumpPressed: active && (this.hit('Space') || this.hit('KeyE')),
-      crouch: active && (this.has('KeyC') || this.has('ControlLeft')),
-      crouchPressed: active && (this.hit('KeyC') || this.hit('ControlLeft')),
-      sprint: active && this.has('ShiftLeft'),
+      // Interact also starts a jump, the way the old fixed E key did.
+      jump: active && jump,
+      jumpPressed: active && (jumpPressed || interactPressed),
+      crouch: active && this.held('crouch'),
+      crouchPressed: active && this.tapped('crouch'),
+      sprint: active && this.held('sprint'),
       fire: active && this.mouseButtons.has(0),
       firePressed: active && this.mousePressed.has(0),
       fireReleased: active && this.mouseReleased.has(0),
       aim: active && this.mouseButtons.has(2),
-      reloadPressed: active && this.hit('KeyR'),
-      quickMeleePressed: active && this.hit('KeyF'),
-      quickUtilityPressed: active && this.hit('KeyG'),
+      reloadPressed: active && this.tapped('reload'),
+      quickMeleePressed: active && this.tapped('melee'),
+      quickUtilityPressed: active && this.tapped('utility'),
       slotPressed,
       wheel: active ? this.wheelDelta : 0,
       mouseDX: active ? this.dx : 0,
       mouseDY: active ? this.dy : 0,
-      interactPressed: active && this.hit('KeyE'),
-      emotePressed: active && this.hit('KeyB'),
-      clipPressed: active && this.hit('KeyV'),
+      interactPressed: active && interactPressed,
+      emotePressed: active && this.tapped('emote'),
+      clipPressed: active && this.tapped('clip'),
     };
   }
 

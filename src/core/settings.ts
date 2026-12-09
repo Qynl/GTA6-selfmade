@@ -1,6 +1,7 @@
 import type { GameSettings, WeaponId } from './types';
 import { STORAGE_KEY } from './config';
 import { WEAPONS } from '../weapons/data';
+import { DEFAULT_BINDS, sanitizeBinds } from './binds';
 
 /** Pick a real weapon for every loadout slot, whatever the save contains. */
 export function sanitizeLoadout(loadout: GameSettings['loadout']): GameSettings['loadout'] {
@@ -49,6 +50,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   },
   quality: 'high',
   showScoreboardHints: true,
+  keybinds: { ...DEFAULT_BINDS },
 };
 
 export interface SaveData {
@@ -163,6 +165,7 @@ export function loadSave(): SaveData {
     // slot after a rebalance). Fall back to the default for that slot instead
     // of crashing the loadout or equipping an undefined weapon.
     merged.settings.loadout = sanitizeLoadout(merged.settings.loadout);
+    merged.settings.keybinds = sanitizeBinds(merged.settings.keybinds);
     return merged;
   } catch {
     return structuredClone(DEFAULT_SAVE);
