@@ -570,15 +570,13 @@ const katana: Builder = (k) => {
   // round tsuba
   k.mk(k.torusGeo(0.065, 0.009, 4, 14), k.P.goldDark, [0, 0.002, -0.09], [0, 0, 0], g);
   k.mk(k.cylGeo(0.03, 0.03, 0.012, 10), k.P.brass, [0, 0.002, -0.09], [Math.PI / 2, 0, 0], g);
-  // Curved blade: six blocks, each yawed a little more. The blade is thick
-  // enough to read from the side instead of a 14 mm wire.
-  for (let i = 0; i < 6; i++) {
-    const z = -0.14 - i * 0.11;
-    const x = i * 0.006;
-    k.mk(k.boxGeo(0.042, 0.07 - i * 0.004, 0.14), k.P.steel, [x, 0.008, z], [0, 0.06 + i * 0.035, 0], g);
-    k.mk(k.boxGeo(0.018, 0.012, 0.13), k.P.ceramic, [x - 0.016, 0.045 - i * 0.003, z], [0, 0.06 + i * 0.035, 0], g);
-  }
-  k.mk(k.coneGeo(0.024, 0.1, 3), k.P.steel, [0.05, 0.006, -0.81], [Math.PI / 2, 0, 0.5], g);
+  // One continuous curved blade: three long overlapping sections with a
+  // single unbroken edge strip. Six short segments read as a stack of plates.
+  k.mk(k.boxGeo(0.042, 0.068, 0.42), k.P.steel, [0.0, 0.008, -0.29], [0, 0.03, 0], g);
+  k.mk(k.boxGeo(0.04, 0.064, 0.3), k.P.steel, [0.014, 0.012, -0.63], [0, 0.1, 0], g);
+  k.mk(k.boxGeo(0.036, 0.052, 0.2), k.P.steel, [0.038, 0.016, -0.86], [0, 0.19, 0], g);
+  k.mk(k.boxGeo(0.018, 0.01, 0.86), k.P.ceramic, [-0.016, 0.044, -0.5], [0, 0.07, 0], g);
+  k.mk(k.coneGeo(0.022, 0.1, 3), k.P.steel, [0.056, 0.02, -0.98], [Math.PI / 2, 0, 0.5], g);
   k.arm(g, 1, [0, -0.075, 0.03], [0.5, -0.05, -0.05], 0.33);
   k.arm(g, -1, [-0.12, -0.12, -0.08], [0.7, 0.35, 0.4], 0.3);
   return {
@@ -586,7 +584,7 @@ const katana: Builder = (k) => {
     isMelee: true,
     canAds: false,
     sight: new THREE.Vector3(0, 0, 0),
-    muzzle: new THREE.Vector3(0.03, 0.006, -0.86),
+    muzzle: new THREE.Vector3(0.06, 0.02, -1.02),
     eject: new THREE.Vector3(0, 0, 0),
     pose: MELEE_POSE,
   };
@@ -1081,11 +1079,10 @@ const gunblade: Builder = (k) => {
   // Crossguard: separates the gun frame from the blade.
   k.mk(k.boxGeo(0.13, 0.022, 0.04), k.P.gunmetal, [0, 0.0, -0.145], [0, 0, 0], g);
   // Long single-edged blade.
-  for (let i = 0; i < 5; i++) {
-    k.mk(k.boxGeo(0.04, 0.075 - i * 0.006, 0.13), k.P.steel, [0.004, 0.0, -0.2 - i * 0.1], [0, 0.02 + i * 0.01, 0], g);
-    k.mk(k.boxGeo(0.016, 0.014, 0.11), k.P.ceramicShade, [0.016, 0.032 - i * 0.003, -0.2 - i * 0.1], [0, 0.02 + i * 0.01, 0], g);
-  }
-  k.mk(k.coneGeo(0.02, 0.09, 3), k.P.steel, [0.01, 0.0, -0.73], [Math.PI / 2, 0, 0.3], g);
+  k.mk(k.boxGeo(0.04, 0.075, 0.52), k.P.steel, [0.004, 0.0, -0.38], [0, 0.03, 0], g);
+  k.mk(k.boxGeo(0.038, 0.062, 0.22), k.P.steel, [0.012, 0.0, -0.72], [0, 0.07, 0], g);
+  k.mk(k.boxGeo(0.016, 0.013, 0.68), k.P.ceramicShade, [0.016, 0.032, -0.46], [0, 0.04, 0], g);
+  k.mk(k.coneGeo(0.02, 0.09, 3), k.P.steel, [0.02, 0.0, -0.86], [Math.PI / 2, 0, 0.3], g);
   k.arm(g, 1, [0, -0.08, 0.06], [0.5, -0.05, -0.05], 0.33);
   k.arm(g, -1, [-0.1, -0.11, -0.1], [0.7, 0.35, 0.4], 0.3);
   return {
@@ -1093,7 +1090,7 @@ const gunblade: Builder = (k) => {
     isMelee: true,
     canAds: false,
     sight: new THREE.Vector3(0, 0, 0),
-    muzzle: new THREE.Vector3(0.01, 0, -0.76),
+    muzzle: new THREE.Vector3(0.02, 0, -0.9),
     eject: new THREE.Vector3(0.04, 0.03, 0.02),
     pose: MELEE_POSE,
   };

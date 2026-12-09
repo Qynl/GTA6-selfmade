@@ -3126,14 +3126,17 @@ export function createViewmodel(): ViewmodelAPI {
       // part a different bright tone is what made skinned guns read as a pile
       // of separate blocks.
       const body = new THREE.Color(palette.ceramic);
-      const panel = new THREE.Color(palette.ceramicShade);
-      P.black.color.copy(black).lerp(panel, 0.18);
-      P.gunmetal.color.copy(body).lerp(panel, 0.5);
-      P.gunmetalLight.color.copy(body).lerp(new THREE.Color(0xffffff), 0.18);
-      P.purple.color.copy(panel).lerp(body, 0.4);
-      P.purpleDark.color.copy(panel).lerp(black, 0.3);
-      P.olive.color.copy(panel).lerp(black, 0.2);
-      P.wood.color.copy(panel).lerp(body, 0.3);
+      // Two clean tones, like a real painted gun: the skin colour on the large
+      // body panels and a much darker blend on the frame and hardware. Before,
+      // the frame carried the same bright colour as the panels, so every part
+      // read as a separate coloured plank.
+      P.black.color.setHex(0x0b0c10);
+      P.gunmetal.color.copy(body).lerp(black, 0.5);
+      P.gunmetalLight.color.copy(body).lerp(new THREE.Color(0xffffff), 0.16);
+      P.purple.color.copy(body).lerp(black, 0.38);
+      P.purpleDark.color.copy(body).lerp(black, 0.62);
+      P.olive.color.copy(body).lerp(black, 0.52);
+      P.wood.color.copy(body).lerp(black, 0.28);
       P.brass.color.copy(body).lerp(new THREE.Color(palette.goldLight), 0.55);
       P.glass.color.setHex(palette.glow);
       P.gold.color.setHex(palette.gold);
@@ -3195,9 +3198,9 @@ export function createViewmodel(): ViewmodelAPI {
       emissive.rotation = map.rotation;
       emissive.center.copy(map.center);
     }
-    // Paint the large volumes only. Hardware (black, steel, brass) stays clean
-    // so the finish reads as paint on a gun, not as stripes on every screw.
-    for (const material of [P.ceramic, P.ceramicShade, P.gunmetal, P.gunmetalLight, P.wood, P.olive, P.purple, P.purpleDark]) {
+    // Paint the body panels only. The frame, hardware and trim stay clean, so
+    // the finish reads as paint on a gun, not as stripes on every block.
+    for (const material of [P.ceramic, P.ceramicShade]) {
       material.map = map;
       material.emissiveMap = emissive;
       if (emissive) {
@@ -3214,9 +3217,9 @@ export function createViewmodel(): ViewmodelAPI {
       }
       material.needsUpdate = true;
     }
-    // Hardware that is not painted keeps the factory finish and must not keep
-    // a map from the previous skin.
-    for (const material of [P.black, P.steel, P.brass]) {
+    // Hardware and frame keep the factory finish and must not keep a map from
+    // the previous skin.
+    for (const material of [P.black, P.steel, P.brass, P.gunmetal, P.gunmetalLight, P.wood, P.olive, P.purple, P.purpleDark]) {
       material.map = null;
       material.emissiveMap = null;
       const original = FACTORY_EMISSIVE.get(material);
@@ -3320,20 +3323,23 @@ export function createShowcaseModel(id: WeaponId, skin: SkinDef, wrap?: WrapDef)
         else if (material === P.brass) next.color.setHex(0xc9a227);
         else if (material === P.glass || material === P.lens) next.color.setHex(palette.glow);
         else if (glowMaterials.includes(material)) next.color.setHex(palette.glow);
-      } else if (material === P.gunmetal) next.color.setHex(body);
-      else if (material === P.gunmetalLight) next.color.setHex(goldLight);
+      }
+      // Same coherent two-tone mapping as the in-hand viewmodel: body colour
+      // on the panels, dark blends on the frame, accent only on trim.
+      else if (material === P.gunmetal) next.color.setHex(body).lerp(dark, 0.5);
+      else if (material === P.gunmetalLight) next.color.setHex(body).lerp(new THREE.Color(0xffffff), 0.16);
       else if (material === P.ceramic) next.color.setHex(wrap ? wrap.accent : palette.ceramic);
       else if (material === P.ceramicShade) next.color.setHex(wrap ? wrap.body : palette.ceramicShade);
       else if (material === P.gold) next.color.setHex(gold);
       else if (material === P.goldLight) next.color.setHex(goldLight);
       else if (material === P.goldDark) next.color.setHex(goldDark);
       else if (material === P.steel) next.color.setHex(wrap ? wrap.accent : palette.goldLight);
-      else if (material === P.black) next.color.copy(shade).lerp(dark, 0.7);
-      else if (material === P.purple) next.color.setHex(glow);
-      else if (material === P.purpleDark) next.color.setHex(goldDark);
-      else if (material === P.olive) next.color.copy(shade).lerp(dark, 0.28);
-      else if (material === P.wood) next.color.setHex(goldDark);
-      else if (material === P.brass) next.color.setHex(goldLight);
+      else if (material === P.black) next.color.setHex(wrap ? wrap.accent : 0x0b0c10).lerp(dark, 0.6);
+      else if (material === P.purple) next.color.setHex(body).lerp(dark, 0.38);
+      else if (material === P.purpleDark) next.color.setHex(body).lerp(dark, 0.62);
+      else if (material === P.olive) next.color.setHex(body).lerp(dark, 0.52);
+      else if (material === P.wood) next.color.setHex(body).lerp(dark, 0.28);
+      else if (material === P.brass) next.color.setHex(body).lerp(new THREE.Color(palette.goldLight), 0.55);
       else if (material === P.glass || material === P.lens) next.color.setHex(glow);
       else if (glowMaterials.includes(material)) next.color.setHex(glow);
     }
