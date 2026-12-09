@@ -86,7 +86,6 @@ const AUDIO_FAMILY: Partial<Record<WeaponId, ShotFamily>> = {
   permafrost: 'energy',
   daggers: 'knife',
   maul: 'knife',
-  gunblade: 'knife',
   trowel: 'knife',
   grappler: 'grenade',
   warper: 'grenade',
@@ -95,7 +94,6 @@ const AUDIO_FAMILY: Partial<Record<WeaponId, ShotFamily>> = {
   tripmine: 'grenade',
   riotShield: 'grenade',
   warHorn: 'grenade',
-  spray: 'grenade',
   grenadeLauncher: 'launcher',
 };
 const SHOT_BUDGET = 14;
