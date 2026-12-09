@@ -114,6 +114,10 @@ export class WeaponSystem {
   private projectiles: Projectile[] = [];
   private projectileGeo = new Map<string, THREE.BufferGeometry>();
   private projectileMats = new Map<string, THREE.MeshStandardMaterial>();
+  /** Short-lived flame cones for the flamethrower stream. */
+  private flames: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; grow: number }[] = [];
+  private flameGeo: THREE.ConeGeometry | null = null;
+  private flameMats: THREE.MeshBasicMaterial[] | null = null;
   /** Short-lived translucent smoke puffs from a Smoke Grenade. */
   private puffs: { mesh: THREE.Mesh; life: number; max: number; grow: number }[] = [];
   private grenadeMesh: THREE.Mesh;
@@ -487,9 +491,10 @@ export class WeaponSystem {
       }
     }
 
-    // --- grenades and travelling rounds -----------------------------------
+    // --- grenades, travelling rounds and flames ---------------------------
     this.updateGrenades(dt);
     this.updateProjectiles(dt);
+    this.updateFlames(dt);
     this.updatePuffs(dt);
 
     // --- viewmodel --------------------------------------------------------
@@ -567,6 +572,9 @@ export class WeaponSystem {
     const muzzle = this.deps.viewmodel.muzzle(_v3);
     const fellBack = muzzle.distanceToSquared(eye) < 0.04;
     if (fellBack) muzzle.copy(eye);
+
+    // The flamethrower sprays a real cone of fire on every trigger tick.
+    if (w.id === 'flamethrower') this.spawnFlame(muzzle, baseDir);
 
     // Slow weapons launch a real round that travels, drops and can be dodged.
     if (w.projectile) {
@@ -650,12 +658,19 @@ export class WeaponSystem {
         this.deps.effects.impact(worldHit.point, worldHit.normal, 'world');
       }
 
-      this.deps.effects.tracer(
-        muzzle,
-        _v8.copy(eye).addScaledVector(dir, endDist),
-        w.tracerColor ?? 0xfff1b8,
-        w.tracerWidth ?? 0.016,
-      );
+      // Energy weapons draw a hot beam: a wide glow with a white core. Solid
+      // rounds keep their own slimmer tracer.
+      if (BEAM_WEAPONS.has(w.id)) {
+        this.deps.effects.tracer(muzzle, _v8.copy(eye).addScaledVector(dir, endDist), w.tracerColor ?? 0x7ae6ff, 0.06);
+        this.deps.effects.tracer(muzzle, _v8.copy(eye).addScaledVector(dir, endDist), 0xffffff, 0.014);
+      } else {
+        this.deps.effects.tracer(
+          muzzle,
+          _v8.copy(eye).addScaledVector(dir, endDist),
+          w.tracerColor ?? 0xfff1b8,
+          w.tracerWidth ?? 0.016,
+        );
+      }
     }
 
     if (remoteDamage > 0) {
@@ -1264,6 +1279,65 @@ export class WeaponSystem {
     }
   }
 
+  /** A cone of fire that travels, expands and fades. */
+  private spawnFlame(from: THREE.Vector3, dir: THREE.Vector3): void {
+    if (!this.flameGeo) {
+      const geo = new THREE.ConeGeometry(0.13, 0.55, 7, 1, true);
+      geo.translate(0, 0.22, 0);
+      this.flameGeo = geo;
+    }
+    const p = this.deps.player;
+    for (let i = 0; i < 2; i++) {
+      const spread = 0.09;
+      const d = _v1.copy(dir);
+      d.x += (Math.random() - 0.5) * spread;
+      d.y += (Math.random() - 0.5) * spread;
+      d.z += (Math.random() - 0.5) * spread;
+      d.normalize();
+      if (!this.flameMats) {
+        this.flameMats = [0xff6a1a, 0xffc247].map(
+          (color) =>
+            new THREE.MeshBasicMaterial({
+              color,
+              transparent: true,
+              opacity: 0.55,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+            }),
+        );
+      }
+      const mesh = new THREE.Mesh(this.flameGeo, this.flameMats[i]);
+      mesh.position.copy(from);
+      mesh.quaternion.setFromUnitVectors(UP, d);
+      mesh.scale.setScalar(0.7);
+      this.deps.scene.add(mesh);
+      this.flames.push({
+        mesh,
+        vel: d.clone().multiplyScalar(9 + Math.random() * 3).addScaledVector(p.vel, 0.35),
+        life: 0.26 + Math.random() * 0.1,
+        max: 0.34,
+        grow: 1.6 + Math.random() * 0.6,
+      });
+    }
+  }
+
+  private updateFlames(dt: number): void {
+    if (this.flames.length === 0) return;
+    for (const f of this.flames) {
+      f.life -= dt;
+      const t = 1 - Math.max(0, f.life) / f.max;
+      f.mesh.position.addScaledVector(f.vel, dt);
+      f.mesh.scale.setScalar(0.7 + t * f.grow);
+      f.vel.y += 2.2 * dt;
+    }
+    this.flames = this.flames.filter((f) => {
+      if (f.life > 0) return true;
+      this.deps.scene.remove(f.mesh);
+      return false;
+    });
+  }
+
   /** Expanding, fading smoke cloud built from a few translucent shells. */
   private spawnSmoke(pos: THREE.Vector3): void {
     for (let i = 0; i < 5; i++) {
@@ -1324,6 +1398,8 @@ export class WeaponSystem {
     this.grenades.length = 0;
     for (const p of this.projectiles) this.killProjectile(p);
     this.projectiles.length = 0;
+    for (const f of this.flames) this.deps.scene.remove(f.mesh);
+    this.flames.length = 0;
   }
 
   dispose(): void {
@@ -1335,6 +1411,18 @@ export class WeaponSystem {
 }
 
 /** Per-shot spread growth, `[per shot, cap]` in radians. */
+/** Weapons that draw a beam instead of a bullet tracer. */
+const BEAM_WEAPONS = new Set<WeaponId>([
+  'energy',
+  'energyRifle',
+  'exogun',
+  'freezeRay',
+  'permafrost',
+  'distortion',
+]);
+
+const UP = new THREE.Vector3(0, 1, 0);
+
 const BLOOM: Partial<Record<WeaponId, [number, number]>> = {
   assault: [0.0026, 0.0155],
   burst: [0.0032, 0.017],

@@ -77,105 +77,99 @@ function trigger(k: ModelKit, g: THREE.Object3D, z: number, y: number, mat: THRE
 const uzi: Builder = (k) => {
   const g = new THREE.Group();
   g.name = 'vm-uzi';
-  k.mk(k.boxGeo(0.082, 0.11, 0.24), k.P.gunmetal, [0, 0.03, -0.07], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.086, 0.03, 0.22), k.P.gunmetalLight, [0, 0.09, -0.08], [0, 0, 0], g);
-  // Dust cover with a row of rivets: the flat top was the plainest part.
-  k.mk(k.boxGeo(0.07, 0.014, 0.18), k.P.black, [0, 0.108, -0.08], [0, 0, 0], g);
-  for (let i = 0; i < 4; i++) k.mk(k.cylGeo(0.004, 0.004, 0.008, 6), k.P.steel, [0.03, 0.116, -0.15 + i * 0.045], [0, 0, 0], g);
-  rail(k, g, 0.098, -0.09, 0.14, 5, k.P.black);
-  k.mk(k.boxGeo(0.05, 0.012, 0.18), k.P.gunmetal, [0, 0.012, -0.07], [0, 0, 0], g);
-  k.mk(k.cylGeo(0.014, 0.015, 0.11, 10), k.P.steel, [0, 0.045, -0.2], [Math.PI / 2, 0, 0], g);
-  k.mk(k.cylGeo(0.021, 0.021, 0.03, 10), k.P.black, [0, 0.045, -0.26], [Math.PI / 2, 0, 0], g);
-  // signature long curved magazine
+  // One stamped receiver runs from the stock hinge to the barrel nut. Large
+  // volumes first; the small hardware goes on top of a solid body.
+  k.mk(k.boxGeo(0.088, 0.115, 0.32), k.P.gunmetal, [0, 0.035, -0.09], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.092, 0.03, 0.3), k.P.gunmetalLight, [0, 0.104, -0.09], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.078, 0.018, 0.28), k.P.black, [0, 0.12, -0.09], [0, 0, 0], g);
+  // Barrel enters the receiver by 3 cm; a nut covers the seam.
+  k.mk(k.cylGeo(0.015, 0.016, 0.16, 10), k.P.steel, [0, 0.045, -0.3], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.025, 0.025, 0.035, 10), k.P.black, [0, 0.045, -0.235], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.02, 0.02, 0.03, 10), k.P.black, [0, 0.045, -0.375], [Math.PI / 2, 0, 0], g);
+  // Handguard wraps the barrel instead of sitting under it.
+  k.mk(k.boxGeo(0.072, 0.078, 0.13), k.P.black, [0, 0.04, -0.27], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.074, 0.012, 0.11), k.P.gunmetalLight, [0, 0.082, -0.27], [0, 0, 0], g);
+  // Mag well and one continuous stick mag.
   const magGroup = new THREE.Group();
-  magGroup.position.set(0, -0.02, -0.08);
-  k.mk(k.boxGeo(0.046, 0.13, 0.062), k.P.gunmetal, [0, -0.06, 0], [0, 0, 0], magGroup);
-  k.mk(k.boxGeo(0.046, 0.12, 0.062), k.P.gunmetal, [0, -0.17, -0.025], [-0.22, 0, 0], magGroup);
-  k.mk(k.boxGeo(0.05, 0.07, 0.064), k.P.black, [0, -0.255, -0.062], [-0.34, 0, 0], magGroup);
+  magGroup.position.set(0, -0.02, -0.1);
+  k.mk(k.boxGeo(0.052, 0.075, 0.08), k.P.gunmetal, [0, 0, 0], [0, 0, 0], magGroup);
+  k.mk(k.boxGeo(0.044, 0.18, 0.06), k.P.gunmetal, [0, -0.1, -0.018], [-0.08, 0, 0], magGroup);
+  k.mk(k.boxGeo(0.048, 0.025, 0.062), k.P.black, [0, -0.195, -0.03], [-0.08, 0, 0], magGroup);
   g.add(magGroup);
-  // U-shaped wire stock: two rails into a butt bar and a shoulder pad. The
-  // old half-torus stuck out sideways like a handle.
-  k.mk(k.boxGeo(0.07, 0.05, 0.06), k.P.gunmetal, [0, 0.02, 0.07], [0, 0, 0], g);
+  // Wire stock starts inside the receiver and ends in a real butt plate.
+  k.mk(k.boxGeo(0.082, 0.06, 0.1), k.P.gunmetal, [0, 0.03, 0.06], [0, 0, 0], g);
   for (const side of [-1, 1]) {
-    k.mk(k.boxGeo(0.012, 0.012, 0.18), k.P.steel, [side * 0.032, 0.025, 0.17], [0, 0, 0], g);
+    k.mk(k.boxGeo(0.014, 0.014, 0.19), k.P.steel, [side * 0.033, 0.03, 0.19], [0, 0, 0], g);
   }
-  k.mk(k.boxGeo(0.078, 0.012, 0.012), k.P.steel, [0, 0.025, 0.26], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.05, 0.06, 0.014), k.P.black, [0, 0.0, 0.268], [0, 0, 0], g);
-  // Iron sights on the top rail.
-  k.mk(k.boxGeo(0.03, 0.014, 0.02), k.P.black, [0, 0.112, -0.03], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.006, 0.02, 0.006), k.P.black, [0, 0.126, -0.03], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.008, 0.03, 0.008), k.P.black, [0, 0.118, -0.15], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.045, 0.12, 0.055), k.P.black, [0, -0.06, 0.03], [-0.26, 0, 0], g);
-  // Ejection port, bolt handle and a top-cover latch: three parts that make a
-  // stamped receiver read as a real stamped receiver.
-  k.mk(k.boxGeo(0.012, 0.036, 0.09), k.P.black, [0.044, 0.05, -0.11], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.02, 0.018, 0.03), k.P.steel, [0.05, 0.075, -0.03], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.03, 0.01, 0.02), k.P.gunmetalLight, [0, 0.116, 0.03], [0, 0, 0], g);
-  k.mk(k.torusGeo(0.014, 0.004, 4, 8), k.P.steel, [-0.04, 0.0, 0.24], [0, Math.PI / 2, 0], g);
-  // Front vertical grip: the Uzi silhouette people recognise. It reaches up
-  // into the barrel so the hand, grip and gun are one piece.
-  k.mk(k.boxGeo(0.042, 0.16, 0.048), k.P.black, [0, -0.045, -0.2], [0.08, 0, 0], g);
-  k.mk(k.boxGeo(0.05, 0.03, 0.056), k.P.gunmetalLight, [0, 0.03, -0.2], [0.08, 0, 0], g);
-  for (let i = 0; i < 3; i++) k.mk(k.boxGeo(0.046, 0.008, 0.05), k.P.gunmetalLight, [0, -0.01 - i * 0.03, -0.2], [0.08, 0, 0], g);
-  trigger(k, g, -0.012, -0.03, k.P.gunmetal);
+  k.mk(k.boxGeo(0.082, 0.06, 0.016), k.P.black, [0, 0.03, 0.285], [0, 0, 0], g);
+  // Grip enters the receiver; guard hangs from the same block.
+  k.mk(k.boxGeo(0.048, 0.15, 0.06), k.P.black, [0, -0.06, 0.0], [-0.24, 0, 0], g);
+  trigger(k, g, -0.015, -0.03, k.P.gunmetal);
+  // Sights sit on the top cover, not above it.
+  k.mk(k.boxGeo(0.032, 0.02, 0.03), k.P.black, [0, 0.135, -0.06], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.008, 0.03, 0.008), k.P.black, [0, 0.135, -0.33], [0, 0, 0], g);
+  // Ejection port and bolt handle.
+  k.mk(k.boxGeo(0.012, 0.04, 0.1), k.P.black, [0.045, 0.06, -0.13], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.022, 0.018, 0.032), k.P.steel, [0.05, 0.085, -0.05], [0, 0, 0], g);
   k.arm(g, 1, [0.02, -0.12, 0.05], [0.55, -0.08, -0.08], 0.32);
-  k.arm(g, -1, [-0.005, -0.06, -0.2], [0.78, 0.24, 0.32], 0.3);
+  k.arm(g, -1, [-0.005, -0.05, -0.25], [0.78, 0.24, 0.32], 0.3);
   return {
     group: g,
     isMelee: false,
     canAds: true,
-    sight: new THREE.Vector3(0, 0.115, -0.09),
-    muzzle: new THREE.Vector3(0, 0.045, -0.29),
-    eject: new THREE.Vector3(0.045, 0.06, -0.02),
+    sight: new THREE.Vector3(0, 0.14, -0.06),
+    muzzle: new THREE.Vector3(0, 0.045, -0.39),
+    eject: new THREE.Vector3(0.046, 0.06, -0.05),
     mag: { obj: magGroup, base: magGroup.position.clone() },
-    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.3), 0.18),
+    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.4), 0.18),
   };
 };
 
 const energyRifle: Builder = (k) => {
   const g = new THREE.Group();
   g.name = 'vm-energy-rifle';
-  k.mk(k.boxGeo(0.075, 0.1, 0.34), k.P.purpleDark, [0, 0.03, -0.08], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.052, 0.026, 0.34), k.P.purple, [0, 0.03, -0.08], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.008, 0.03, 0.3), k.P.cyan, [0.036, 0.03, -0.09], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.008, 0.03, 0.3), k.P.cyan, [-0.036, 0.03, -0.09], [0, 0, 0], g);
-  rail(k, g, 0.095, -0.09, 0.24, 6, k.P.purple);
-  // open frame front with two plasma coils
-  k.mk(k.boxGeo(0.06, 0.08, 0.16), k.P.purple, [0, 0.03, -0.33], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.062, 0.05, 0.03), k.P.black, [0, 0.03, -0.33], [0, 0, 0], g);
-  k.mk(k.cylGeo(0.032, 0.032, 0.02, 10), k.P.cyan, [0, 0.03, -0.36], [Math.PI / 2, 0, 0], g);
-  k.mk(k.torusGeo(0.034, 0.008, 4, 10), k.P.violetGlow, [0, 0.03, -0.4], [0, 0, 0], g);
-  k.mk(k.cylGeo(0.018, 0.02, 0.2, 10), k.P.steel, [0, 0.03, -0.5], [Math.PI / 2, 0, 0], g);
-  k.mk(k.cylGeo(0.026, 0.03, 0.05, 10), k.P.purple, [0, 0.03, -0.6], [Math.PI / 2, 0, 0], g);
-  // Exposed energy core and heat vents: the rifle should glow along its body,
-  // not only at the muzzle ring.
-  k.mk(k.cylGeo(0.014, 0.014, 0.24, 8), k.P.cyan, [0, 0.088, -0.36], [Math.PI / 2, 0, 0], g);
-  for (let i = 0; i < 4; i++) {
-    k.mk(k.boxGeo(0.008, 0.02, 0.032), k.P.black, [0.04, 0.045, -0.2 - i * 0.055], [0, 0, 0], g);
-    k.mk(k.boxGeo(0.008, 0.02, 0.032), k.P.black, [-0.04, 0.045, -0.2 - i * 0.055], [0, 0, 0], g);
+  // One solid receiver from stock to barrel nut. The coil barrel enters it,
+  // so the gun reads as a rifle instead of a rack of floating bars.
+  k.mk(k.boxGeo(0.082, 0.115, 0.4), k.P.purpleDark, [0, 0.04, -0.12], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.086, 0.05, 0.34), k.P.purple, [0, 0.04, -0.14], [0, 0, 0], g);
+  // Flush glow strips down both sides.
+  k.mk(k.boxGeo(0.09, 0.012, 0.26), k.P.cyan, [0, 0.065, -0.16], [0, 0, 0], g);
+  // Coil barrel with three rings and a muzzle bell.
+  k.mk(k.cylGeo(0.02, 0.022, 0.34, 10), k.P.steel, [0, 0.045, -0.45], [Math.PI / 2, 0, 0], g);
+  for (let i = 0; i < 3; i++) {
+    k.mk(k.torusGeo(0.034, 0.009, 4, 12), k.P.violetGlow, [0, 0.045, -0.38 - i * 0.07], [0, 0, 0], g);
   }
-  k.mk(k.torusGeo(0.04, 0.007, 4, 12), k.P.violetGlow, [0, 0.03, -0.17], [0, 0, 0], g);
-  // energy cell magazine
+  k.mk(k.cylGeo(0.03, 0.038, 0.06, 12), k.P.purple, [0, 0.045, -0.63], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.024, 0.024, 0.008, 12), k.P.cyan, [0, 0.045, -0.665], [Math.PI / 2, 0, 0], g);
+  // Handguard wraps the barrel roots.
+  k.mk(k.boxGeo(0.075, 0.08, 0.14), k.P.purple, [0, 0.04, -0.34], [0, 0, 0], g);
+  // Energy cell enters the mag well.
   const cell = new THREE.Group();
-  cell.position.set(0, -0.03, -0.08);
-  k.mk(k.boxGeo(0.05, 0.12, 0.08), k.P.purpleDark, [0, -0.05, 0], [0, 0, 0], cell);
-  k.mk(k.boxGeo(0.054, 0.018, 0.085), k.P.cyan, [0, -0.02, 0], [0, 0, 0], cell);
-  k.mk(k.boxGeo(0.054, 0.018, 0.085), k.P.cyan, [0, -0.08, 0], [0, 0, 0], cell);
+  cell.position.set(0, -0.03, -0.1);
+  k.mk(k.boxGeo(0.054, 0.07, 0.09), k.P.purpleDark, [0, 0, 0], [0, 0, 0], cell);
+  k.mk(k.boxGeo(0.05, 0.1, 0.075), k.P.gunmetal, [0, -0.07, 0], [0, 0, 0], cell);
+  k.mk(k.boxGeo(0.052, 0.016, 0.08), k.P.cyan, [0, -0.05, 0], [0, 0, 0], cell);
   g.add(cell);
-  k.mk(k.boxGeo(0.052, 0.13, 0.058), k.P.purpleDark, [0, -0.07, 0.045], [-0.28, 0, 0], g);
-  buttPad(k, g, 0.18, 0.11, k.P.purple, k.P.black);
-  k.mk(k.boxGeo(0.06, 0.028, 0.06), k.P.purple, [0, 0.07, 0.16], [0, 0, 0], g);
+  // Grip enters the receiver.
+  k.mk(k.boxGeo(0.052, 0.15, 0.06), k.P.black, [0, -0.07, 0.02], [-0.26, 0, 0], g);
+  trigger(k, g, -0.01, -0.03, k.P.gunmetal);
+  // Stock starts inside the receiver and ends in a butt pad.
+  k.mk(k.boxGeo(0.062, 0.1, 0.18), k.P.purple, [0, 0.035, 0.15], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.075, 0.12, 0.035), k.P.black, [0, 0.02, 0.25], [0.02, 0, 0], g);
+  // Rail + front post on the body.
+  rail(k, g, 0.108, -0.16, 0.24, 6, k.P.purpleDark);
+  k.mk(k.boxGeo(0.01, 0.03, 0.01), k.P.black, [0, 0.13, -0.5], [0, 0, 0], g);
   k.arm(g, 1, [0.03, -0.12, 0.06], [0.58, -0.1, -0.08], 0.33);
   k.arm(g, -1, [-0.005, -0.02, -0.3], [0.72, 0.2, 0.33], 0.3);
   return {
     group: g,
     isMelee: false,
     canAds: true,
-    sight: new THREE.Vector3(0, 0.12, -0.09),
-    muzzle: new THREE.Vector3(0, 0.03, -0.63),
-    eject: new THREE.Vector3(0.04, 0.06, -0.02),
+    sight: new THREE.Vector3(0, 0.135, -0.1),
+    muzzle: new THREE.Vector3(0, 0.045, -0.68),
+    eject: new THREE.Vector3(0.042, 0.06, -0.02),
     mag: { obj: cell, base: cell.position.clone() },
-    flash: k.makeFlash(g, new THREE.Vector3(0, 0.03, -0.64), 0.22),
+    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.69), 0.22),
   };
 };
 
@@ -195,10 +189,11 @@ const minigun: Builder = (k) => {
   k.mk(k.cylGeo(0.075, 0.075, 0.05, 12), k.P.black, [0, 0, 0], [Math.PI / 2, 0, 0], hub);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    k.mk(k.cylGeo(0.016, 0.016, 0.32, 8), k.P.steel, [Math.cos(a) * 0.042, Math.sin(a) * 0.042, -0.18], [Math.PI / 2, 0, 0], hub);
+    k.mk(k.cylGeo(0.016, 0.016, 0.42, 8), k.P.steel, [Math.cos(a) * 0.042, Math.sin(a) * 0.042, -0.23], [Math.PI / 2, 0, 0], hub);
   }
   k.mk(k.cylGeo(0.078, 0.078, 0.04, 12), k.P.gunmetalLight, [0, 0, -0.33], [Math.PI / 2, 0, 0], hub);
   k.mk(k.torusGeo(0.062, 0.01, 4, 14), k.P.brass, [0, 0, -0.34], [0, 0, 0], hub);
+  k.mk(k.cylGeo(0.074, 0.074, 0.03, 12), k.P.gunmetalLight, [0, 0, -0.44], [Math.PI / 2, 0, 0], hub);
   // Barrel clamp and motor housing: the spinning cluster needs something to
   // spin inside, and the old hub ended in open air.
   k.mk(k.cylGeo(0.056, 0.056, 0.03, 12), k.P.gunmetalLight, [0, 0, -0.2], [Math.PI / 2, 0, 0], hub);
@@ -215,6 +210,10 @@ const minigun: Builder = (k) => {
   for (let i = 0; i < 7; i++) {
     k.mk(k.cylGeo(0.011, 0.011, 0.04, 6), k.P.brass, [0.105 - i * 0.02, 0.015, 0.03 + i * 0.014], [0, 0, Math.PI / 2], g);
   }
+  // top strap joins the receiver to the spinning hub
+  k.mk(k.boxGeo(0.07, 0.025, 0.14), k.P.gunmetalLight, [0, 0.107, -0.22], [0, 0, 0], g);
+  // front barrel clamp keeps the six barrels as one bundle
+  k.mk(k.cylGeo(0.07, 0.07, 0.03, 12), k.P.gunmetalLight, [0, 0.045, -0.5], [Math.PI / 2, 0, 0], g);
   // carry handle + rear grips
   k.mk(k.boxGeo(0.04, 0.03, 0.18), k.P.black, [0, 0.15, 0.02], [0, 0, 0], g);
   k.mk(k.boxGeo(0.02, 0.04, 0.02), k.P.black, [0, 0.13, -0.06], [0, 0, 0], g);
@@ -232,9 +231,9 @@ const minigun: Builder = (k) => {
     isMelee: false,
     canAds: true,
     sight: new THREE.Vector3(0, 0.15, 0.04),
-    muzzle: new THREE.Vector3(0, 0.045, -0.6),
+    muzzle: new THREE.Vector3(0, 0.045, -0.72),
     eject: new THREE.Vector3(0.12, -0.02, 0.05),
-    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.61), 0.3),
+    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.72), 0.3),
   };
 };
 
@@ -258,7 +257,7 @@ const flamethrower: Builder = (k) => {
   // over the pilot light.
   for (let i = 0; i < 5; i++) {
     const t = i / 4;
-    k.mk(k.cylGeo(0.012, 0.012, 0.09, 8), k.P.black, [0.18 - t * 0.1, -0.02 + t * 0.055, 0.2 - t * 0.28], [0.4 + t * 0.5, 0, 0.5 - t * 0.4], g);
+    k.mk(k.cylGeo(0.012, 0.012, 0.1, 8), k.P.black, [0.16 - t * 0.14, -0.015 + t * 0.055, 0.2 - t * 0.4], [0.4 + t * 0.6, 0, 0.5 - t * 0.5], g);
   }
   k.mk(k.cylGeo(0.02, 0.022, 0.02, 10), k.P.brass, [-0.03, 0.075, 0.0], [0.2, 0, 0], g);
   k.mk(k.cylGeo(0.012, 0.012, 0.006, 10), k.P.ceramic, [-0.03, 0.075, -0.012], [Math.PI / 2, 0, 0], g);
@@ -312,6 +311,8 @@ const bow: Builder = (k) => {
     k.mk(k.boxGeo(0.005, 0.005, 0.03), k.P.cyan, [0, 0.105 + i * 0.02, -0.075 - i * 0.002], [0, 0, 0], g);
   }
   k.mk(k.boxGeo(0.03, 0.06, 0.05), k.P.gunmetal, [0, 0.075, -0.09], [0.35, 0, 0], g);
+  // Riser plate ties the sight, rest and stabiliser into the riser.
+  k.mk(k.boxGeo(0.055, 0.1, 0.03), k.P.gunmetal, [0, 0.075, -0.07], [0, 0, 0], g);
   k.mk(k.cylGeo(0.014, 0.014, 0.22, 8), k.P.gunmetal, [0, 0.1, -0.2], [Math.PI / 2, 0, 0], g);
   k.mk(k.cylGeo(0.03, 0.03, 0.04, 10), k.P.black, [0, 0.11, -0.32], [Math.PI / 2, 0, 0], g);
   k.mk(k.torusGeo(0.02, 0.005, 4, 10), k.P.brass, [0, 0.11, -0.29], [0, 0, 0], g);
@@ -340,12 +341,17 @@ const bow: Builder = (k) => {
 const crossbow: Builder = (k) => {
   const g = new THREE.Group();
   g.name = 'vm-crossbow';
-  k.mk(k.boxGeo(0.09, 0.1, 0.34), k.P.wood, [0, 0.03, -0.06], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.06, 0.03, 0.38), k.P.gunmetal, [0, 0.08, -0.08], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.072, 0.095, 0.44), k.P.wood, [0, 0.03, -0.09], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.05, 0.025, 0.46), k.P.gunmetal, [0, 0.08, -0.1], [0, 0, 0], g);
+  // Nose block joins the stock to the limb roots.
+  k.mk(k.boxGeo(0.075, 0.06, 0.06), k.P.gunmetal, [0, 0.045, -0.25], [0, 0, 0], g);
   // limbs across the front
   for (const s of [1, -1]) {
-    k.mk(k.boxGeo(0.26, 0.032, 0.035), k.P.gunmetal, [s * 0.15, 0.06, -0.22], [0, s * 0.28, 0], g);
-    k.mk(k.coneGeo(0.016, 0.06, 4), k.P.steel, [s * 0.25, 0.06, -0.18], [0, 0, s * 1.4], g);
+    // Laminated limbs read as a bow, not two rods: thick at the root, tapered
+    // at the tip, with a cream facing so they stand out against the stock.
+    k.mk(k.boxGeo(0.28, 0.05, 0.05), k.P.wood, [s * 0.16, 0.06, -0.26], [0, s * 0.3, 0], g);
+    k.mk(k.boxGeo(0.24, 0.02, 0.052), k.P.ceramicShade, [s * 0.17, 0.085, -0.27], [0, s * 0.3, 0], g);
+    k.mk(k.coneGeo(0.02, 0.08, 4), k.P.steel, [s * 0.29, 0.06, -0.21], [0, 0, s * 1.4], g);
   }
   // String spans the two limb tips (across X). The old string ran fore-aft and
   // touched nothing, which read as a loose rod beside the crossbow.
@@ -359,7 +365,7 @@ const crossbow: Builder = (k) => {
   k.mk(k.cylGeo(0.028, 0.03, 0.16, 10), k.P.black, [0, 0.125, -0.05], [Math.PI / 2, 0, 0], g);
   k.mk(k.cylGeo(0.034, 0.034, 0.02, 10), k.P.brass, [0, 0.125, -0.13], [Math.PI / 2, 0, 0], g);
   // Foot stirrup at the nose.
-  k.mk(k.torusGeo(0.055, 0.008, 4, 12), k.P.gunmetal, [0, 0.01, -0.32], [0, 0, 0], g);
+  k.mk(k.torusGeo(0.055, 0.008, 4, 12), k.P.gunmetal, [0, 0.01, -0.29], [0, 0, 0], g);
   k.mk(k.boxGeo(0.05, 0.11, 0.06), k.P.black, [0, -0.06, 0.04], [-0.25, 0, 0], g);
   buttPad(k, g, 0.15, 0.09, k.P.wood, k.P.black);
   k.arm(g, 1, [0.02, -0.11, 0.06], [0.58, -0.1, -0.08], 0.32);
@@ -377,18 +383,20 @@ const crossbow: Builder = (k) => {
 const paintball: Builder = (k) => {
   const g = new THREE.Group();
   g.name = 'vm-paintball';
-  k.mk(k.boxGeo(0.08, 0.1, 0.22), k.P.ceramic, [0, 0.03, -0.05], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.086, 0.03, 0.2), k.P.red, [0, 0.09, -0.06], [0, 0, 0], g);
-  // hopper on top
-  k.mk(k.sphereGeo(0.055, 10, 8), k.P.glass, [0, 0.155, -0.03], [0, 0, 0], g);
-  k.mk(k.cylGeo(0.03, 0.035, 0.04, 10), k.P.gunmetal, [0, 0.115, -0.03], [0, 0, 0], g);
-  // barrel + ring
-  k.mk(k.cylGeo(0.017, 0.018, 0.3, 10), k.P.gunmetalLight, [0, 0.045, -0.3], [Math.PI / 2, 0, 0], g);
+  k.mk(k.boxGeo(0.072, 0.085, 0.26), k.P.ceramic, [0, 0.035, -0.06], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.078, 0.025, 0.24), k.P.red, [0, 0.088, -0.07], [0, 0, 0], g);
+  // Hopper neck enters both the hopper and the receiver; the old neck floated
+  // 1.5 cm above the body and the hopper looked balanced on air.
+  k.mk(k.sphereGeo(0.048, 10, 8), k.P.glass, [0, 0.14, -0.05], [0, 0, 0], g);
+  k.mk(k.cylGeo(0.03, 0.034, 0.07, 10), k.P.gunmetal, [0, 0.085, -0.05], [0, 0, 0], g);
+  // barrel enters the receiver by 4 cm and runs long enough to read as a marker
+  k.mk(k.cylGeo(0.017, 0.018, 0.4, 10), k.P.gunmetalLight, [0, 0.045, -0.33], [Math.PI / 2, 0, 0], g);
   k.mk(k.torusGeo(0.024, 0.006, 4, 10), k.P.red, [0, 0.045, -0.42], [0, 0, 0], g);
   for (let i = 0; i < 4; i++) k.mk(k.torusGeo(0.019, 0.004, 4, 10), k.P.black, [0, 0.045, -0.22 - i * 0.05], [0, 0, 0], g);
-  // air tank at the rear, with a regulator and gauge
-  k.mk(k.cylGeo(0.045, 0.045, 0.2, 12), k.P.steel, [0, -0.03, 0.18], [Math.PI / 2, 0, 0], g);
+  // air tank at the rear, seated into the receiver, with a regulator and gauge
+  k.mk(k.cylGeo(0.045, 0.045, 0.24, 12), k.P.steel, [0, -0.03, 0.16], [Math.PI / 2, 0, 0], g);
   k.mk(k.cylGeo(0.048, 0.048, 0.03, 12), k.P.black, [0, -0.03, 0.28], [Math.PI / 2, 0, 0], g);
+  k.mk(k.boxGeo(0.062, 0.06, 0.07), k.P.gunmetal, [0, -0.015, 0.04], [0, 0, 0], g);
   k.mk(k.cylGeo(0.02, 0.022, 0.05, 8), k.P.gunmetal, [0, -0.085, 0.1], [0, 0, 0], g);
   k.mk(k.cylGeo(0.018, 0.018, 0.008, 10), k.P.ceramic, [0.02, -0.085, 0.1], [0, 0, Math.PI / 2], g);
   k.mk(k.boxGeo(0.05, 0.07, 0.05), k.P.black, [0, -0.08, 0.02], [0.1, 0, 0], g);
@@ -400,9 +408,9 @@ const paintball: Builder = (k) => {
     isMelee: false,
     canAds: true,
     sight: new THREE.Vector3(0, 0.12, -0.05),
-    muzzle: new THREE.Vector3(0, 0.045, -0.45),
+    muzzle: new THREE.Vector3(0, 0.045, -0.54),
     eject: new THREE.Vector3(0, 0, 0),
-    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.46), 0.16),
+    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.55), 0.16),
   };
 };
 
@@ -416,8 +424,10 @@ const exogun: Builder = (k) => {
   k.mk(k.boxGeo(0.075, 0.11, 0.24), k.P.gunmetal, [0, 0.05, -0.05], [0, 0, 0], g);
   k.mk(k.boxGeo(0.082, 0.035, 0.2), k.P.purple, [0, 0.115, -0.06], [0, 0, 0], g);
   k.mk(k.boxGeo(0.084, 0.02, 0.06), k.P.cyan, [0, 0.135, -0.1], [0, 0, 0], g);
-  // heavy muzzle block and vents
+  // heavy muzzle block and vents, joined to the frame by a lower rail
   k.mk(k.boxGeo(0.07, 0.09, 0.1), k.P.gunmetalLight, [0, 0.055, -0.2], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.034, 0.022, 0.17), k.P.black, [0, 0.006, -0.13], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.026, 0.05, 0.04), k.P.gunmetal, [0, 0.02, -0.23], [0, 0, 0], g);
   for (let i = 0; i < 3; i++) k.mk(k.boxGeo(0.074, 0.012, 0.014), k.P.black, [0, 0.04, -0.17 - i * 0.025], [0, 0, 0], g);
   k.mk(k.cylGeo(0.03, 0.034, 0.05, 10), k.P.black, [0, 0.055, -0.26], [Math.PI / 2, 0, 0], g);
   k.mk(k.cylGeo(0.024, 0.024, 0.012, 10), k.P.cyan, [0, 0.055, -0.285], [Math.PI / 2, 0, 0], g);
@@ -460,7 +470,7 @@ const freezeRay: Builder = (k) => {
   // supply, not a white box with three rings on it.
   k.mk(k.cylGeo(0.042, 0.042, 0.18, 12), k.P.glass, [-0.062, 0.02, -0.13], [Math.PI / 2, 0, 0], g);
   k.mk(k.torusGeo(0.043, 0.007, 4, 12), k.P.ceramicShade, [-0.062, 0.02, -0.13], [Math.PI / 2, 0, 0], g);
-  k.mk(k.coneGeo(0.04, 0.1, 8), k.P.glass, [0, 0.055, -0.4], [Math.PI / 2, 0, 0], g);
+  k.mk(k.coneGeo(0.04, 0.1, 8), k.P.glass, [0, 0.055, -0.37], [Math.PI / 2, 0, 0], g);
   // grip + cell
   k.mk(k.boxGeo(0.042, 0.13, 0.058), k.P.gunmetal, [0, -0.055, 0.04], [-0.22, 0, 0], g);
   k.mk(k.boxGeo(0.03, 0.05, 0.045), k.P.cyan, [0, -0.045, 0.075], [-0.22, 0, 0], g);
@@ -473,9 +483,9 @@ const freezeRay: Builder = (k) => {
     isMelee: false,
     canAds: true,
     sight: new THREE.Vector3(0, 0.11, -0.02),
-    muzzle: new THREE.Vector3(0, 0.055, -0.46),
+    muzzle: new THREE.Vector3(0, 0.055, -0.43),
     eject: new THREE.Vector3(0, 0, 0),
-    flash: k.makeFlash(g, new THREE.Vector3(0, 0.055, -0.46), 0.2),
+    flash: k.makeFlash(g, new THREE.Vector3(0, 0.055, -0.44), 0.2),
   };
 };
 
@@ -494,6 +504,8 @@ const flareGun: Builder = (k) => {
   // wooden grip
   k.mk(k.boxGeo(0.045, 0.13, 0.06), k.P.wood, [0, -0.055, 0.04], [-0.26, 0, 0], g);
   k.mk(k.boxGeo(0.048, 0.02, 0.065), k.P.brass, [0, -0.11, 0.06], [-0.26, 0, 0], g);
+  // Underlug joins the barrel to the receiver.
+  k.mk(k.boxGeo(0.03, 0.022, 0.16), k.P.gunmetalLight, [0, 0.028, -0.14], [0, 0, 0], g);
   trigger(k, g, -0.01, -0.02, k.P.steel);
   k.arm(g, 1, [0.02, -0.11, 0.06], [0.55, -0.08, -0.08], 0.32);
   k.arm(g, -1, [-0.01, -0.13, 0.0], [0.7, 0.35, 0.35], 0.3);
@@ -524,8 +536,8 @@ const distortion: Builder = (k) => {
   g.add(magGroup);
   k.mk(k.boxGeo(0.05, 0.12, 0.058), k.P.purpleDark, [0, -0.06, -0.02], [-0.24, 0, 0], g);
   trigger(k, g, -0.055, -0.02, k.P.purple);
-  k.mk(k.boxGeo(0.055, 0.09, 0.1), k.P.purple, [0, 0.0, 0.15], [0.03, 0, 0], g);
-  buttPad(k, g, 0.2, 0.09, k.P.purple, k.P.black);
+  k.mk(k.boxGeo(0.055, 0.09, 0.12), k.P.purple, [0, 0.0, 0.12], [0.03, 0, 0], g);
+  buttPad(k, g, 0.17, 0.09, k.P.purple, k.P.black);
   k.arm(g, 1, [0.02, -0.11, 0.01], [0.55, -0.08, -0.08], 0.32);
   k.arm(g, -1, [-0.01, -0.11, -0.13], [0.7, 0.3, 0.3], 0.3);
   return {
@@ -866,36 +878,44 @@ const slingshot: Builder = (k) => {
 const wildcat: Builder = (k) => {
   const g = new THREE.Group();
   g.name = 'vm-wildcat';
-  k.mk(k.boxGeo(0.068, 0.085, 0.24), k.P.ceramicShade, [0, 0.035, -0.06], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.058, 0.02, 0.22), k.P.black, [0, 0.083, -0.06], [0, 0, 0], g);
-  // Red side plates: the Wildcat's colour break.
-  k.mk(k.boxGeo(0.006, 0.042, 0.2), k.P.red, [0.037, 0.038, -0.07], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.006, 0.042, 0.2), k.P.red, [-0.037, 0.038, -0.07], [0, 0, 0], g);
-  rail(k, g, 0.095, -0.07, 0.12, 4, k.P.gunmetal);
-  k.mk(k.cylGeo(0.013, 0.014, 0.15, 8), k.P.steel, [0, 0.045, -0.225], [Math.PI / 2, 0, 0], g);
-  k.mk(k.cylGeo(0.022, 0.022, 0.04, 8), k.P.black, [0, 0.045, -0.31], [Math.PI / 2, 0, 0], g);
+  // One receiver from the stock hinge to the barrel nut, with the red side
+  // plates flush to the body instead of thin fins.
+  k.mk(k.boxGeo(0.078, 0.1, 0.3), k.P.ceramicShade, [0, 0.035, -0.07], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.082, 0.03, 0.28), k.P.black, [0, 0.098, -0.07], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.086, 0.05, 0.2), k.P.red, [0, 0.04, -0.08], [0, 0, 0], g);
+  // Barrel enters the receiver and a nut covers the joint.
+  k.mk(k.cylGeo(0.014, 0.015, 0.17, 10), k.P.steel, [0, 0.045, -0.29], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.024, 0.024, 0.035, 10), k.P.black, [0, 0.045, -0.215], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.021, 0.021, 0.035, 10), k.P.black, [0, 0.045, -0.365], [Math.PI / 2, 0, 0], g);
+  // Handguard wraps the barrel.
+  k.mk(k.boxGeo(0.07, 0.075, 0.12), k.P.black, [0, 0.04, -0.25], [0, 0, 0], g);
+  // Mag well + mag.
   const mag = new THREE.Group();
   mag.position.set(0, -0.03, -0.07);
-  k.mk(k.boxGeo(0.04, 0.13, 0.055), k.P.gunmetal, [0, -0.05, 0], [0.06, 0, 0], mag);
-  k.mk(k.boxGeo(0.042, 0.02, 0.058), k.P.black, [0, -0.12, -0.01], [0.2, 0, 0], mag);
+  k.mk(k.boxGeo(0.05, 0.07, 0.075), k.P.gunmetal, [0, 0, 0], [0, 0, 0], mag);
+  k.mk(k.boxGeo(0.042, 0.14, 0.058), k.P.gunmetal, [0, -0.085, -0.005], [0.06, 0, 0], mag);
+  k.mk(k.boxGeo(0.045, 0.022, 0.06), k.P.black, [0, -0.15, -0.012], [0.2, 0, 0], mag);
   g.add(mag);
-  k.mk(k.boxGeo(0.05, 0.1, 0.05), k.P.black, [0, -0.06, 0.04], [-0.26, 0, 0], g);
-  // Folded wire stock, made from thin tubes.
-  for (const side of [-1, 1]) k.mk(k.boxGeo(0.014, 0.014, 0.19), k.P.steel, [side * 0.028, 0.03, 0.11], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.045, 0.06, 0.07), k.P.gunmetal, [0, 0.03, 0.015], [0, 0, 0], g);
-  k.mk(k.boxGeo(0.07, 0.05, 0.014), k.P.steel, [0, 0.03, 0.205], [0, 0, 0], g);
+  // Grip enters the body.
+  k.mk(k.boxGeo(0.05, 0.12, 0.055), k.P.black, [0, -0.06, 0.035], [-0.26, 0, 0], g);
+  // Folding stock starts inside the receiver.
+  k.mk(k.boxGeo(0.06, 0.07, 0.09), k.P.gunmetal, [0, 0.03, 0.03], [0, 0, 0], g);
+  for (const side of [-1, 1]) k.mk(k.boxGeo(0.015, 0.015, 0.19), k.P.steel, [side * 0.029, 0.03, 0.15], [0, 0, 0], g);
+  k.mk(k.boxGeo(0.072, 0.055, 0.016), k.P.steel, [0, 0.03, 0.255], [0, 0, 0], g);
   trigger(k, g, -0.012, -0.045, k.P.gunmetal);
+  rail(k, g, 0.11, -0.08, 0.14, 4, k.P.gunmetal);
+  k.mk(k.boxGeo(0.008, 0.028, 0.008), k.P.black, [0, 0.127, -0.3], [0, 0, 0], g);
   k.arm(g, 1, [0.015, -0.11, 0.05], [0.55, -0.08, -0.08], 0.32);
   k.arm(g, -1, [-0.005, -0.02, -0.19], [0.72, 0.24, 0.32], 0.3);
   return {
     group: g,
     isMelee: false,
     canAds: true,
-    sight: new THREE.Vector3(0, 0.11, -0.07),
-    muzzle: new THREE.Vector3(0, 0.045, -0.33),
-    eject: new THREE.Vector3(0.04, 0.06, -0.02),
+    sight: new THREE.Vector3(0, 0.125, -0.08),
+    muzzle: new THREE.Vector3(0, 0.045, -0.39),
+    eject: new THREE.Vector3(0.044, 0.06, -0.05),
     mag: { obj: mag, base: mag.position.clone() },
-    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.34), 0.18),
+    flash: k.makeFlash(g, new THREE.Vector3(0, 0.045, -0.4), 0.18),
   };
 };
 
@@ -966,8 +986,8 @@ const permafrost: Builder = (k) => {
   // weapon in silhouette and not just a white SMG.
   for (let i = 0; i < 4; i++) k.mk(k.boxGeo(0.095, 0.008, 0.032), k.P.ceramicShade, [0, 0.088, -0.06 - i * 0.06], [0, 0, 0], g);
   k.mk(k.octaGeo(0.065), k.P.glass, [0, -0.045, -0.12], [0.3, 0.5, 0], g);
-  k.mk(k.cylGeo(0.05, 0.04, 0.05, 10), k.P.steel, [0, 0.06, -0.35], [Math.PI / 2, 0, 0], g);
-  k.mk(k.cylGeo(0.042, 0.042, 0.012, 10), k.P.lens, [0, 0.06, -0.38], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.05, 0.04, 0.06, 10), k.P.steel, [0, 0.06, -0.33], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.042, 0.042, 0.012, 10), k.P.lens, [0, 0.06, -0.36], [Math.PI / 2, 0, 0], g);
   // Coolant cell under the barrel.
   const mag = new THREE.Group();
   mag.position.set(0, -0.02, -0.12);
@@ -975,7 +995,7 @@ const permafrost: Builder = (k) => {
   k.mk(k.boxGeo(0.045, 0.018, 0.1), k.P.cyan, [0, -0.05, 0], [0, 0, 0], mag);
   g.add(mag);
   k.mk(k.boxGeo(0.055, 0.1, 0.055), k.P.black, [0, -0.06, 0.03], [-0.24, 0, 0], g);
-  buttPad(k, g, 0.17, 0.08, k.P.ceramicShade, k.P.black);
+  buttPad(k, g, 0.14, 0.08, k.P.ceramicShade, k.P.black);
   k.arm(g, 1, [0.01, -0.11, 0.05], [0.55, -0.08, -0.08], 0.32);
   k.arm(g, -1, [-0.005, -0.03, -0.25], [0.72, 0.24, 0.32], 0.3);
   return {
@@ -1137,6 +1157,9 @@ const riotShield: Builder = (k) => {
   k.mk(k.boxGeo(0.16, 0.1, 0.02), k.P.glass, [0, 0.08, -0.2], [0.06, 0, 0], g);
   k.mk(k.boxGeo(0.02, 0.4, 0.045), k.P.cyan, [0, 0.02, -0.18], [0.06, 0, 0], g);
   k.mk(k.boxGeo(0.05, 0.14, 0.05), k.P.black, [0, -0.04, -0.06], [0, 0, 0], g);
+  // Bracket from the panel to the grip, so the shield is held, not levitated.
+  k.mk(k.boxGeo(0.07, 0.07, 0.14), k.P.gunmetal, [0, 0.0, -0.125], [0, 0, 0], g);
+  for (const side of [-1, 1]) k.mk(k.boxGeo(0.012, 0.09, 0.02), k.P.steel, [side * 0.055, 0.02, -0.11], [0, 0, 0], g);
   k.mk(k.torusGeo(0.04, 0.01, 4, 10), k.P.steel, [0, 0.02, -0.08], [0, Math.PI / 2, 0], g);
   k.arm(g, 1, [0, -0.04, 0.02], [0.45, -0.05, -0.05], 0.34);
   k.arm(g, -1, [-0.03, -0.1, -0.04], [0.6, 0.35, 0.4], 0.32);
@@ -1165,7 +1188,7 @@ const warHorn: Builder = (k) =>
         g,
       );
     }
-    k.mk(k.coneGeo(0.066, 0.09, 8), k.P.goldLight, [0.1, 0.14, -0.06], [0.9, 0, 0.9], g);
+    k.mk(k.coneGeo(0.066, 0.1, 8), k.P.goldLight, [0.062, 0.1, -0.075], [0.9, 0, 0.75], g);
     k.mk(k.cylGeo(0.016, 0.016, 0.04, 8), k.P.black, [-0.01, -0.06, 0.03], [0.4, 0, 0], g);
     k.mk(k.torusGeo(0.03, 0.006, 4, 10), k.P.gunmetal, [0.0, 0.0, 0.0], [Math.PI / 2, 0, 0], g);
     k.mk(k.boxGeo(0.02, 0.1, 0.02), k.P.olive, [0.02, -0.1, 0.02], [0.1, 0, 0.2], g);
@@ -1220,9 +1243,10 @@ const grappler: Builder = (k) => {
   // Cable spool on the left side.
   k.mk(k.cylGeo(0.055, 0.055, 0.05, 12), k.P.steel, [-0.06, 0.05, -0.03], [0, 0, Math.PI / 2], g);
   for (let i = 0; i < 3; i++) k.mk(k.torusGeo(0.045, 0.008, 4, 12), k.P.black, [-0.085 + i * 0.02, 0.05, -0.03], [0, Math.PI / 2, 0], g);
-  k.mk(k.cylGeo(0.018, 0.02, 0.18, 8), k.P.gunmetalLight, [0, 0.04, -0.22], [Math.PI / 2, 0, 0], g);
-  // Hook head: three prongs around a heavy tip.
-  k.mk(k.cylGeo(0.03, 0.026, 0.04, 8), k.P.brass, [0, 0.04, -0.31], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.018, 0.02, 0.2, 8), k.P.gunmetalLight, [0, 0.04, -0.23], [Math.PI / 2, 0, 0], g);
+  // Hook head: three prongs around a heavy tip, on a collar joined to the barrel.
+  k.mk(k.cylGeo(0.03, 0.026, 0.05, 8), k.P.brass, [0, 0.04, -0.32], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.034, 0.034, 0.02, 10), k.P.gunmetal, [0, 0.04, -0.345], [Math.PI / 2, 0, 0], g);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     k.mk(k.coneGeo(0.014, 0.09, 3), k.P.steel, [Math.cos(a) * 0.03, 0.04 + Math.sin(a) * 0.03, -0.35], [Math.PI / 2 + Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5], g);
@@ -1257,7 +1281,8 @@ const warper: Builder = (k) => {
     k.mk(k.boxGeo(0.01, 0.01, 0.09), k.P.purple, [Math.cos(a) * 0.05, 0.04 + Math.sin(a) * 0.05, -0.18], [0, 0, a], g);
   }
   k.mk(k.boxGeo(0.05, 0.1, 0.05), k.P.black, [0, -0.06, 0.02], [-0.24, 0, 0], g);
-  k.mk(k.cylGeo(0.02, 0.02, 0.06, 8), k.P.gunmetal, [0, 0.04, -0.02], [Math.PI / 2, 0, 0], g);
+  k.mk(k.cylGeo(0.022, 0.026, 0.1, 8), k.P.gunmetal, [0, 0.04, -0.1], [Math.PI / 2, 0, 0], g);
+  k.mk(k.torusGeo(0.03, 0.006, 4, 10), k.P.cyan, [0, 0.04, -0.14], [0, 0, 0], g);
   k.arm(g, 1, [0.01, -0.11, 0.04], [0.55, -0.08, -0.08], 0.32);
   k.arm(g, -1, [-0.03, -0.08, -0.01], [0.7, 0.26, 0.32], 0.3);
   return {

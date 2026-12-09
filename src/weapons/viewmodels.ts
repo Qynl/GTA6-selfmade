@@ -380,6 +380,22 @@ function octaGeo(r: number): THREE.BufferGeometry {
 
 type V3 = [number, number, number];
 
+/**
+ * Cached rounded box. The gun bodies are the largest surfaces on screen, so a
+ * softened edge on those volumes does more for the 'real gun' read than any
+ * number of thin add-on planks. Radius stays small so rails and panels still
+ * sit flush.
+ */
+const RB_CACHE = new Map<string, THREE.BufferGeometry>();
+function rbGeo(w: number, h: number, d: number, radius = 0.014): THREE.BufferGeometry {
+  const key = `${w}|${h}|${d}|${radius}`;
+  const cached = RB_CACHE.get(key);
+  if (cached) return cached;
+  const geo = new RoundedBoxGeometry(w, h, d, 2, Math.min(radius, w / 2.2, h / 2.2, d / 2.2));
+  RB_CACHE.set(key, geo);
+  return geo;
+}
+
 function mk(
   geo: THREE.BufferGeometry,
   mat: THREE.Material,
@@ -550,9 +566,16 @@ function buildAssault(): WeaponModel {
   mk(boxGeo(0.008, 0.017, 0.03), P.black, [-0.012, 0.148, -0.01], [0, 0, 0], group);
   mk(boxGeo(0.008, 0.017, 0.03), P.black, [0.012, 0.148, -0.01], [0, 0, 0], group);
 
-  // handguard + barrel shroud
-  mk(boxGeo(0.09, 0.095, 0.2), P.ceramic, [0, 0.035, -0.32], [0, 0, 0], group);
-  mk(boxGeo(0.05, 0.06, 0.16), P.gunmetalLight, [0, 0.075, -0.3], [0, 0, 0], group);
+  // Handguard and receiver share one colour and overlap, so the rifle reads
+  // as a single body instead of a white block bolted to a dark block.
+  mk(boxGeo(0.094, 0.1, 0.24), P.gunmetal, [0, 0.03, -0.3], [0, 0, 0], group);
+  mk(boxGeo(0.09, 0.085, 0.12), P.gunmetal, [0, 0.025, -0.24], [0, 0, 0], group);
+  mk(boxGeo(0.05, 0.055, 0.14), P.gunmetalLight, [0, 0.08, -0.3], [0, 0, 0], group);
+  // Slim ceramic side panel keeps the factory two-tone without splitting the
+  // silhouette into light and dark halves.
+  for (const side of [-1, 1]) {
+    mk(boxGeo(0.012, 0.05, 0.17), P.ceramic, [side * 0.049, 0.02, -0.3], [0, 0, 0], group);
+  }
   for (let i = 0; i < 3; i++) {
     mk(boxGeo(0.094, 0.012, 0.018), P.black, [0, 0.0, -0.27 - i * 0.045], [0, 0, 0], group);
   }
@@ -633,9 +656,10 @@ function buildSniper(): WeaponModel {
   const group = new THREE.Group();
   group.name = 'vm-sniper';
 
-  // receiver
-  mk(boxGeo(0.085, 0.1, 0.36), P.gunmetal, [0, 0.015, -0.1], [0, 0, 0], group);
-  mk(boxGeo(0.07, 0.03, 0.34), P.gunmetalLight, [0, 0.07, -0.11], [0, 0, 0], group);
+  // receiver: one rounded mass, with a bridge that grows into the handguard
+  mk(rbGeo(0.085, 0.1, 0.36, 0.018), P.gunmetal, [0, 0.015, -0.1], [0, 0, 0], group);
+  mk(rbGeo(0.07, 0.03, 0.34, 0.01), P.gunmetalLight, [0, 0.07, -0.11], [0, 0, 0], group);
+  mk(rbGeo(0.082, 0.092, 0.13, 0.02), P.gunmetal, [0, 0.02, -0.27], [0, 0, 0], group);
   // barrel
   mk(cylGeo(0.019, 0.023, 0.46, 12), P.gunmetal, [0, 0.045, -0.5], [Math.PI / 2, 0, 0], group);
   // Tank-brake: a squared block with three side ports, not a plain cap.
@@ -646,9 +670,9 @@ function buildSniper(): WeaponModel {
     }
   }
   mk(boxGeo(0.082, 0.026, 0.03), P.gunmetalLight, [0, 0.045, -0.72], [0, 0, 0], group);
-  // handguard
-  mk(boxGeo(0.075, 0.07, 0.26), P.gunmetalLight, [0, 0.02, -0.35], [0, 0, 0], group);
-  mk(boxGeo(0.082, 0.018, 0.24), P.black, [0, -0.012, -0.35], [0, 0, 0], group);
+  // handguard: rounded, overlapping both the receiver bridge and the barrel
+  mk(rbGeo(0.078, 0.075, 0.28, 0.022), P.gunmetalLight, [0, 0.025, -0.36], [0, 0, 0], group);
+  mk(rbGeo(0.082, 0.018, 0.24, 0.008), P.black, [0, -0.012, -0.36], [0, 0, 0], group);
   // folded bipod
   mk(cylGeo(0.008, 0.008, 0.22, 6), P.gunmetal, [-0.035, 0.005, -0.44], [0.5, 0, 0.25], group);
   mk(cylGeo(0.008, 0.008, 0.22, 6), P.gunmetal, [0.035, 0.005, -0.44], [0.5, 0, -0.25], group);
@@ -678,12 +702,12 @@ function buildSniper(): WeaponModel {
   const mag: MagRef = { obj: magGroup, base: magGroup.position.clone() };
 
   // grip + stock
-  mk(boxGeo(0.048, 0.13, 0.06), P.gunmetal, [0, -0.075, 0.04], [-0.28, 0, 0], group);
+  mk(rbGeo(0.05, 0.145, 0.065, 0.016), P.gunmetal, [0, -0.075, 0.045], [-0.28, 0, 0], group);
   mk(torusGeo(0.032, 0.006, 4, 10, Math.PI * 1.2), P.gunmetal, [0, -0.045, -0.025], [0, 0, -0.2], group);
   // wrist block + stock overlap the receiver (the old stock began 1 cm behind it)
   mk(boxGeo(0.052, 0.085, 0.09), P.gunmetal, [0, 0.0, 0.085], [0, 0, 0], group);
-  mk(boxGeo(0.06, 0.12, 0.24), P.gunmetalLight, [0, 0.0, 0.175], [0.03, 0, 0], group);
-  mk(boxGeo(0.062, 0.05, 0.09), P.black, [0, 0.072, 0.15], [0, 0, 0], group);
+  mk(rbGeo(0.06, 0.12, 0.24, 0.02), P.gunmetalLight, [0, 0.0, 0.175], [0.03, 0, 0], group);
+  mk(rbGeo(0.062, 0.05, 0.09, 0.012), P.black, [0, 0.072, 0.15], [0, 0, 0], group);
   mk(boxGeo(0.058, 0.12, 0.03), P.black, [0, -0.02, 0.3], [0, 0, 0], group);
   // sling loop
   mk(torusGeo(0.02, 0.005, 4, 8), P.gunmetal, [0, -0.06, 0.22], [0, Math.PI / 2, 0], group);
@@ -721,15 +745,16 @@ function buildShotgun(): WeaponModel {
   const group = new THREE.Group();
   group.name = 'vm-shotgun';
 
-  mk(boxGeo(0.095, 0.105, 0.28), P.gunmetal, [0, 0.01, -0.06], [0, 0, 0], group);
-  mk(boxGeo(0.1, 0.03, 0.24), P.ceramic, [0, 0.075, -0.08], [0, 0, 0], group);
+  mk(rbGeo(0.095, 0.105, 0.3, 0.02), P.gunmetal, [0, 0.01, -0.065], [0, 0, 0], group);
+  mk(rbGeo(0.1, 0.03, 0.26, 0.012), P.ceramic, [0, 0.075, -0.08], [0, 0, 0], group);
+  mk(rbGeo(0.09, 0.095, 0.1, 0.02), P.gunmetal, [0, 0.01, -0.19], [0, 0, 0], group);
   // barrel + tube
   mk(cylGeo(0.028, 0.03, 0.5, 12), P.gunmetal, [0, 0.045, -0.38], [Math.PI / 2, 0, 0], group);
   mk(cylGeo(0.032, 0.032, 0.035, 12), P.black, [0, 0.045, -0.625], [Math.PI / 2, 0, 0], group);
   mk(cylGeo(0.021, 0.021, 0.42, 10), P.gunmetalLight, [0, -0.005, -0.36], [Math.PI / 2, 0, 0], group);
   mk(cylGeo(0.024, 0.024, 0.03, 10), P.black, [0, -0.005, -0.575], [Math.PI / 2, 0, 0], group);
   // pump: wraps the barrel and the tube so it cannot read as a loose block
-  mk(boxGeo(0.09, 0.092, 0.16), P.black, [0, 0.014, -0.33], [0, 0, 0], group);
+  mk(rbGeo(0.092, 0.1, 0.17, 0.026), P.black, [0, 0.012, -0.33], [0, 0, 0], group);
   for (let i = 0; i < 4; i++) {
     mk(boxGeo(0.094, 0.01, 0.016), P.gunmetalLight, [0, 0.014, -0.27 - i * 0.04], [0, 0, 0], group);
   }
@@ -747,12 +772,12 @@ function buildShotgun(): WeaponModel {
   group.add(magGroup);
 
   // grip + stock
-  mk(boxGeo(0.05, 0.14, 0.065), P.wood, [0, -0.075, 0.06], [-0.3, 0, 0], group);
+  mk(rbGeo(0.052, 0.15, 0.07, 0.018), P.wood, [0, -0.075, 0.06], [-0.3, 0, 0], group);
   mk(torusGeo(0.032, 0.007, 4, 10, Math.PI * 1.2), P.gunmetal, [0, -0.04, -0.015], [0, 0, -0.2], group);
   // wrist block joins the receiver to the stock with no daylight between them
-  mk(boxGeo(0.064, 0.09, 0.09), P.wood, [0, -0.012, 0.095], [0.04, 0, 0], group);
-  mk(boxGeo(0.07, 0.11, 0.24), P.wood, [0, -0.01, 0.185], [0.08, 0, 0], group);
-  mk(boxGeo(0.072, 0.04, 0.18), P.gunmetalLight, [0, 0.04, 0.2], [0.08, 0, 0], group);
+  mk(rbGeo(0.066, 0.095, 0.11, 0.02), P.wood, [0, -0.012, 0.1], [0.04, 0, 0], group);
+  mk(rbGeo(0.07, 0.11, 0.24, 0.022), P.wood, [0, -0.01, 0.185], [0.08, 0, 0], group);
+  mk(rbGeo(0.072, 0.04, 0.18, 0.012), P.gunmetalLight, [0, 0.04, 0.2], [0.08, 0, 0], group);
   mk(boxGeo(0.074, 0.13, 0.035), P.black, [0, -0.035, 0.315], [0, 0, 0], group);
 
   // Detail pass: vented rib, heat-shield band and a real trigger guard.
@@ -809,9 +834,9 @@ function buildBurst(): WeaponModel {
   // grip + stock
   mk(boxGeo(0.05, 0.135, 0.062), P.gunmetal, [0, -0.08, 0.05], [-0.3, 0, 0], group);
   mk(torusGeo(0.032, 0.006, 4, 10, Math.PI * 1.2), P.gunmetal, [0, -0.045, -0.02], [0, 0, -0.2], group);
-  mk(boxGeo(0.055, 0.1, 0.18), P.ceramic, [0, 0.0, 0.17], [0.03, 0, 0], group);
-  mk(boxGeo(0.058, 0.035, 0.05), P.cyan, [0, 0.055, 0.13], [0, 0, 0], group);
-  mk(boxGeo(0.056, 0.11, 0.03), P.gunmetal, [0, -0.01, 0.26], [0, 0, 0], group);
+  mk(boxGeo(0.055, 0.1, 0.2), P.ceramic, [0, 0.0, 0.15], [0.03, 0, 0], group);
+  mk(boxGeo(0.058, 0.035, 0.05), P.cyan, [0, 0.055, 0.11], [0, 0, 0], group);
+  mk(boxGeo(0.056, 0.11, 0.03), P.gunmetal, [0, -0.01, 0.25], [0, 0, 0], group);
 
   // Detail pass: magwell shoulder, side vents, charging handle and butt pad.
   mk(boxGeo(0.098, 0.026, 0.048), P.ceramicShade, [0, -0.048, -0.1], [0, 0, 0], group);
@@ -842,9 +867,12 @@ function buildHandgun(): WeaponModel {
   const group = new THREE.Group();
   group.name = 'vm-handgun';
 
-  mk(boxGeo(0.042, 0.058, 0.2), P.ceramic, [0, 0.05, -0.07], [0, 0, 0], group);
-  mk(boxGeo(0.044, 0.024, 0.19), P.gunmetal, [0, 0.086, -0.075], [0, 0, 0], group);
-  mk(boxGeo(0.036, 0.03, 0.17), P.gunmetalLight, [0, 0.033, -0.075], [0, 0, 0], group);
+  mk(rbGeo(0.042, 0.058, 0.2, 0.012), P.ceramic, [0, 0.05, -0.07], [0, 0, 0], group);
+  mk(rbGeo(0.044, 0.024, 0.19, 0.008), P.gunmetal, [0, 0.086, -0.075], [0, 0, 0], group);
+  // One frame rail runs from the trigger guard to the compensator so the
+  // slide, grip and muzzle are joined underneath.
+  mk(rbGeo(0.04, 0.05, 0.19, 0.012), P.gunmetal, [0, 0.012, -0.085], [0, 0, 0], group);
+  mk(rbGeo(0.036, 0.03, 0.17, 0.008), P.gunmetalLight, [0, 0.033, -0.075], [0, 0, 0], group);
   mk(cylGeo(0.011, 0.011, 0.03, 8), P.steel, [0, 0.05, -0.175], [Math.PI / 2, 0, 0], group);
   // sights
   mk(boxGeo(0.008, 0.012, 0.008), P.black, [0, 0.102, -0.155], [0, 0, 0], group);
@@ -854,7 +882,7 @@ function buildHandgun(): WeaponModel {
     mk(boxGeo(0.045, 0.03, 0.006), P.gunmetalLight, [0, 0.062, 0.01 + i * 0.012], [0, 0, 0], group);
   }
   // grip
-  mk(boxGeo(0.04, 0.135, 0.062), P.gunmetal, [0, -0.055, 0.035], [-0.22, 0, 0], group);
+  mk(rbGeo(0.042, 0.14, 0.066, 0.014), P.gunmetal, [0, -0.055, 0.035], [-0.22, 0, 0], group);
   for (let i = 0; i < 4; i++) {
     mk(boxGeo(0.042, 0.008, 0.05), P.black, [0, -0.03 - i * 0.025, 0.042], [-0.22, 0, 0], group);
   }
@@ -870,7 +898,7 @@ function buildHandgun(): WeaponModel {
   for (let i = 0; i < 4; i++) mk(boxGeo(0.045, 0.022, 0.005), P.gunmetalLight, [0, 0.062, -0.15 + i * 0.01], [0, 0, 0], group);
   mk(boxGeo(0.012, 0.012, 0.03), P.steel, [0.024, 0.075, -0.02], [0, 0, 0], group);
   // Compensator + ported barrel: the handgun reads as a custom race pistol.
-  mk(boxGeo(0.052, 0.05, 0.075), P.gunmetal, [0, 0.05, -0.215], [0, 0, 0], group);
+  mk(rbGeo(0.052, 0.05, 0.08, 0.01), P.gunmetal, [0, 0.05, -0.212], [0, 0, 0], group);
   for (let i = 0; i < 3; i++) mk(boxGeo(0.032, 0.008, 0.014), P.red, [0, 0.077, -0.2 - i * 0.02], [0, 0, 0], group);
   mk(boxGeo(0.045, 0.014, 0.04), P.gunmetalLight, [0, 0.045, -0.215], [0, 0, 0], group);
   // Red-dot mount and lens.
@@ -899,9 +927,11 @@ function buildRevolver(): WeaponModel {
   const group = new THREE.Group();
   group.name = 'vm-revolver';
 
-  mk(boxGeo(0.04, 0.07, 0.16), P.gunmetal, [0, 0.04, -0.02], [0, 0, 0], group);
+  mk(rbGeo(0.042, 0.072, 0.16, 0.012), P.gunmetal, [0, 0.04, -0.02], [0, 0, 0], group);
+  // top strap over the cylinder: frame and barrel become one piece
+  mk(rbGeo(0.044, 0.03, 0.17, 0.01), P.gunmetal, [0, 0.095, 0.005], [0, 0, 0], group);
   // barrel
-  mk(boxGeo(0.038, 0.045, 0.2), P.steel, [0, 0.055, -0.2], [0, 0, 0], group);
+  mk(rbGeo(0.038, 0.048, 0.2, 0.01), P.steel, [0, 0.055, -0.2], [0, 0, 0], group);
   mk(boxGeo(0.024, 0.02, 0.19), P.gunmetalLight, [0, 0.03, -0.2], [0, 0, 0], group);
   mk(cylGeo(0.012, 0.012, 0.015, 8), P.black, [0, 0.065, -0.305], [Math.PI / 2, 0, 0], group);
   mk(boxGeo(0.01, 0.02, 0.012), P.goldLight, [0, 0.086, -0.295], [0, 0, 0], group);
@@ -919,7 +949,7 @@ function buildRevolver(): WeaponModel {
   // hammer
   mk(boxGeo(0.022, 0.04, 0.03), P.gunmetal, [0, 0.085, 0.1], [-0.5, 0, 0], group);
   // grip
-  mk(boxGeo(0.042, 0.14, 0.065), P.wood, [0, -0.055, 0.085], [-0.32, 0, 0], group);
+  mk(rbGeo(0.044, 0.145, 0.068, 0.016), P.wood, [0, -0.055, 0.085], [-0.32, 0, 0], group);
   mk(boxGeo(0.046, 0.02, 0.07), P.brass, [0, -0.12, 0.105], [-0.32, 0, 0], group);
   mk(torusGeo(0.026, 0.006, 4, 10, Math.PI * 1.15), P.gunmetal, [0, -0.01, 0.005], [0, 0, -0.2], group);
   // trigger
@@ -955,7 +985,7 @@ function buildGauntlet(): { group: THREE.Group; claws: THREE.Mesh[] } {
   mk(boxGeo(0.135, 0.035, 0.05), P.armShade, [0, 0.02, 0.02], [0.06, 0, 0], g);
 
   // gauntlet
-  mk(boxGeo(0.155, 0.17, 0.17), P.purple, [0, 0.03, -0.06], [-0.15, 0, 0], g);
+  mk(rbGeo(0.155, 0.17, 0.17, 0.022), P.purple, [0, 0.03, -0.06], [-0.15, 0, 0], g);
   mk(boxGeo(0.16, 0.045, 0.15), P.purpleDark, [0, -0.04, -0.07], [-0.15, 0, 0], g);
   // webbing straps
   mk(boxGeo(0.17, 0.03, 0.02), P.black, [0, 0.09, -0.1], [-0.15, 0, 0], g);
@@ -1011,14 +1041,15 @@ function buildKnife(): WeaponModel {
   group.name = 'vm-knife';
 
   // right hand / grip
-  mk(boxGeo(0.038, 0.05, 0.14), P.black, [0, 0, 0], [0, 0, 0], group);
-  mk(boxGeo(0.045, 0.055, 0.02), P.gunmetalLight, [0, 0, -0.07], [0, 0, 0], group);
+  mk(rbGeo(0.04, 0.052, 0.14, 0.012), P.black, [0, 0, 0], [0, 0, 0], group);
+  // bolster joins the handle, guard and blade root
+  mk(rbGeo(0.052, 0.056, 0.05, 0.01), P.gunmetalLight, [0, 0, -0.08], [0, 0, 0], group);
   // guard
-  mk(boxGeo(0.11, 0.016, 0.022), P.steel, [0, 0, -0.085], [0, 0, 0], group);
+  mk(rbGeo(0.11, 0.018, 0.026, 0.008), P.steel, [0, 0, -0.09], [0, 0, 0], group);
   // Blade: a real flat-ground blade with a spine. The old 8 mm sheet almost
   // vanished edge-on in first person.
-  mk(boxGeo(0.042, 0.026, 0.28), P.steel, [0, 0.004, -0.23], [0, 0, 0], group);
-  mk(boxGeo(0.046, 0.012, 0.2), P.ceramicShade, [0, 0.019, -0.2], [0, 0, 0], group);
+  mk(rbGeo(0.042, 0.026, 0.28, 0.007), P.steel, [0, 0.004, -0.23], [0, 0, 0], group);
+  mk(rbGeo(0.046, 0.012, 0.2, 0.005), P.ceramicShade, [0, 0.019, -0.2], [0, 0, 0], group);
   mk(boxGeo(0.008, 0.006, 0.24), P.ceramic, [0.017, 0.004, -0.22], [0, 0, 0], group);
   mk(coneGeo(0.022, 0.09, 4), P.steel, [0, 0.004, -0.4], [Math.PI / 2, 0, 0], group);
   // serrations
@@ -1054,8 +1085,9 @@ function buildGrenade(): WeaponModel {
   // bands
   mk(cylGeo(0.064, 0.064, 0.016, 12), P.gunmetal, [0, 0.022, 0], [0, 0, 0], nade);
   mk(cylGeo(0.064, 0.064, 0.016, 12), P.gunmetal, [0, -0.022, 0], [0, 0, 0], nade);
-  // top cap + lever
-  mk(cylGeo(0.03, 0.034, 0.03, 10), P.gunmetalLight, [0, 0.065, 0], [0, 0, 0], nade);
+  // neck joins the body to the fuse cap, then the cap and lever
+  mk(cylGeo(0.03, 0.038, 0.03, 12), P.gunmetalLight, [0, 0.055, 0], [0, 0, 0], nade);
+  mk(cylGeo(0.03, 0.034, 0.03, 10), P.gunmetalLight, [0, 0.075, 0], [0, 0, 0], nade);
   mk(boxGeo(0.018, 0.005, 0.09), P.steel, [0.02, 0.075, -0.03], [0.1, 0, 0], nade);
   mk(torusGeo(0.022, 0.004, 4, 10), P.brass, [0.035, 0.08, 0.005], [Math.PI / 2, 0, 0], nade);
   // grip texture
@@ -1089,8 +1121,8 @@ function buildEnergy(): WeaponModel {
     g.scale.setScalar(0.76);
     g.rotation.z = -side * 0.05;
     // Purple slide with a glowing energy rail on top.
-    mk(boxGeo(0.05, 0.062, 0.24), P.purple, [0, 0.055, -0.06], [0, 0, 0], g);
-    mk(boxGeo(0.052, 0.018, 0.225), P.violetGlow, [0, 0.092, -0.06], [0, 0, 0], g);
+    mk(rbGeo(0.05, 0.062, 0.24, 0.012), P.purple, [0, 0.055, -0.06], [0, 0, 0], g);
+    mk(rbGeo(0.052, 0.018, 0.225, 0.008), P.violetGlow, [0, 0.092, -0.06], [0, 0, 0], g);
     mk(boxGeo(0.03, 0.03, 0.05), P.purpleDark, [0, 0.032, -0.19], [0, 0, 0], g);
     mk(cylGeo(0.014, 0.012, 0.035, 8), P.cyan, [0, 0.06, -0.205], [Math.PI / 2, 0, 0], g);
     // Glowing side rails + rear charge plate make the silhouette read as a
@@ -1102,7 +1134,7 @@ function buildEnergy(): WeaponModel {
     mk(boxGeo(0.022, 0.012, 0.006), P.cyan, [0, 0.062, 0.06], [0, 0, 0], g);
     mk(torusGeo(0.018, 0.004, 4, 8, Math.PI * 1.2), P.violetGlow, [0, 0.06, -0.195], [Math.PI / 2, 0, 0], g);
     // Grip with an exposed cyan cell.
-    mk(boxGeo(0.045, 0.14, 0.062), P.purpleDark, [0, -0.06, 0.04], [-0.22, 0, 0], g);
+    mk(rbGeo(0.046, 0.145, 0.066, 0.014), P.purpleDark, [0, -0.06, 0.04], [-0.22, 0, 0], g);
     mk(boxGeo(0.03, 0.055, 0.05), P.cyan, [0, -0.045, 0.075], [-0.22, 0, 0], g);
     // Sights.
     mk(boxGeo(0.008, 0.014, 0.008), P.cyan, [0, 0.112, -0.145], [0, 0, 0], g);
@@ -3095,16 +3127,22 @@ export function createViewmodel(): ViewmodelAPI {
       // stay on the panels and hardware, and the trims glow. Mapping every
       // surface to the darkest palette tone made 208 finishes read as one
       // black rifle with a coloured stripe.
-      P.black.color.copy(shade).lerp(black, 0.7);
-      P.gunmetal.color.setHex(palette.gold);
-      P.gunmetalLight.color.setHex(palette.goldLight);
-      P.purple.color.setHex(palette.glow);
-      P.purpleDark.color.setHex(palette.goldDark);
-      P.olive.color.copy(shade).lerp(black, 0.28);
-      P.wood.color.setHex(palette.goldDark);
-      P.brass.color.setHex(palette.goldLight);
+      // One coherent two-tone: the skin's body colour on the large volumes, a
+      // dark blend on hardware, and the accent only on trim. Painting every
+      // part a different bright tone is what made skinned guns read as a pile
+      // of separate blocks.
+      const body = new THREE.Color(palette.ceramic);
+      const panel = new THREE.Color(palette.ceramicShade);
+      P.black.color.copy(black).lerp(panel, 0.18);
+      P.gunmetal.color.copy(body).lerp(panel, 0.5);
+      P.gunmetalLight.color.copy(body).lerp(new THREE.Color(0xffffff), 0.18);
+      P.purple.color.copy(panel).lerp(body, 0.4);
+      P.purpleDark.color.copy(panel).lerp(black, 0.3);
+      P.olive.color.copy(panel).lerp(black, 0.2);
+      P.wood.color.copy(panel).lerp(body, 0.3);
+      P.brass.color.copy(body).lerp(new THREE.Color(palette.goldLight), 0.55);
       P.glass.color.setHex(palette.glow);
-      P.gold.color.setHex(palette.glow);
+      P.gold.color.setHex(palette.gold);
       P.goldLight.color.setHex(palette.goldLight);
       P.goldDark.color.setHex(palette.goldDark);
     }
@@ -3150,9 +3188,11 @@ export function createViewmodel(): ViewmodelAPI {
     if (map) {
       // Per-skin offset and angle: two skins with the same motif no longer
       // show the pattern in exactly the same place.
-      map.offset.set((seed % 5) * 0.09, (seed % 7) * 0.06);
-      map.repeat.set(2.2 + (seed % 3) * 0.35, 1.5 + (seed % 4) * 0.2);
-      map.rotation = (seed % 9) * 0.045;
+      map.offset.set((seed % 5) * 0.05, (seed % 7) * 0.04);
+      // One motif per part face, not three: a 2.5x repeat turned every box
+      // into its own striped plank.
+      map.repeat.set(0.95 + (seed % 3) * 0.12, 0.85 + (seed % 4) * 0.1);
+      map.rotation = (seed % 7) * 0.03;
       map.center.set(0.5, 0.5);
     }
     if (emissive && map) {
@@ -3161,9 +3201,9 @@ export function createViewmodel(): ViewmodelAPI {
       emissive.rotation = map.rotation;
       emissive.center.copy(map.center);
     }
-    // Cover the whole gun, not just the receiver. Wood, steel and brass parts
-    // were left flat, which made revolver, shotgun and bow skins look plain.
-    for (const material of [P.ceramic, P.ceramicShade, P.gunmetal, P.gunmetalLight, P.black, P.steel, P.wood, P.brass, P.olive, P.purple, P.purpleDark]) {
+    // Paint the large volumes only. Hardware (black, steel, brass) stays clean
+    // so the finish reads as paint on a gun, not as stripes on every screw.
+    for (const material of [P.ceramic, P.ceramicShade, P.gunmetal, P.gunmetalLight, P.wood, P.olive, P.purple, P.purpleDark]) {
       material.map = map;
       material.emissiveMap = emissive;
       if (emissive) {
@@ -3178,6 +3218,17 @@ export function createViewmodel(): ViewmodelAPI {
         material.emissiveIntensity = original?.intensity ?? 0;
         delete material.userData.glowBase;
       }
+      material.needsUpdate = true;
+    }
+    // Hardware that is not painted keeps the factory finish and must not keep
+    // a map from the previous skin.
+    for (const material of [P.black, P.steel, P.brass]) {
+      material.map = null;
+      material.emissiveMap = null;
+      const original = FACTORY_EMISSIVE.get(material);
+      material.emissive.setHex(original?.color ?? 0x000000);
+      material.emissiveIntensity = original?.intensity ?? 0;
+      delete material.userData.glowBase;
       material.needsUpdate = true;
     }
   }
@@ -3320,9 +3371,9 @@ export function createShowcaseModel(id: WeaponId, skin: SkinDef, wrap?: WrapDef)
   const seed = hashSkinId(skin.id);
   const baseMap = finish !== 'none' ? skinFinishTexture(finish, skin.id) : null;
   if (baseMap) {
-    const map = baseMap.clone();
-    map.needsUpdate = true;
-    map.repeat.set(2.2 + (seed % 3) * 0.35, 1.5 + (seed % 4) * 0.2);
+          const map = baseMap.clone();
+      map.needsUpdate = true;
+      map.repeat.set(0.95 + (seed % 3) * 0.12, 0.85 + (seed % 4) * 0.1);
     map.offset.set((seed % 5) * 0.09, (seed % 7) * 0.06);
     map.rotation = (seed % 9) * 0.045;
     map.center.set(0.5, 0.5);
