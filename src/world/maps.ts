@@ -414,7 +414,7 @@ function car(out: BoxDef[], x: number, z: number, rot: number, bodyMat: MatKind)
 /* CROSSROADS                                                                 */
 /* -------------------------------------------------------------------------- */
 
-const CROSS_HALF = 22;
+const CROSS_HALF = 27;
 
 export function crossroadsLayout(): BoxDef[] {
   const out: BoxDef[] = [];
@@ -506,6 +506,22 @@ export function crossroadsLayout(): BoxDef[] {
       block(out, cx + sx * 1.8, cz + sz * 2.4, 2.4, 1.5, 1.1, 'metal', 6.4);
       block(out, cx - sx * 2.8, cz - sz * 2.6, 1.4, 1.4, 1.2, 'arenaDark', 6.4);
       block(out, cx - sx * 2.8, cz - sz * 2.6, 1.5, 1.5, 0.08, 'trim', 7.6, { collide: false });
+    }
+  }
+
+  // Outer city blocks: four more buildings in the new ring between the old
+  // corner shops and the hedge. They give the map a second street loop, extra
+  // doorways to fight through and rooftop cover, without walling off the roads.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const ox = sx * 22.4;
+      const oz = sz * 22.4;
+      building(out, ox, oz, 7.2, 7.2, 5.0, sz > 0 ? 'brick' : 'stone', sz > 0 ? 'north' : 'south', 'roof');
+      // Low planter and a tree on the corner facing the road, so the new ring
+      // has cover at ground level as well.
+      block(out, ox - sx * 4.4, oz, 1.6, 3.2, 0.9, 'stone');
+      block(out, ox - sx * 4.4, oz, 1.3, 2.9, 0.25, 'grass', 0.9, { collide: false });
+      tree(out, ox - sx * 4.4, oz + sz * 2.6, 0.68);
     }
   }
 
@@ -612,7 +628,7 @@ export function crossroadsLayout(): BoxDef[] {
   }
   // Map billboard on the north edge, facing the south spawn. The panel is a
   // decor sign; the frame and posts are real collision.
-  billboardFrame(out, -9.0, 21.3, 9.0);
+  billboardFrame(out, -9.0, 26.3, 9.0);
 
   return out;
 }
@@ -621,8 +637,8 @@ export function crossroadsLayout(): BoxDef[] {
 /* DOCKS                                                                      */
 /* -------------------------------------------------------------------------- */
 
-const DOCK_HALF_X = 21;
-const DOCK_HALF_Z = 16;
+const DOCK_HALF_X = 25;
+const DOCK_HALF_Z = 20;
 
 export function docksLayout(): BoxDef[] {
   const out: BoxDef[] = [];
@@ -1048,9 +1064,9 @@ export const CROSSROADS_SPEC: MapSpec = {
     difficulty: 'Easy',
     accent: '#7fd06a',
     layout: crossroadsLayout(),
-    spawn: [0, 0.02, -18.6],
+    spawn: [0, 0.02, -23.4],
     spawnYaw: Math.PI,
-    opponentSpawn: [0, 0.02, 18.6],
+    opponentSpawn: [0, 0.02, 23.4],
     opponentYaw: 0,
     botSpawns: [
       [0, 0, 12.4],
@@ -1063,6 +1079,10 @@ export const CROSSROADS_SPEC: MapSpec = {
       [4.6, 0, -17.2],
       [-18.0, 0, 8.0],
       [18.0, 0, -8.0],
+      [-22.6, 0, -8.0],
+      [22.6, 0, 8.0],
+      [-22.6, 0, 8.0],
+      [22.6, 0, -8.0],
     ],
     botBounds: { min: [-CROSS_HALF + 1, 0, -CROSS_HALF + 1], max: [CROSS_HALF - 1, 9, CROSS_HALF - 1] },
     decor: (group) => {
@@ -1073,7 +1093,7 @@ export const CROSSROADS_SPEC: MapSpec = {
         { pos: [-40, 6, 42], size: [16, 12, 16], color: 0x9c5246 },
         { pos: [44, 3, -18], size: [14, 5, 10], color: 0x6f8f5a },
       ]);
-      addSign(group, 'CROSSROADS', 'DOWNTOWN · 03', -9.0, 5.45, 21.25, Math.PI, 9.0, 4.4, '#111722', '#7fd06a');
+      addSign(group, 'CROSSROADS', 'DOWNTOWN · 03', -9.0, 5.45, 26.25, Math.PI, 9.0, 4.4, '#111722', '#7fd06a');
       addThemeLights(group, 0xd9e8ff, 0x596a4a, [
         [-9.6, 4.8, -9.6, 26, 0xffd9a0],
         [9.6, 4.8, 9.6, 26, 0xffd9a0],
@@ -1090,9 +1110,9 @@ export const DOCKS_SPEC: MapSpec = {
     difficulty: 'Medium',
     accent: '#54c8e8',
     layout: docksLayout(),
-    spawn: [0, 0.02, -13.6],
+    spawn: [0, 0.02, -17.4],
     spawnYaw: Math.PI,
-    opponentSpawn: [0, 0.02, 13.6],
+    opponentSpawn: [0, 0.02, 17.4],
     opponentYaw: 0,
     botSpawns: [
       [0, 0, 9.0],

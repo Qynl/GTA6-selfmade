@@ -2228,18 +2228,12 @@ function decorateModel(model: WeaponModel, id: WeaponId, skin: SkinDef): void {
     return;
   }
   if (!model.cosmetic) return;
+  // Finishes are paint, not bolt-on props. The old per-skin frames, sights,
+  // muzzle devices, charms and shells were separate boxes laid over the gun;
+  // from the first-person angle they read as coloured planks stuck to it. The
+  // skin palette and finish map below still repaint the whole weapon, so every
+  // finish keeps its identity without adding a single loose part.
   clearCosmetic(model.cosmetic);
-  // Route by family, not by the two legacy ids: every new melee weapon must get
-  // blade hardware, and every throwable must get shell hardware. Anchors are
-  // measured after the clear, so only the base weapon is taken into account.
-  const family = weaponFamilyOf(id);
-  if (family === 'melee') decorateKnife(model.cosmetic, profile, sig);
-  else if (family === 'grenade') decorateGrenade(model.cosmetic, profile, sig);
-  else if (family === 'bow') decorateBow(model.cosmetic, profile);
-  else decorateGun(model.cosmetic, profile, id, sig, anchorsFor(model));
-  // A finish must never leave loose decoration floating around the weapon:
-  // anything that does not touch the gun is dropped after it is built.
-  pruneLooseCosmetics(model);
 }
 
 /* -------------------------------------------------------------------------- */
