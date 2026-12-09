@@ -233,7 +233,7 @@ for (const material of [P.ceramic, P.ceramicShade, P.gunmetal, P.gunmetalLight, 
 }
 
 const FACTORY: Record<WeaponId, SkinPalette> = {
-  assault: { gold: 0xd9a72e, goldLight: 0xf3ca62, goldDark: 0x9c7018, ceramic: 0xf2f0ea, ceramicShade: 0xd6d3ca, metal: 0x2b2d33, glow: 0x8b5cf6 },
+  assault: { gold: 0xc9722f, goldLight: 0xf0a366, goldDark: 0x7a3a15, ceramic: 0xc9722f, ceramicShade: 0x8f4a20, metal: 0x1c1e22, glow: 0xffa04a },
   burst: { gold: 0x1f6f8f, goldLight: 0x5fd7ff, goldDark: 0x0f3b4d, ceramic: 0xdce9f5, ceramicShade: 0x9fb6c8, metal: 0x222a33, glow: 0x22d3ee },
   sniper: { gold: 0x6b7a44, goldLight: 0xc8d98a, goldDark: 0x3a4626, ceramic: 0x5a6840, ceramicShade: 0x3a4626, metal: 0x333d32, glow: 0xb6ff5e },
   shotgun: { gold: 0x8a3a12, goldLight: 0xffa04a, goldDark: 0x42190a, ceramic: 0xc2410f, ceramicShade: 0x7a2708, metal: 0x2a2420, glow: 0xff7a1a },
@@ -553,100 +553,81 @@ function buildAssault(): WeaponModel {
   const group = new THREE.Group();
   group.name = 'vm-assault';
 
-  // receiver: dark gunmetal body, ceramic upper, gold hardware. A single gold
-  // block read as a toy; the two-tone receiver reads as a rifle at a glance.
-  mk(boxGeo(0.098, 0.115, 0.3), P.gunmetal, [0, 0.02, -0.1], [0, 0, 0], group);
-  mk(boxGeo(0.106, 0.045, 0.26), P.ceramic, [0, 0.085, -0.12], [0, 0, 0], group); // upper ridge
-  mk(boxGeo(0.052, 0.022, 0.3), P.black, [0, 0.108, -0.13], [0, 0, 0], group); // rail
-  for (let i = 0; i < 5; i++) {
-    mk(boxGeo(0.058, 0.012, 0.016), P.gunmetalLight, [0, 0.122, -0.02 - i * 0.05], [0, 0, 0], group);
-  }
-  // rear sight
-  mk(boxGeo(0.046, 0.03, 0.032), P.gunmetal, [0, 0.135, -0.01], [0, 0, 0], group);
-  mk(boxGeo(0.008, 0.017, 0.03), P.black, [-0.012, 0.148, -0.01], [0, 0, 0], group);
-  mk(boxGeo(0.008, 0.017, 0.03), P.black, [0.012, 0.148, -0.01], [0, 0, 0], group);
+  // RIVALS-style AR: one orange/tan body from the stock hinge to the barrel
+  // nut, with all hardware (barrel, handle, grip, magazine, stock) in black.
+  // Every large volume overlaps the next so the rifle never reads as stacked
+  // blocks: receiver rear 0.04 -> front -0.29, handguard -0.25 -> -0.53.
+  mk(rbGeo(0.092, 0.108, 0.34, 0.016), P.ceramic, [0, 0.012, -0.13], [0, 0, 0], group);
+  // Upper receiver and top rail, both orange with a dark rail on top.
+  mk(rbGeo(0.088, 0.052, 0.34, 0.014), P.ceramicShade, [0, 0.078, -0.13], [0, 0, 0], group);
+  mk(boxGeo(0.05, 0.016, 0.24), P.black, [0, 0.108, -0.12], [0, 0, 0], group);
 
-  // Handguard and receiver share one colour and overlap, so the rifle reads
-  // as a single body instead of a white block bolted to a dark block.
-  mk(boxGeo(0.094, 0.1, 0.24), P.gunmetal, [0, 0.03, -0.3], [0, 0, 0], group);
-  mk(boxGeo(0.09, 0.085, 0.12), P.gunmetal, [0, 0.025, -0.24], [0, 0, 0], group);
-  mk(boxGeo(0.05, 0.055, 0.14), P.gunmetalLight, [0, 0.08, -0.3], [0, 0, 0], group);
-  // Slim ceramic side panel keeps the factory two-tone without splitting the
-  // silhouette into light and dark halves.
+  // Handguard: orange, starts inside the receiver and runs over the barrel.
+  mk(rbGeo(0.084, 0.088, 0.3, 0.02), P.ceramic, [0, 0.032, -0.4], [0, 0, 0], group);
+  mk(rbGeo(0.088, 0.014, 0.26, 0.006), P.ceramicShade, [0, -0.012, -0.4], [0, 0, 0], group);
   for (const side of [-1, 1]) {
-    mk(boxGeo(0.012, 0.05, 0.17), P.ceramic, [side * 0.049, 0.02, -0.3], [0, 0, 0], group);
+    mk(boxGeo(0.006, 0.026, 0.13), P.black, [side * 0.043, 0.038, -0.4], [0, 0, 0], group);
   }
-  for (let i = 0; i < 3; i++) {
-    mk(boxGeo(0.094, 0.012, 0.018), P.black, [0, 0.0, -0.27 - i * 0.045], [0, 0, 0], group);
-  }
-  // tapered front block
-  mk(boxGeo(0.062, 0.068, 0.12), P.gunmetal, [0, 0.045, -0.43], [0.06, 0, 0], group);
-  // barrel
-  mk(cylGeo(0.019, 0.021, 0.2, 12), P.steel, [0, 0.05, -0.54], [Math.PI / 2, 0, 0], group);
-  mk(cylGeo(0.03, 0.033, 0.055, 12), P.gunmetalLight, [0, 0.05, -0.65], [Math.PI / 2, 0, 0], group);
-  mk(cylGeo(0.026, 0.026, 0.012, 12), P.black, [0, 0.05, -0.678], [Math.PI / 2, 0, 0], group);
 
-  // octagonal front sight ring (the signature Rivals gold ring)
-  const ring = mk(torusGeo(0.042, 0.011, 4, 8), P.goldLight, [0, 0.115, -0.36], [0, 0, 0], group);
-  ring.rotation.z = Math.PI / 8;
-  mk(boxGeo(0.008, 0.058, 0.008), P.gold, [0, 0.115, -0.36], [0, 0, 0], group);
-  mk(boxGeo(0.03, 0.03, 0.02), P.goldDark, [0, 0.07, -0.36], [0, 0, 0], group);
+  // Barrel: long, slim and black, entering the handguard to the muzzle.
+  mk(cylGeo(0.0145, 0.016, 0.3, 14), P.black, [0, 0.045, -0.62], [Math.PI / 2, 0, 0], group);
+  mk(cylGeo(0.021, 0.021, 0.055, 14), P.black, [0, 0.045, -0.79], [Math.PI / 2, 0, 0], group);
+  mk(cylGeo(0.0235, 0.0235, 0.012, 14), P.gunmetalLight, [0, 0.045, -0.818], [Math.PI / 2, 0, 0], group);
+  // Gas block on the barrel, under the handguard nose.
+  mk(cylGeo(0.022, 0.022, 0.03, 10), P.gunmetalLight, [0, 0.045, -0.55], [Math.PI / 2, 0, 0], group);
 
-  // magazine (curved, gunmetal with a gold base plate)
+  // Carry handle: two black risers and a top bar with a clear arch, like the
+  // reference. The rear sight sits on the bar.
+  mk(boxGeo(0.016, 0.058, 0.03), P.black, [0, 0.14, -0.02], [0, 0, 0], group);
+  mk(boxGeo(0.016, 0.058, 0.03), P.black, [0, 0.14, -0.2], [0, 0, 0], group);
+  mk(boxGeo(0.034, 0.02, 0.24), P.black, [0, 0.172, -0.11], [0, 0, 0], group);
+  mk(boxGeo(0.03, 0.034, 0.028), P.black, [0, 0.152, 0.0], [0, 0, 0], group);
+  mk(boxGeo(0.008, 0.02, 0.008), P.steel, [0, 0.176, -0.19], [0, 0, 0], group);
+  // Front post on the handguard.
+  mk(boxGeo(0.026, 0.04, 0.026), P.black, [0, 0.098, -0.52], [0, 0, 0], group);
+  mk(boxGeo(0.006, 0.026, 0.006), P.steel, [0, 0.122, -0.52], [0, 0, 0], group);
+
+  // Curved black magazine, three sections that overlap into one curve.
   const magGroup = new THREE.Group();
-  magGroup.position.set(0, -0.055, -0.115);
-  mk(boxGeo(0.052, 0.12, 0.085), P.gunmetal, [0, -0.055, 0], [0, 0, 0], magGroup);
-  mk(boxGeo(0.05, 0.1, 0.08), P.gunmetalLight, [0, -0.15, 0.022], [-0.28, 0, 0], magGroup);
-  mk(boxGeo(0.058, 0.02, 0.095), P.gold, [0, -0.2, 0.05], [-0.28, 0, 0], magGroup);
+  magGroup.position.set(0, -0.06, -0.16);
+  mk(rbGeo(0.05, 0.13, 0.085, 0.008), P.black, [0, -0.05, 0], [0, 0, 0], magGroup);
+  mk(rbGeo(0.048, 0.1, 0.08, 0.008), P.black, [0, -0.15, 0.023], [-0.3, 0, 0], magGroup);
+  mk(rbGeo(0.052, 0.035, 0.088, 0.006), P.gunmetal, [0, -0.215, 0.06], [-0.55, 0, 0], magGroup);
   group.add(magGroup);
   const mag: MagRef = { obj: magGroup, base: magGroup.position.clone() };
 
-  // grip + trigger guard
-  mk(boxGeo(0.05, 0.145, 0.062), P.black, [0, -0.085, 0.035], [-0.3, 0, 0], group);
-  mk(boxGeo(0.054, 0.025, 0.07), P.gunmetalLight, [0, -0.155, 0.06], [-0.3, 0, 0], group);
-  mk(torusGeo(0.034, 0.006, 4, 10, Math.PI * 1.25), P.gold, [0, -0.055, -0.028], [0, 0, -0.25], group);
-  mk(boxGeo(0.009, 0.026, 0.009), P.gold, [0, -0.05, -0.045], [0.3, 0, 0], group);
+  // Black pistol grip and trigger guard, both meeting the receiver.
+  mk(rbGeo(0.048, 0.14, 0.06, 0.012), P.black, [0, -0.085, 0.045], [-0.32, 0, 0], group);
+  mk(boxGeo(0.05, 0.022, 0.07), P.gunmetal, [0, -0.155, 0.07], [-0.32, 0, 0], group);
+  mk(torusGeo(0.033, 0.006, 4, 10, Math.PI * 1.25), P.black, [0, -0.05, -0.03], [0, 0, -0.25], group);
+  mk(boxGeo(0.008, 0.026, 0.008), P.black, [0, -0.042, -0.047], [0.3, 0, 0], group);
 
-  // Stock: buffer tube into an open skeleton frame (top tube + lower strut)
-  // with a cheek riser and a butt plate. A solid slab read as a plank.
-  mk(cylGeo(0.032, 0.034, 0.15, 10), P.gunmetal, [0, 0.03, 0.09], [Math.PI / 2, 0, 0], group);
-  mk(boxGeo(0.05, 0.022, 0.16), P.gunmetal, [0, 0.055, 0.15], [0.02, 0, 0], group);
-  mk(boxGeo(0.03, 0.03, 0.14), P.gunmetal, [0, -0.035, 0.16], [0.42, 0, 0], group);
-  mk(boxGeo(0.06, 0.035, 0.05), P.ceramicShade, [0, 0.075, 0.1], [0, 0, 0], group);
-  mk(boxGeo(0.058, 0.1, 0.035), P.gunmetalLight, [0, 0.0, 0.235], [0, 0, 0], group);
-  mk(boxGeo(0.062, 0.1, 0.018), P.black, [0, 0.0, 0.259], [0.02, 0, 0], group); // butt pad
+  // Stock: black tube from inside the receiver into a solid butt stock, with
+  // a tan cheek pad on top and a black butt plate.
+  mk(rbGeo(0.058, 0.09, 0.1, 0.012), P.black, [0, 0.012, 0.085], [0, 0, 0], group);
+  mk(rbGeo(0.054, 0.105, 0.2, 0.014), P.black, [0, 0.0, 0.2], [0, 0, 0], group);
+  mk(boxGeo(0.058, 0.03, 0.13), P.ceramicShade, [0, 0.062, 0.2], [0, 0, 0], group);
+  mk(boxGeo(0.056, 0.12, 0.022), P.gunmetal, [0, -0.005, 0.305], [0.02, 0, 0], group);
+  mk(torusGeo(0.011, 0.004, 4, 8), P.black, [0, -0.06, 0.16], [0, Math.PI / 2, 0], group);
 
-  // ejection port + charging handle
-  mk(boxGeo(0.012, 0.04, 0.07), P.black, [0.05, 0.045, -0.06], [0, 0, 0], group);
-  mk(boxGeo(0.03, 0.014, 0.024), P.goldLight, [0.055, 0.075, 0.01], [0, 0, 0], group);
-
-  // Detail pass: the receiver reads as machined metal instead of a plain box.
-  mk(boxGeo(0.099, 0.018, 0.11), P.gunmetalLight, [0, 0.058, 0.02], [0, 0, 0], group); // dust cover
-  for (let i = 0; i < 2; i++) {
-    mk(cylGeo(0.006, 0.006, 0.01, 6), P.black, [0.052, 0.03 - i * 0.035, -0.01], [0, 0, Math.PI / 2], group);
-  }
-  mk(boxGeo(0.104, 0.028, 0.05), P.gold, [0, -0.048, -0.12], [0, 0, 0], group); // magwell flare
-  mk(cylGeo(0.026, 0.026, 0.028, 8), P.gunmetalLight, [0, 0.05, -0.44], [Math.PI / 2, 0, 0], group); // gas block
-  for (let i = 0; i < 2; i++) mk(boxGeo(0.072, 0.009, 0.014), P.black, [0, 0.05, -0.62 - i * 0.019], [0, 0, 0], group);
-  // Butt pad bolted flat to the rear of the stock, and a comb that rests on
-  // the stock. Both sat in empty space before: the pad 11 cm low, the comb
-  // 3 cm high, which is the detached cube seen in the locker.
-  mk(boxGeo(0.058, 0.02, 0.075), P.ceramicShade, [0, 0.052, 0.17], [0, 0, 0], group); // cheek rest
-  mk(torusGeo(0.012, 0.004, 4, 8), P.black, [0, -0.055, 0.19], [0, Math.PI / 2, 0], group); // sling loop
+  // Ejection port and charging handle: small, flush, on the receiver.
+  mk(boxGeo(0.01, 0.034, 0.075), P.black, [0.047, 0.045, -0.09], [0, 0, 0], group);
+  mk(boxGeo(0.024, 0.012, 0.02), P.gunmetalLight, [0.052, 0.072, -0.02], [0, 0, 0], group);
+  mk(boxGeo(0.096, 0.014, 0.04), P.ceramicShade, [0, -0.045, -0.15], [0, 0, 0], group);
 
   // hands
-  arm(group, 1, [0.035, -0.125, 0.06], [0.55, -0.12, -0.08], 0.33);
-  arm(group, -1, [-0.005, -0.02, -0.31], [0.72, 0.22, 0.35], 0.3);
+  arm(group, 1, [0.035, -0.12, 0.07], [0.55, -0.12, -0.08], 0.33);
+  arm(group, -1, [-0.005, -0.03, -0.4], [0.72, 0.22, 0.35], 0.3);
 
-  const flash = makeFlash(group, new THREE.Vector3(0, 0.05, -0.69), 0.22);
+  const flash = makeFlash(group, new THREE.Vector3(0, 0.045, -0.83), 0.22);
 
   return {
     group,
     isMelee: false,
     canAds: true,
-    sight: new THREE.Vector3(0, 0.138, -0.06),
-    muzzle: new THREE.Vector3(0, 0.05, -0.69),
-    eject: new THREE.Vector3(0.055, 0.05, -0.05),
+    sight: new THREE.Vector3(0, 0.14, -0.11),
+    muzzle: new THREE.Vector3(0, 0.045, -0.83),
+    eject: new THREE.Vector3(0.05, 0.05, -0.08),
     mag,
     flash,
   };

@@ -382,6 +382,43 @@ export class WeaponSystem {
       this.cooldown = 0.4;
       return false;
     }
+    if (w.id === 'freezeRay') {
+      // RIVALS Freeze Ray is utility gear, not a bullet gun: one cold beam that
+      // hits the first target in the aim line and chills it for heavy damage.
+      const player = this.deps.player;
+      const eye = player.eye(_v1);
+      const dir = player.aimDirection(_v2);
+      const wall = this.deps.world.raycast(eye, dir, 34);
+      const maxDist = wall ? wall.dist : 34;
+      const botHit = this.deps.bots.raycast(eye, dir, maxDist);
+      const remoteHit = this.deps.remote?.raycast(eye, dir, maxDist) ?? null;
+      const end = _v3.copy(eye).addScaledVector(dir, botHit ? botHit.dist : remoteHit ? remoteHit.dist : maxDist);
+      this.deps.effects.tracer(eye, end, w.tracerColor ?? 0x7df9ff, 0.055);
+      this.deps.effects.tracer(eye, end, 0xffffff, 0.014);
+      const dmg = w.damage * 4;
+      if (botHit) {
+        const killed = this.deps.bots.damage(botHit.bot, dmg, false);
+        this.damageDealt += dmg;
+        this.deps.effects.damageNumber(botHit.point, Math.round(dmg), false);
+        this.hitmarkerT = 0.22;
+        this.hitmarkerCrit = false;
+        this.deps.audio.hitmarker(false);
+        this.onDamage?.(Math.round(dmg), false);
+        if (killed) {
+          this.deps.effects.killBurst(botHit.point);
+          this.onKill?.(botHit.bot, false, w);
+        }
+      } else if (remoteHit) {
+        this.deps.effects.damageNumber(remoteHit.point, Math.round(dmg), false);
+        this.onDamage?.(Math.round(dmg), false);
+        this.deps.onRemoteHit?.(dmg, false);
+      }
+      charge.ammo -= 1;
+      this.cooldown = w.fireDelay;
+      this.deps.audio.shot(w.id, this.deps.skinPitch?.(w.id));
+      this.onAction?.('grenade');
+      return true;
+    }
     this.deps.viewmodel.throwGrenade();
     this.throwGrenade(w);
     return true;

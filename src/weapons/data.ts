@@ -463,7 +463,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   flamethrower: ranged({
     id: 'flamethrower', name: 'Flamethrower', slot: 'primary', keys: 70, tier: 'Contraband',
-    damage: 5, damageFar: 1, falloffStart: 2, falloffEnd: 8,
+    damage: 16, damageFar: 8, falloffStart: 3, falloffEnd: 10,
     critMult: 1, fireDelay: 0.09, auto: true, pellets: 3,
     magSize: 60, reserve: 180, reloadTime: 2.9,
     spread: 0.13, adsSpread: 0.1, adsFov: 88, moveMult: 0.94,
@@ -515,7 +515,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     description: 'Heavy plasma sidearm. Two clean shots close most duels.',
   }),
   freezeRay: ranged({
-    id: 'freezeRay', name: 'Freeze Ray', slot: 'secondary', keys: 30, tier: 'Standard',
+    id: 'freezeRay', name: 'Freeze Ray', slot: 'utility', keys: 30, tier: 'Standard',
     damage: 7, damageFar: 3, falloffStart: 12, falloffEnd: 40,
     critMult: 1.2, fireDelay: 0.085, auto: true,
     magSize: 30, reserve: 120, reloadTime: 1.5,
@@ -734,13 +734,13 @@ export const PRIMARY_IDS: WeaponId[] = [
   'wildcat', 'rpg', 'distortion', 'permafrost',
 ];
 export const SECONDARY_IDS: WeaponId[] = [
-  'handgun', 'revolver', 'energy', 'exogun', 'freezeRay', 'flareGun', 'shorty', 'uzi', 'slingshot',
+  'handgun', 'revolver', 'energy', 'exogun', 'flareGun', 'shorty', 'uzi', 'slingshot',
 ];
 export const MELEE_IDS: WeaponId[] = [
   'fists', 'knife', 'katana', 'battleAxe', 'chainsaw', 'spear', 'scythe', 'daggers', 'maul', 'gunblade', 'trowel',
 ];
 export const UTILITY_IDS: WeaponId[] = [
-  'grenade', 'flashbang', 'molotov', 'smoke', 'medkit', 'jumpPad',
+  'grenade', 'flashbang', 'molotov', 'smoke', 'medkit', 'jumpPad', 'freezeRay',
   'grappler', 'warper', 'warpstone', 'satchel', 'tripmine', 'riotShield', 'warHorn', 'spray', 'grenadeLauncher',
 ];
 
