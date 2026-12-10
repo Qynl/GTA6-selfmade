@@ -37,6 +37,8 @@ export interface MapPropHit {
 
 export interface MapPropsAPI {
   raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): MapPropHit | null;
+  /** An explosion damages every prop within its radius. */
+  blast(center: THREE.Vector3, radius: number, damage: number): void;
 }
 
 export interface WeaponDeps {
@@ -1063,6 +1065,22 @@ export class WeaponSystem {
       const maxDist = worldHit ? Math.min(worldHit.dist, stepLen + 0.05) : stepLen + 0.05;
       const botHit = this.deps.bots.raycast(p.pos, dir, maxDist);
       const remoteHit = this.deps.remote?.raycast(p.pos, dir, maxDist) ?? null;
+      const prop = this.deps.props?.raycast(p.pos, dir, stepLen + 0.05) ?? null;
+      const hitProp = prop && (!worldHit || prop.dist <= worldHit.dist + 0.05);
+
+      // A travelling round that reaches a barrel damages it; a rocket detonates
+      // there, and the blast then deals the barrel its published damage.
+      if (hitProp && prop) {
+        const point = _v4.copy(p.pos).addScaledVector(dir, prop.dist);
+        if (p.weapon.projectile === 'rocket') {
+          this.explodeProjectile(p, point);
+        } else {
+          prop.damage(Math.max(1, projectileImpactDamage(p.weapon, p.traveled + prop.dist, false)));
+          this.deps.effects.impact(point, _v5.copy(dir).negate(), 'metal');
+        }
+        this.killProjectile(p);
+        continue;
+      }
 
       const hitBot =
         botHit && (!remoteHit || botHit.dist <= remoteHit.dist) && (!worldHit || botHit.dist <= worldHit.dist);
@@ -1166,6 +1184,7 @@ export class WeaponSystem {
     const center = pos.clone();
     // An external blast inside a charge's radius triggers it (page ability).
     this.triggerSatchels(center, radius);
+    this.deps.props?.blast(center, radius, blast.maxDamage);
     for (const bot of this.deps.bots.bots) {
       if (!bot.alive) continue;
       const to = _v1.set(bot.pos.x, bot.pos.y + 1.0, bot.pos.z).sub(center);
@@ -1578,6 +1597,8 @@ export class WeaponSystem {
       return;
     }
     this.deps.effects.explosion(pos, radius);
+    // An explosion also detonates barrels inside its radius (barrel page).
+    this.deps.props?.blast(pos, radius, maxDamage);
 
     for (const bot of this.deps.bots.bots) {
       if (!bot.alive) continue;

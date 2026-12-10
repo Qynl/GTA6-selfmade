@@ -367,7 +367,10 @@ const weapons = new WeaponSystem(
     viewmodel,
     world: activeWorld,
     scene,
-    props: { raycast: (origin, dir, maxDist) => activeBarrels?.raycast(origin, dir, maxDist) ?? null },
+    props: {
+      raycast: (origin, dir, maxDist) => activeBarrels?.raycast(origin, dir, maxDist) ?? null,
+      blast: (center, radius, damage) => activeBarrels?.blast(center, radius, damage),
+    },
     remote: netTarget,
     skinPitch: (id) => {
       const skin = equippedSkinFor(id);

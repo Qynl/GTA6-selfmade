@@ -933,7 +933,7 @@ export function docksLayout(): BoxDef[] {
     [5.5, 24.5, 'red'],
     [9.0, 27.4, 'accent'],
     [15.0, 24.5, 'metal'],
-    [19.0, 27.4, 'red'],
+    [16.8, 27.4, 'red'],
   ] as Array<[number, number, MatKind]>) {
     block(out, x, z, 6.0, 2.4, 2.5, m, 0);
     block(out, x, z, 6.0, 2.4, 2.5, m, 2.5);

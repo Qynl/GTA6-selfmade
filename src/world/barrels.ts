@@ -34,32 +34,32 @@ interface Barrel {
 export class ExplosiveBarrels {
   private barrels: Barrel[] = [];
   private events: BarrelEvents;
+  private bodyMat: THREE.MeshStandardMaterial;
+  private ringMat: THREE.MeshStandardMaterial;
+  private capMat: THREE.MeshStandardMaterial;
 
   constructor(parent: THREE.Object3D, spots: ReadonlyArray<readonly [number, number]>, events: BarrelEvents) {
     this.events = events;
+    // Three shared materials for every barrel, not three per barrel.
+    this.bodyMat = new THREE.MeshStandardMaterial({ color: 0xb63a2e, roughness: 0.62, metalness: 0.35 });
+    this.ringMat = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.5, metalness: 0.7 });
+    this.capMat = new THREE.MeshStandardMaterial({ color: 0xd9dee5, roughness: 0.4, metalness: 0.6 });
     for (const [x, z] of spots) this.barrels.push(this.makeBarrel(parent, x, z));
   }
 
   private makeBarrel(parent: THREE.Object3D, x: number, z: number): Barrel {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.44, 0.44, 1.2, 14),
-      new THREE.MeshStandardMaterial({ color: 0xb63a2e, roughness: 0.62, metalness: 0.35 }),
-    );
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 1.2, 14), this.bodyMat);
     body.position.y = 0.6;
     body.castShadow = true;
     group.add(body);
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.5, metalness: 0.7 });
     for (const y of [0.24, 0.96]) {
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.09, 14), ringMat);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.09, 14), this.ringMat);
       ring.position.y = y;
       group.add(ring);
     }
-    const cap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.06, 14),
-      new THREE.MeshStandardMaterial({ color: 0xd9dee5, roughness: 0.4, metalness: 0.6 }),
-    );
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 14), this.capMat);
     cap.position.y = 1.23;
     group.add(cap);
     parent.add(group);
@@ -105,6 +105,14 @@ export class ExplosiveBarrels {
     const point = new THREE.Vector3(b.pos.x, 0.8, b.pos.z);
     this.events.onExplode(index, point);
     return true;
+  }
+
+  /** An explosion inside the radius deals its damage to every barrel hit. */
+  blast(center: THREE.Vector3, radius: number, damage: number): void {
+    for (let i = 0; i < this.barrels.length; i++) {
+      const b = this.barrels[i];
+      if (b.alive && b.pos.distanceTo(center) <= radius) this.damage(i, damage);
+    }
   }
 
   /** Round over: every barrel is back, at full health. */
