@@ -1345,6 +1345,15 @@ export class WeaponSystem {
     else this.deps.audio.explosion(this.deps.skinPitch?.(g.weapon.id));
     this.onShake?.(flash ? 1.5 : smoke ? 0.12 : 0.9);
     this.onGrenadeExplode?.(pos.clone());
+    if (g.weapon.id === 'molotov') {
+      // Fire patch: every bot in the page's fire radius catches the burn, and
+      // the burn ticks the page's damage per second for the fire lifetime.
+      const fireRadius = g.weapon.fireRadius ?? 4.48;
+      for (const bot of this.deps.bots.bots) {
+        if (!bot.alive) continue;
+        if (bot.pos.distanceTo(pos) <= fireRadius) this.applyBurn(bot, g.weapon);
+      }
+    }
     if (flash) {
       // A white flash plus the shake is the flashbang's whole job. It must not
       // play a fireball explosion. Affected bots are blinded for the published
@@ -1413,14 +1422,17 @@ export class WeaponSystem {
     }
   }
 
-  /** Flamethrower burn: 6 dps for 2 s, refreshed on a new hit. */
+  /** Burn: flamethrower 6 dps for 2 s; a molotov uses its published fire values. */
   private applyBurn(bot: BotEntity, w: WeaponStats): void {
+    const life = w.fireTime ?? 2;
+    const tick = w.fireTick ?? 0.5;
     const existing = this.burns.get(bot.id);
     if (existing) {
-      existing.until = this.elapsed + 2;
+      existing.until = this.elapsed + life;
+      existing.weapon = w;
       return;
     }
-    this.burns.set(bot.id, { until: this.elapsed + 2, next: this.elapsed + 0.5, weapon: w });
+    this.burns.set(bot.id, { until: this.elapsed + life, next: this.elapsed + tick, weapon: w });
   }
 
   /** Medkit long heal: 70 health over 5.25 s, applied in real time. */
@@ -1442,11 +1454,13 @@ export class WeaponSystem {
         continue;
       }
       if (this.elapsed < b.next) continue;
-      b.next += 0.5;
-      const killed = this.deps.bots.damage(bot, 3, false);
-      this.damageDealt += 3;
-      this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.4, bot.pos.z), 3, false);
-      this.onDamage?.(3, false);
+      const tick = b.weapon.fireTick ?? 0.5;
+      b.next += tick;
+      const dmg = (b.weapon.fireDps ?? 6) * tick;
+      const killed = this.deps.bots.damage(bot, dmg, false);
+      this.damageDealt += dmg;
+      this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.4, bot.pos.z), dmg, false);
+      this.onDamage?.(dmg, false);
       if (killed) {
         this.deps.effects.killBurst(_v2);
         this.onKill?.(bot, false, b.weapon);

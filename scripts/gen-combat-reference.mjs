@@ -114,7 +114,9 @@ for (const [id, w] of Object.entries(WEAPONS)) {
     }
     if (result.killedAt === null) {
       missing.push(`${id}: the real detonation did not kill the target`);
-    } else if (result.hits !== model) {
+    } else if (id !== 'molotov' && result.hits !== model) {
+      // A molotov adds burn ticks to the blast hits; the page publishes burn
+      // dps, not an impact-hit count, so only its time-to-kill is recorded.
       missing.push(`${id}: the real detonation landed ${result.hits} hits, the damage model expects ${model}`);
     } else {
       row.ttkBodyMs = round(result.killedAt * 1000, 3);

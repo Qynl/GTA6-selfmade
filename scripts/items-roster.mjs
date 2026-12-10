@@ -34,8 +34,26 @@ for (const w of shipped) {
   if (row.publishedFlashFuse !== null && row.publishedFlashFuse !== w.flashFuse) {
     fails.push(`${w.id}.flashFuse: shipped ${w.flashFuse} s, published ${row.publishedFlashFuse} s (${row.page})`);
   }
+  if (row.publishedFireRadiusStuds !== null && (w.fireRadius === undefined || Math.abs(w.fireRadius - row.publishedFireRadiusStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.fireRadius: shipped ${w.fireRadius} m, published ${(row.publishedFireRadiusStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedFireRadiusStuds} studs x 0.28) (${row.page})`);
+  }
+  if (row.publishedFireTime !== null && row.publishedFireTime !== w.fireTime) {
+    fails.push(`${w.id}.fireTime: shipped ${w.fireTime} s, published ${row.publishedFireTime} s (${row.page})`);
+  }
+  if (row.publishedFireDps !== null && row.publishedFireDps !== w.fireDps) {
+    fails.push(`${w.id}.fireDps: shipped ${w.fireDps}, published ${row.publishedFireDps} (${row.page})`);
+  }
   if (row.publishedFlashTime !== null && !/blind/i.test(row.fieldNote)) {
     fails.push(`${w.id}.flashTime: shipped ${w.flashTime} s, published ${row.publishedFlashTime} s, source text missing from the row (${row.page})`);
+  }
+  if (row.publishedFireRadiusStuds !== null && (w.fireRadius === undefined || Math.abs(w.fireRadius - row.publishedFireRadiusStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.fireRadius: shipped ${w.fireRadius} m, published ${(row.publishedFireRadiusStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedFireRadiusStuds} studs x 0.28) (${row.page})`);
+  }
+  if (row.publishedFireTime !== null && row.publishedFireTime !== w.fireTime) {
+    fails.push(`${w.id}.fireTime: shipped ${w.fireTime} s, published ${row.publishedFireTime} s (${row.page})`);
+  }
+  if (row.publishedFireDps !== null && row.publishedFireDps !== w.fireDps) {
+    fails.push(`${w.id}.fireDps: shipped ${w.fireDps}, published ${row.publishedFireDps} (${row.page})`);
   }
   if (row.publishedFlashTime !== null && row.publishedFlashTime !== w.flashTime) {
     fails.push(`${w.id}.flashTime: shipped ${w.flashTime} s, published ${row.publishedFlashTime} s (${row.page})`);

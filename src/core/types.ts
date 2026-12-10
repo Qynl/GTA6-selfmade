@@ -93,6 +93,11 @@ export interface WeaponStats {
   flashRadius?: number;
   /** Flashbang detonation delay in seconds (page update list). */
   flashFuse?: number;
+  /** Molotov burn: radius in metres, fire lifetime, damage per second and tick. */
+  fireRadius?: number;
+  fireTime?: number;
+  fireDps?: number;
+  fireTick?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;

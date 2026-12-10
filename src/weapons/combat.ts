@@ -47,7 +47,7 @@ export function blastProfile(w: WeaponStats): BlastProfile {
   if (w.id === 'smoke') return { radius: w.smokeRadius ?? 4, maxDamage: 0, core: false };
   if (w.id === 'tripmine') return { radius: w.tripRadius ?? TUNING.grenadeRadius, maxDamage: w.damage, core: false };
   if (w.id === 'warpstone') return { radius: TUNING.grenadeRadius, maxDamage: 0, core: false };
-  if (w.id === 'molotov') return { radius: 4.6, maxDamage: 62, core: false };
+  if (w.id === 'molotov') return { radius: w.fireRadius ?? 4.48, maxDamage: 62, core: false }; // 62 is repo tuning: the page gives burn dps, not one impact hit
   if (custom) return { radius: custom[0], maxDamage: custom[1], core: false };
   return { radius: TUNING.grenadeRadius, maxDamage: TUNING.grenadeDamage, core: false };
 }
