@@ -1,73 +1,63 @@
-Big Arena — second-team visible-ramp, deck and bar walk
-========================================================
+Big Arena — contested bot round, east side-ramp walk
+=====================================================
 
-Map: bigArena. Date: 2026-12-10. Browser: Chromium headless, 320x180. Input: real KeyW/KeyA/KeyS/KeyD events through the normal player controller.
-No player teleport after spawn, no direct position writes, no forced duel phase, no synthetic simulation ticks.
-The bot was disabled after the natural live start so combat could not end the round before the ramp proof. Spawn, collision, timer and round-end stayed live.
+Map: bigArena. Date: 2026-12-10. Browser: Chromium headless, 320x180. Input: normal KeyW/KeyA/KeyS/KeyD events through the player controller.
+Bots stayed enabled for the whole run. No bot toggle, no teleport, no god-mode, no direct position or health write. The only inspection was a read-only snapshot of player position, health and duel phase for the timestamp log; no dev helper changed state.
+The run is a real contested round. The bot damaged the player from 100.0 to 75.6 health on the ramp and to 67.9 by the end; the round ended by its 90 s clock. Round label: ROUND 1 LOST.
 
-Start at the player spawn: t=43123.0 ms, pos=(0.000, 0.002, -36.000), phase=live.
-The route walks to the opponent-spawn pad from behind (z>36), then turns back to the pad. The ramp run starts at the opponent-spawn sample (-0.023, 0.002, 36.443), 0.44 m from the 0,36 centre and inside the 7 m spawn pad.
+Why the run does not start at the exact opponent spawn
+------------------------------------------------------
+The exact opponent spawn is (0.000, 0.002, 36.000). The normal duel start always respawns the player at activeDuel.spawn (z=-36) and places the bot at activeDuel.opponentSpawn (z=+36): src/main.ts lines 1144-1145 in startSession and 1208-1215 in beginDuelRound. There is no side selector in the lobby, map vote or round loadout. A normal-play run therefore cannot start at the opponent coordinate without adding a side-select feature or changing the spawn assignment; both are outside this Big Arena-only pass. This log records the only legitimate contested start and states plainly that the exact-opponent-start condition is NOT met.
 
-Timestamped segments (t is performance.now() at key release; positions are metres)
+Start at the map player spawn: t=41839.3 ms, pos=(0.000, 0.002, -36.000), health=100.0, phase=live.
+The bot starts at the exact opponent spawn, remains enabled, and is never repositioned by the test.
+
+Timestamped key segments (t is performance.now() at key release; coordinates are metres)
 --------------------------------------------------------------------------------
-A-to-x4                         43829.8 ms  (  3.665,  0.002, -36.000)  live
-W-to-z20                        52997.8 ms  (  4.227,  0.002,  20.020)  live
-A-to-x20                        55962.1 ms  ( 20.295,  0.002,  20.618)  live
-W-to-z30                        57469.0 ms  ( 20.642,  0.002,  30.448)  live
-D-to-x8                         59486.7 ms  (  7.572,  0.002,  31.046)  live
-W-to-z36                        60341.0 ms  (  7.010,  0.002,  36.213)  live
-D-to-x0                         61596.1 ms  ( -0.341,  0.002,  36.811)  live
-A-to-spawn-x0                   61858.2 ms  (  0.023,  0.002,  36.811)  live
-S-to-opponent-spawn             62068.0 ms  (  0.491,  0.002,  35.658)  live
-W-to-spawn-z36                  62279.4 ms  (  0.507,  0.002,  36.048)  live
-D-to-spawn-x0                   62436.0 ms  ( -0.023,  0.002,  36.443)  live
-opponent-spawn                  62438.7 ms  ( -0.023,  0.002,  36.443)  live
-W-to-z40                        62961.5 ms  ( -0.536,  0.002,  40.175)  live
-A-to-ramp-x25                   66887.5 ms  ( 24.802,  0.002,  40.773)  live
-S-to-ramp-foot                  69669.0 ms  ( 25.365,  0.002,  24.859)  live
-S-up-ramp                       79877.2 ms  ( 25.365,  3.362,  17.430)  live
-ramp-shoulder                   80237.3 ms  ( 25.365,  3.141,  17.911)  live
-S-across-deck                   82333.0 ms  ( 25.365,  3.402,   8.267)  live
-deck-descent                    82688.7 ms  ( 25.365,  2.802,   7.408)  live
-S-off-deck                      82744.6 ms  ( 25.365,  2.802,   7.212)  live
-D-to-bar-lane                   84740.9 ms  ( 13.684,  0.002,   6.018)  live
-S-into-bar                      89136.1 ms  ( 12.860,  0.002,   2.378)  live
+W+A-to-east-lane              43211.6 ms  (  5.099,  0.002, -30.901)  health=100.0  live
+D-to-central-east-lane        43551.9 ms  (  3.727,  0.002, -30.490)  health=100.0  live
+W-to-east-ramp-north          68602.2 ms  (  3.165,  0.002,  25.040)  health=100.0  live
+A-to-east-ramp-x25            72210.1 ms  ( 24.729,  0.002,  25.040)  health=100.0  live
+S-up-east-ramp                83197.9 ms  ( 25.291,  3.359,  17.436)  health= 75.6  live
+S-across-east-deck            84839.5 ms  ( 25.291,  3.402,   8.112)  health= 75.6  live
+S-off-east-deck               84939.8 ms  ( 25.291,  3.292,   7.385)  health= 75.6  live
+D-to-barNE-lane               87669.2 ms  ( 13.747,  0.002,   4.809)  health= 75.6  live
+S-into-barNE                  92689.6 ms  ( 12.860,  0.002,   2.378)  health= 75.6  live
 
-Visible ramp and deck proof
+Ramp and deck proof
 --------------------------------------------------------------------------------
-S-to-ramp-foot     (25.365, 0.002, 24.859)
-S-up-ramp          (25.365, 3.362, 17.430)
-S-across-deck      (25.365, 3.402, 8.267)  deck-top
-S-off-deck         (25.365, 2.802, 7.212)
-D-to-bar-lane      (13.684, 0.002, 6.018)
-S-into-bar         (12.860, 0.002, 2.378)
+S-up-east-ramp       (25.291, 3.359, 17.436)
+S-across-east-deck   (25.291, 3.402, 8.112)
+S-off-east-deck      (25.291, 3.292, 7.385)
+D-to-barNE-lane      (13.747, 0.002, 4.809)
+S-into-barNE         (12.860, 0.002, 2.378)
 
-The visible side ramp is the collidable surface: there are no hidden ramp steps. Its low edge is below the floor, so the capsule walks onto the slope without a vertical lip. The ramp sample climbs from y=0.002 m at z=24.859 m to y=3.362 m at z=17.430 m; the top landing then brings the feet to y=3.402 m, the deck top, at z=8.267 m, inside the z=8..16 m deck. The player crossed the deck from the ramp to the z=8 edge. S-off-deck then steps down to y=2.802 m at z=7.212 m. The final sample is (12.860, 0.002, 2.378), against the barNE lane. barNE is centred at (14,2), is 10 x 0.9 m and 1.6 m high, and is rotated -0.42 rad about Y.
+The visible east side ramp is the collidable surface. S-up-east-ramp reached y=3.359 m at z=17.436 m; S-across-east-deck is the deck-top proof at y=3.402 m, z=8.112 m, inside the z=8..16 m deck. The built deck top is 3.4 m (deck centre 3.1 m + half thickness 0.3 m); the visible rampTop landing centre is 3.2 m and its top is also 3.4 m. The next sample stepped down to y=3.292 m at z=7.385 m. S-into-barNE ended at (12.860, 0.002, 2.378), in the rotated bar lane. barNE is 10 x 0.9 m, centred at (14,2), rotated -0.42 rad about Y.
 
 Bounds check
 --------------------------------------------------------------------------------
-x range -0.536 .. 25.365 (floor -36 .. 36)
+x range 0.000 .. 25.291 (floor -36 .. 36)
 y range 0.002 .. 3.402 (walkable 0 .. 16)
-z range -36.000 .. 40.773 (floor -42 .. 42)
-All samples are inside the 72 x 84 m floor and the +/-36 / +/-42 m wall envelope.
+z range -36.000 .. 25.040 (floor -42 .. 42)
+All recorded points are inside the 72 x 84 m floor and the +/-36 / +/-42 m wall envelope.
 
-Round label for this side (one exact string, no alternative)
+Round label for this run (one exact string, no alternative)
 --------------------------------------------------------------------------------
 title:  ROUND 1 LOST
 kicker: BIG ARENA · TIME UP
 score:  0 — 1
 phase:  roundEnd
-Read from #cineTitle, #cineKicker and #cineSub after the real round timer reached zero. The text did not render in headless screenshots, so no title-card image is committed.
+Read from #cineTitle, #cineKicker and #cineSub after the real 90 s round clock reached zero. The text did not render in headless screenshots, so no title-card image is claimed.
 
-Rotation captures
+Rotation capture
 --------------------------------------------------------------------------------
-evidence/big-arena-rotation-barNE.png: single-bar top-down geometry, barNE, with the vertical reference line and angle arc. The filename identifies the bar; evidence/big-arena-rotation.txt gives the exact -0.42 rad value.
-evidence/big-arena-rotation-barSW.png: the same for barSW, 2.7215926536 rad. Both images are geometry diagrams from BIGARENA_AREAS.cover, not game screenshots; no text is claimed because headless Chromium did not render text. These are the only committed images that show a bar; the in-game camera passes did not frame barNE clearly.
+evidence/big-arena-rotation.png is one labelled geometry capture, not a game screenshot. It draws both bars at their built angles and prints the bar names and rotations inside the image: barNE = -0.42 rad, barSW = +2.7215926536 rad. The image is readable without the filename or a side text file. The old textless single-bar diagrams and stale gate/spawn screenshots were deleted.
 
-Not visually inspected after this pass
+Published-and-built elements not visually inspected after this pass
 --------------------------------------------------------------------------------
-- back-block ramps and their deck tops (not walked).
-- the west side-block ramp and its deck top (the east side was walked).
-- the two inner crates from above.
-- an in-game deck or bar screenshot; the ramp and deck values above are position samples, and the bar images are geometry diagrams.
-- a visible title-card screenshot; the label above is DOM-only.
+- exact opponent-spawn start: blocked by the normal duel start code, not met.
+- back-block ramps and their deck tops: not walked.
+- west side-block ramp and its deck top: the east side was walked.
+- the two inner crates from above: not viewed.
+- an in-game deck or bar screenshot: none is committed; deck/ramp evidence is the position samples above and the bar evidence is the labelled geometry capture.
+- a visible title-card screenshot: the round label is DOM-only.

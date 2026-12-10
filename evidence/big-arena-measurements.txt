@@ -45,6 +45,9 @@ central gate height    7.000000 / 72 = 0.0972222222
 wall height            8.000000 / 72 = 0.1111111111
 spawn offset          36.000000 / 72 = 0.5000000000
 platform level         3.100000 / 72 = 0.0430555556
+platform deck top      3.400000 / 72 = 0.0472222222
+rampTop landing centre 3.200000 / 72 = 0.0444444444
+rampTop landing top    3.400000 / 72 = 0.0472222222
 bar length            10.000000 / 72 = 0.1388888889
 
 Named model choices (not measurement claims)
@@ -58,7 +61,7 @@ Named model choices (not measurement claims)
   connecting the tilted ramp to the deck; the page publishes no landing.
 - The side-ramp low edge is below the floor, so the tilted ramp itself is the
   collision surface; there are no hidden ramp steps.
-- The 3.1 m platform decks and their positions.
+- The 3.1 m platform decks and their positions. The walkable deck top is 3.4 m (centre 3.1 m + half thickness 0.3 m); the visible rampTop landing is a 0.4 m slab centred at 3.2 m, so its top is also 3.4 m. The live walk reached y=3.402 m on the deck and y=3.359 m on the ramp.
 - The two rotated bars, 10 m long at -0.42 rad: the front view shows no
   readable rotated bar, so this is labelled model cover.
 - Spawn coordinates: the page gives none. The two team ends are mirrored at

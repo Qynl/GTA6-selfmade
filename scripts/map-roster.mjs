@@ -953,7 +953,10 @@ if (!rangeBuilt) {
 // Big Arena: one constants module, one builder, one frozen row. Every cover
 // piece, shell, spawn, rotation and measured fraction is checked against the
 // owning record; deleting or renaming a constant fails here.
-const bigArenaRow = RIVALS_MAPS['bigArena'];
+const bigArenaRow = RIVALS_MAPS[bigArenaBuilt.id];
+  if (bigArenaBuilt.id !== 'bigArena') {
+    fails.push(`big-arena.id: shipped ${JSON.stringify(bigArenaBuilt.id)}, expected the Big Arena map id bigArena`);
+  }
 if (!bigArenaRow) {
   fails.push('big-arena: no RIVALS reference row');
 } else {
@@ -1054,20 +1057,18 @@ if (!bigArenaRow) {
   const checkProp = (label, value, expected) => {
     if (!near(value, expected)) fails.push(`big-arena.model.${label}: shipped ${value}, expected BIGARENA_AREAS model ${expected}`);
   };
-  const expectedBigParts = [
-    'centralGate.westPier', 'centralGate.centrePier', 'centralGate.eastPier',
-    'centralGate.cap', 'centralGate.westLintel', 'centralGate.eastLintel',
-    'sideBlockW.body', 'sideBlockE.body', 'sideBlockW.deck', 'sideBlockE.deck',
-    'backBlockW.body', 'backBlockE.body', 'backBlockW.deck', 'backBlockE.deck',
-    'frontWall.body', 'sideBlockW.ramp', 'sideBlockE.ramp',
-    'sideBlockW.rampTop', 'sideBlockE.rampTop', 'backBlockW.ramp',
-    'backBlockE.ramp', 'barNE.bar', 'barSW.bar', 'crateW.body', 'crateE.body',
-  ];
+  // One source of truth: the guard derives the expected pieces from the
+  // owning constants record. A geometry change lands in BIGARENA_AREAS.cover
+  // only; the builder loop and this missing-piece check both follow it.
+  const expectedBigParts = bigArea.cover.map((def) => `${def.landmark}.${def.part}`);
   const missingTags = expectedBigParts.filter(
     (part) => !bigPieces.some((b) => b.tag === `big-arena:${part.replace('.', ':')}`),
   );
   if (missingTags.length) {
     fails.push(`big-arena.cover.missing: ${missingTags.join(', ')} missing from the built layout`);
+  }
+  if (expectedBigParts.length !== 25) {
+    fails.push(`big-arena.cover.count: shipped ${expectedBigParts.length} pieces, expected 25 from the published front-view model`);
   }
   const gate = bigPiece('centralGate', 'cap');
   const sideW = bigPiece('sideBlockW', 'body');

@@ -1,7 +1,13 @@
 Big Arena — guard failure captures
 ====================================
 
-Every case runs in /tmp/big-perturb3, a throwaway copy of src/, scripts/ and package.json with the current node_modules linked. Each case changes exactly one shipped value, runs node scripts/map-roster.mjs, and exits 1. The source files are restored after every case and compared byte-for-byte.
+Fresh run on the current tree. Every case uses a throwaway copy in
+/tmp/big-perturb-final with the current node_modules linked. Each case changes
+one shipped value or wire, runs `node scripts/map-roster.mjs`, and exits 1.
+
+The expected-piece list is derived from BIGARENA_AREAS.cover. There is no
+second hand-maintained piece list. The count is a separate invariant so a
+deleted cover constant cannot disappear silently from both sides.
 
 === dimension (exit 1) ===
 MAP ROSTER FAIL (1)
@@ -43,9 +49,13 @@ MAP ROSTER FAIL (9)
 MAP ROSTER FAIL (1)
  - big-arena.floorMesh: no visible Big Arena Floor mesh in the built map
 
-=== constant (exit 1) ===
+=== constant-delete (exit 1) ===
 MAP ROSTER FAIL (2)
- - big-arena.cover.missing: backBlockE.body missing from the built layout
+ - big-arena.cover.count: shipped 24 pieces, expected 25 from the published front-view model
+ - big-arena.model.missing: a measured or rotated piece is missing from the built layout
+
+=== constant-rename (exit 1) ===
+MAP ROSTER FAIL (1)
  - big-arena.model.missing: a measured or rotated piece is missing from the built layout
 
 === spawn (exit 1) ===
@@ -65,12 +75,34 @@ MAP ROSTER FAIL (6)
 
 RESTORE True
 
-Restore check: src/world/bigArena.ts, src/world/rivals-maps-reference.ts and src/world/maps.ts match the pre-perturbation copies (cmp OK).
+What the captures show
+----------------------
+- dimension: built central-gate width vs the BIGARENA_AREAS model.
+- creator and published-difficulty: shipped row vs the published wiki Maps list.
+- coversize and rotationNE: built bar vs the BIGARENA_AREAS model.
+- rotationSW: built mirrored bar vs -0.42 + pi.
+- published-mode: shipped row vs the published 10-mode list.
+- floor: missing visible floor mesh vs the built map.
+- constant-delete: derived cover count 24 vs 25, plus the missing model piece.
+- constant-rename: a renamed cover constant leaves a named built piece missing.
+- spawn: shipped opponent spawn vs the frozen repo reference and published
+  opposite-spawn claim.
+- builder: the real buildDuelMaps layout no longer consumes bigArenaLayout(),
+  and backBlockE.body/deck/ramp disappear.
 
-Notes
------
-- The dimension case changes the built central gate cap from 25.0169491525 m to 24.0 m; the guard compares the built fraction with the row and BIGARENA_AREAS model.
-- The creator, difficulty and mode cases change the Big Arena row only; each guard names the wiki Maps source.
-- The two rotation cases are separate: barNE at -0.1 rad and barSW at 2.5 rad. Both fail.
-- The constant case removes backBlockE.body from BIGARENA_AREAS.cover; the builder case filters backBlockE out of BIGARENA_SPEC.layout, so the scene stops consuming the constants module.
-- The spawn case moves the opponent spawn to z=35 and is caught by the frozen MAP_REFERENCE and the published opposite-spawn claim.
+Restore check
+-------------
+`RESTORE True` from the perturbation script.
+`cmp` also reports the current tree equals the pre-perturbation copy:
+  cmp src/world/bigArena.ts /tmp/big-perturb-final/src/world/bigArena.ts OK
+  cmp src/world/rivals-maps-reference.ts /tmp/big-perturb-final/src/world/rivals-maps-reference.ts OK
+  cmp src/world/maps.ts /tmp/big-perturb-final/src/world/maps.ts OK
+
+Out-of-scope ledger conflict
+----------------------------
+RIVALS_MAPS.arena still has publishedVariantShipped: false. The Arena variant
+guard looks for a shipped map with id "big-arena", while the shipped Big Arena
+id is "bigArena". This is not silently claimed as fixed: resolving it requires
+editing RIVALS_MAPS.arena's row, which this pass was explicitly told not to do.
+The Big Arena guard itself is keyed by bigArenaBuilt.id and checks that the id
+is bigArena.
