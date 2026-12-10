@@ -1242,6 +1242,7 @@ export class WeaponSystem {
     const owner = this.grenadeMesh;
     const mesh = owner.clone();
     mesh.visible = true;
+    if (w.id === 'warpstone' && w.warpHitbox) mesh.scale.multiplyScalar(1 + w.warpHitbox * 4);
     (mesh.material as THREE.Material) = (owner.material as THREE.Material).clone();
     this.deps.scene.add(mesh);
 
@@ -1346,8 +1347,15 @@ export class WeaponSystem {
     this.onGrenadeExplode?.(pos.clone());
     if (flash) {
       // A white flash plus the shake is the flashbang's whole job. It must not
-      // play a fireball explosion.
+      // play a fireball explosion. Affected bots are blinded for the published
+      // duration, which the repo models as a hard slow.
       this.deps.effects.muzzleFlash(pos, _v1.set(0, 1, 0), 4.5);
+      const blindFor = g.weapon.flashTime ?? 3;
+      const blindRadius = g.weapon.flashRadius ?? 6;
+      for (const bot of this.deps.bots.bots) {
+        if (!bot.alive) continue;
+        if (bot.pos.distanceTo(pos) <= blindRadius) this.deps.bots.applySlow(bot, blindFor, 0.2);
+      }
       return;
     }
     if (smoke) {

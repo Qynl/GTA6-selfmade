@@ -88,6 +88,9 @@ export interface WeaponStats {
   /** Warpstone fold delay in seconds and stone hitbox in metres (from studs). */
   warpDelay?: number;
   warpHitbox?: number;
+  /** Flashbang blind duration in seconds and effect radius in metres. */
+  flashTime?: number;
+  flashRadius?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;

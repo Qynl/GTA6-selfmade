@@ -31,6 +31,12 @@ for (const w of shipped) {
   }
   if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
   const STUDS_TO_METRES = 0.28;
+  if (row.publishedFlashTime !== null && row.publishedFlashTime !== w.flashTime) {
+    fails.push(`${w.id}.flashTime: shipped ${w.flashTime} s, published ${row.publishedFlashTime} s (${row.page})`);
+  }
+  if (row.publishedFlashRadiusStuds !== null && (w.flashRadius === undefined || Math.abs(w.flashRadius - row.publishedFlashRadiusStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.flashRadius: shipped ${w.flashRadius} m, published ${(row.publishedFlashRadiusStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedFlashRadiusStuds} studs x 0.28) (${row.page})`);
+  }
   if (row.publishedWarpHitboxStuds !== null && (w.warpHitbox === undefined || Math.abs(w.warpHitbox - row.publishedWarpHitboxStuds * STUDS_TO_METRES) > 1e-6)) {
     fails.push(`${w.id}.warpHitbox: shipped ${w.warpHitbox} m, published ${(row.publishedWarpHitboxStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedWarpHitboxStuds} studs x 0.28) (${row.page})`);
   }
