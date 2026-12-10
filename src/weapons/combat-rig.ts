@@ -13,6 +13,7 @@ import type {
 } from '../core/types';
 import { Player } from '../player/player';
 import { CollisionWorld } from '../world/collision';
+import { combatKind } from './combat';
 import { WEAPONS } from './data';
 import { WeaponSystem } from './system';
 
@@ -93,6 +94,29 @@ const neutral = (): InputSnapshot => ({
 });
 
 const silent = new Proxy({}, { get: () => () => {} }) as unknown as AudioAPI;
+
+/** Point-blank range for the weapon: inside its falloff start. */
+export function rigDistanceFor(w: WeaponId): number {
+  const weapon = WEAPONS[w];
+  if (combatKind(weapon) === 'melee') return 2.5;
+  return Math.min(4, Math.max(1.2, weapon.falloffStart - 0.5));
+}
+
+/** One measured kill from the real firing code, shared by both scripts. */
+export function measureKill(
+  id: WeaponId,
+  head: boolean,
+  hp: number = TUNING.maxHealth,
+): { hits: number; killedAt: number | null } {
+  const rig = createCombatRig(id, {
+    distance: rigDistanceFor(id),
+    head,
+    botY: head ? 0 : 0.6,
+    hp,
+    playerHealth: 50,
+  });
+  return rig.fireUntilDead(20);
+}
 
 export function createCombatRig(id: WeaponId, opts: RigOptions = {}): CombatRig {
   const w = WEAPONS[id];

@@ -1,4 +1,5 @@
-import type { WeaponStats } from '../core/types';
+import { TUNING } from '../core/config';
+import type { WeaponId, WeaponStats } from '../core/types';
 
 /**
  * One owner for the combat damage maths.
@@ -24,6 +25,39 @@ export const ROCKET_BLAST_DAMAGE = 95;
 /** The blast damage a rocket warhead deals at its core. */
 export function rocketBlastDamage(w: WeaponStats): number {
   return Math.min(MAX_HIT_DAMAGE, w.id === 'grenadeLauncher' ? w.damage : ROCKET_BLAST_DAMAGE);
+}
+
+export interface BlastProfile {
+  radius: number;
+  maxDamage: number;
+  /** A rocket keeps full damage inside 1.5 m; thrown blasts always fall off. */
+  core: boolean;
+}
+
+/** One owner for every explosion: thrown gear and rocket warheads. */
+export function blastProfile(w: WeaponStats): BlastProfile {
+  if (w.projectile === 'rocket') {
+    return { radius: 5.6, maxDamage: rocketBlastDamage(w), core: true };
+  }
+  const table: Partial<Record<WeaponId, [number, number]>> = {
+    satchel: [5.4, 96],
+    tripmine: [4.6, 105],
+  };
+  const custom = table[w.id];
+  if (w.id === 'flashbang') return { radius: 3.2, maxDamage: 0, core: false };
+  if (w.id === 'smoke') return { radius: 4, maxDamage: 0, core: false };
+  if (w.id === 'warpstone') return { radius: TUNING.grenadeRadius, maxDamage: 0, core: false };
+  if (w.id === 'molotov') return { radius: 4.6, maxDamage: 62, core: false };
+  if (custom) return { radius: custom[0], maxDamage: custom[1], core: false };
+  return { radius: TUNING.grenadeRadius, maxDamage: TUNING.grenadeDamage, core: false };
+}
+
+/** Damage of one explosion at a distance from its centre. */
+export function blastDamageAt(blast: BlastProfile, dist: number): number {
+  if (dist > blast.radius || blast.maxDamage <= 0) return 0;
+  if (blast.core && dist <= 1.5) return blast.maxDamage;
+  const falloff = 1 - Math.max(0, dist) / blast.radius;
+  return blast.maxDamage * (0.35 + 0.65 * falloff);
 }
 
 /** Damage after distance falloff, mirroring the wiki's "12 → 3" notation. */
@@ -74,7 +108,8 @@ export function perHitDamage(w: WeaponStats, head: boolean): number {
   if (w.projectile === 'rocket') return rocketBlastDamage(w);
   if (w.freeze) return freezeBeamDamage(w);
   if (w.slot === 'melee') return meleeDamage(w, head, false);
-  if (w.heal || w.throw || !w.ranged) return 0;
+  if (w.throw) return blastProfile(w).maxDamage;
+  if (w.heal || !w.ranged) return 0;
   return hitDamage(w, 0, head);
 }
 
@@ -88,11 +123,26 @@ export function perTriggerDamage(w: WeaponStats, head: boolean): number {
 
 /** The highest legitimate single hit this weapon can land. */
 export function maxSingleHit(w: WeaponStats): number {
-  if (w.heal || w.throw) return Math.min(MAX_HIT_DAMAGE, Math.max(0, w.damage));
+  if (w.heal) return 0;
+  if (w.throw) return blastProfile(w).maxDamage;
   if (w.freeze) return freezeBeamDamage(w);
   if (w.slot === 'melee') return meleeDamage(w, true, w.id === 'knife');
   if (!w.ranged) return 0;
   return perHitDamage(w, true);
+}
+
+/**
+ * The same ceiling before the clamp. The cap check reads this, so a weapon that
+ * steps over MAX_HIT_DAMAGE is caught instead of being hidden by the clamp.
+ */
+export function unclampedSingleHit(w: WeaponStats): number {
+  if (w.heal) return 0;
+  if (w.throw) return blastProfile(w).maxDamage;
+  if (w.freeze) return w.damage * 4;
+  if (w.slot === 'melee') return w.damage * (w.id === 'knife' ? BACKSTAB_MULT : w.critMult);
+  if (!w.ranged) return 0;
+  if (w.projectile === 'rocket') return blastProfile(w).maxDamage;
+  return damageAtRange(w, 0) * w.critMult;
 }
 
 /** Damaging hits needed to take `hp` health. Infinity when the weapon cannot. */

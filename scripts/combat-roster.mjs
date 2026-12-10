@@ -27,7 +27,7 @@ const stamp = Date.now();
 const { TUNING } = await import(`/tmp/cr-tune.mjs?v=${stamp}`);
 const { WEAPONS } = await import(`/tmp/cr-data.mjs?v=${stamp}`);
 const combat = await import(`/tmp/cr-combat.mjs?v=${stamp}`);
-const { createCombatRig } = await import(`/tmp/cr-rig.mjs?v=${stamp}`);
+const { createCombatRig, measureKill } = await import(`/tmp/cr-rig.mjs?v=${stamp}`);
 const { COMBAT_REFERENCE, COMBAT_CAP } = await import(`/tmp/cr-ref.mjs?v=${stamp}`);
 
 const dt = TUNING.fixedStep;
@@ -73,6 +73,7 @@ for (const id of ids) {
     perTriggerBody: r4(combat.perTriggerDamage(w, false)),
     perTriggerHead: r4(combat.perTriggerDamage(w, true)),
     maxSingleHit: r4(combat.maxSingleHit(w)),
+    unclampedMaxSingleHit: r4(combat.unclampedSingleHit(w)),
     hitsToKillBody: Number.isFinite(combat.hitsToKill(w, HP, false))
       ? combat.hitsToKill(w, HP, false)
       : null,
@@ -108,11 +109,14 @@ if (!capMatch) {
   }
 }
 for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
-  if (ref.maxSingleHit > COMBAT_CAP) {
-    bad(`${id}.maxSingleHit`, `${ref.maxSingleHit} exceeds the relay cap ${COMBAT_CAP}`);
+  if (ref.unclampedMaxSingleHit > COMBAT_CAP) {
+    bad(
+      `${id}.unclampedMaxSingleHit`,
+      `${ref.unclampedMaxSingleHit} exceeds the relay cap ${COMBAT_CAP}`,
+    );
   }
 }
-ok('damage cap', `every single hit is at or below ${COMBAT_CAP}`);
+ok('damage cap', `every unclamped single hit is at or below ${COMBAT_CAP}`);
 
 /* -------------------------------------------------------------------------- */
 /* 3. Every weapon through the real trigger path                              */
@@ -227,26 +231,25 @@ for (const [id, seconds] of [
 }
 
 /* -------------------------------------------------------------------------- */
-/* 6. No shots or swings through a wall                                       */
+/* 6. No shot, bolt or swing through a wall (rockets splash by design)        */
 /* -------------------------------------------------------------------------- */
 
-for (const [id, distance] of [
-  ['sniper', 6],
-  ['bow', 6],
-  ['maul', 2.5],
-  ['knife', 2.5],
-]) {
-  const wallAt = Math.max(1, distance - 2);
-  const behind = createCombatRig(id, { distance, head: true, botY: 0, hp: 5000, wallAt });
-  behind.fireFor(1.5);
-  const open = createCombatRig(id, { distance, head: true, botY: 0, hp: 5000 });
-  open.fireFor(1.5);
+for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
+  if (!timed.has(ref.kind) || ref.perTriggerBody <= 0) continue;
+  if (WEAPONS[id].projectile === 'rocket') continue;
+  const wallAt = 1;
+  const behind = createCombatRig(id, {
+    distance: Math.max(ref.rigDistance, 2),
+    head: false,
+    botY: 0.6,
+    hp: 5000,
+    wallAt,
+  });
+  behind.fireFor(1.2);
   if (behind.bot.hp !== 5000) {
     bad(`${id}: wall`, `${r4(5000 - behind.bot.hp)} damage through a wall at ${wallAt} m`);
-  } else if (open.bot.hp === 5000) {
-    bad(`${id}: open line`, 'no damage with a clear line');
   } else {
-    ok(`${id}: wall`, `blocked at ${wallAt} m, ${r4(5000 - open.bot.hp)} in the open`);
+    ok(`${id}: wall`, `blocked at ${wallAt} m`);
   }
 }
 
@@ -257,14 +260,7 @@ for (const [id, distance] of [
 for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   if (!timed.has(ref.kind) || ref.perHitBody <= 0) continue;
   for (const head of [false, true]) {
-    const rig = createCombatRig(id, {
-      distance: ref.rigDistance,
-      head,
-      botY: head ? 0 : 0.6,
-      hp: HP,
-      playerHealth: 50,
-    });
-    const result = rig.fireUntilDead(20);
+    const result = measureKill(id, head);
     const got = result.killedAt === null ? null : Number((result.killedAt * 1000).toFixed(3));
     const want = head ? ref.ttkHeadMs : ref.ttkBodyMs;
     if (got !== want) {

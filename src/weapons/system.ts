@@ -19,6 +19,8 @@ import type { Player } from '../player/player';
 import type { CollisionWorld } from '../world/collision';
 import { SLOT_KEYS, SLOT_ORDER, WEAPONS } from './data';
 import {
+  blastDamageAt,
+  blastProfile,
   freezeBeamDamage,
   hitDamage,
   livePellets,
@@ -1009,10 +1011,8 @@ export class WeaponSystem {
 
   /** Rocket blast: direct hit, splash around it, and self-knockback for jumps. */
   private explodeProjectile(p: Projectile, pos: THREE.Vector3): void {
-    const radius = 5.6;
-    // The launcher deals its listed damage on a direct blast (88 in the
-    // weapon table); other explosives keep the generic rocket value.
-    const maxDamage = p.weapon.id === 'grenadeLauncher' ? p.weapon.damage : 95;
+    const blast = blastProfile(p.weapon);
+    const radius = blast.radius;
     this.deps.effects.explosion(pos, radius);
     this.deps.audio.explosion();
     this.onShake?.(0.9);
@@ -1022,17 +1022,14 @@ export class WeaponSystem {
       const to = _v1.set(bot.pos.x, bot.pos.y + 1.0, bot.pos.z).sub(center);
       const d = to.length();
       if (d > radius) continue;
-      const falloff = 1 - clamp(d / radius, 0, 1);
-      // Inside the core of the blast the damage is full, not trimmed by
-      // falloff: a shell that lands on a target must read its full 90.
-      const dmg = maxDamage * (d <= 1.5 ? 1 : 0.35 + 0.65 * falloff);
+      const dmg = blastDamageAt(blast, d);
       const killed = this.deps.bots.damage(bot, dmg, false);
       this.damageDealt += dmg;
       this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.3, bot.pos.z), Math.round(dmg), false);
       this.onDamage?.(Math.round(dmg), false);
       if (killed) this.onKill?.(bot, false, p.weapon);
     }
-    const remoteDmg = this.deps.remote?.explode(center, radius, maxDamage) ?? 0;
+    const remoteDmg = this.deps.remote?.explode(center, radius, blast.maxDamage) ?? 0;
     if (remoteDmg > 0) {
       this.onDamage?.(Math.round(remoteDmg), false);
       this.deps.onRemoteHit?.(remoteDmg, false);
@@ -1292,17 +1289,11 @@ export class WeaponSystem {
     // damage, a molotov burns a smaller patch, a grenade is the heavy default.
     const flash = g.weapon.id === 'flashbang';
     const smoke = g.weapon.id === 'smoke';
-    const fire = g.weapon.id === 'molotov';
     const warp = g.weapon.id === 'warpstone';
-    // Blast table for the second roster batch: [radius, close damage].
-    const blast: Partial<Record<WeaponId, [number, number]>> = {
-      satchel: [5.4, 96],
-      tripmine: [4.6, 105],
-      grenadeLauncher: [5, 88],
-    };
-    const custom = blast[g.weapon.id];
-    const radius = flash ? 3.2 : smoke ? 4 : fire ? 4.6 : custom ? custom[0] : TUNING.grenadeRadius;
-    const maxDamage = flash || smoke || warp ? 0 : fire ? 62 : custom ? custom[1] : TUNING.grenadeDamage;
+    // One blast owner for thrown gear and rocket warheads (combat.ts).
+    const blast = blastProfile(g.weapon);
+    const radius = blast.radius;
+    const maxDamage = blast.maxDamage;
     // A smoke canister pops and a warpstone chimes; neither detonates.
     if (smoke) this.deps.audio.grenadeBounce(0.7);
     else if (warp) this.deps.audio.grenadeBounce(1.2);
@@ -1334,8 +1325,7 @@ export class WeaponSystem {
       const to = _v1.set(bot.pos.x, bot.pos.y + 1.0, bot.pos.z).sub(pos);
       const dist = to.length();
       if (dist > radius) continue;
-      const falloff = 1 - clamp(dist / radius, 0, 1);
-      const dmg = maxDamage * (0.35 + 0.65 * falloff);
+      const dmg = blastDamageAt(blast, dist);
       const killed = this.deps.bots.damage(bot, dmg, false);
       this.damageDealt += dmg;
       this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.3, bot.pos.z), Math.round(dmg), false);

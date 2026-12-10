@@ -762,10 +762,6 @@ export const UTILITY_IDS: WeaponId[] = [
 
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 
-// The damage maths lives in combat.ts so the game, the reference generator and
-// the combat check all read one implementation.
-export { damageAtRange } from './combat';
-
 export function ammoText(w: WeaponStats, ammo: number, reserve: number): string {
   if (!Number.isFinite(w.magSize)) return '∞';
   if (!Number.isFinite(reserve)) return `${ammo}`;

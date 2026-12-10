@@ -25,7 +25,7 @@ const stamp = Date.now();
 const { TUNING } = await import(`/tmp/cg-tune.mjs?${stamp}`);
 const { WEAPONS } = await import(`/tmp/cg-data.mjs?${stamp}`);
 const combat = await import(`/tmp/cg-combat.mjs?${stamp}`);
-const { createCombatRig } = await import(`/tmp/cg-rig.mjs?${stamp}`);
+const { measureKill, rigDistanceFor } = await import(`/tmp/cg-rig.mjs?${stamp}`);
 
 const HP = TUNING.maxHealth;
 const dt = TUNING.fixedStep;
@@ -34,27 +34,6 @@ const finiteOrNull = (n) => (Number.isFinite(n) ? n : null);
 
 /** Kinds that resolve damage on the trigger, and so can be timed. */
 const TIMED = new Set(['hitscan', 'burn', 'projectile', 'melee', 'freeze']);
-
-/**
- * Point-blank for the weapon: inside its falloff start, so the measured kill
- * matches the point-blank damage the reference freezes.
- */
-function rigDistance(w, kind) {
-  if (kind === 'melee') return 2.5;
-  return Math.min(4, Math.max(1.2, w.falloffStart - 0.5));
-}
-
-function measure(id, head, distance) {
-  const rig = createCombatRig(id, {
-    distance,
-    head,
-    botY: head ? 0 : 0.6,
-    hp: HP,
-    playerHealth: 50,
-  });
-  const result = rig.fireUntilDead(20);
-  return { rig, result };
-}
 
 const rows = {};
 const missing = [];
@@ -67,7 +46,7 @@ for (const [id, w] of Object.entries(WEAPONS)) {
     name: w.name,
     slot: w.slot,
     kind,
-    rigDistance: round(rigDistance(w, kind), 2),
+    rigDistance: round(rigDistanceFor(id), 2),
     damage: w.damage,
     damageFar: w.damageFar,
     falloffStart: w.falloffStart,
@@ -84,6 +63,7 @@ for (const [id, w] of Object.entries(WEAPONS)) {
     perTriggerBody: round(combat.perTriggerDamage(w, false)),
     perTriggerHead: round(combat.perTriggerDamage(w, true)),
     maxSingleHit: round(combat.maxSingleHit(w)),
+    unclampedMaxSingleHit: round(combat.unclampedSingleHit(w)),
     hitsToKillBody: finiteOrNull(combat.hitsToKill(w, HP, false)),
     hitsToKillHead: finiteOrNull(combat.hitsToKill(w, HP, true)),
     ttkBodyMs: null,
@@ -92,7 +72,7 @@ for (const [id, w] of Object.entries(WEAPONS)) {
 
   if (TIMED.has(kind) && perHitBody > 0) {
     for (const head of [false, true]) {
-      const { result } = measure(id, head, row.rigDistance);
+      const result = measureKill(id, head);
       const model = combat.hitsToKill(w, HP, head);
       if (result.killedAt === null) {
         missing.push(`${id} (${head ? 'head' : 'body'}): target did not die`);
@@ -137,7 +117,7 @@ const body = Object.values(rows)
     livePellets: ${r.livePellets}, projectiles: ${r.projectiles},
     perHitBody: ${r.perHitBody}, perHitHead: ${r.perHitHead},
     perTriggerBody: ${r.perTriggerBody}, perTriggerHead: ${r.perTriggerHead},
-    maxSingleHit: ${r.maxSingleHit},
+    maxSingleHit: ${r.maxSingleHit}, unclampedMaxSingleHit: ${r.unclampedMaxSingleHit},
     hitsToKillBody: ${r.hitsToKillBody === null ? 'null' : r.hitsToKillBody},
     hitsToKillHead: ${r.hitsToKillHead === null ? 'null' : r.hitsToKillHead},
     ttkBodyMs: ${r.ttkBodyMs === null ? 'null' : r.ttkBodyMs},
@@ -185,6 +165,7 @@ export interface CombatReferenceEntry {
   perTriggerBody: number;
   perTriggerHead: number;
   maxSingleHit: number;
+  unclampedMaxSingleHit: number;
   hitsToKillBody: number | null;
   hitsToKillHead: number | null;
   ttkBodyMs: number | null;
