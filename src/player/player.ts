@@ -454,7 +454,9 @@ export class Player {
       // makes sure this can never become unbounded speed.
       const tuck = this.airCrouching;
       if (hasWish) {
-        const cap = tuck ? TUNING.airCrouchWishCap : TUNING.airWishCap;
+        // The horn also lifts the air wish cap by the same 25%, so a jump
+        // keeps the boost instead of being pinned at the unboosted cap.
+        const cap = (tuck ? TUNING.airCrouchWishCap : TUNING.airWishCap) * this.speedBoostFactor;
         const wishSpeed = Math.min(cap, TUNING.sprintSpeed * mods.moveMult * pace);
         const current = this.vel.x * wx + this.vel.z * wz;
         const add = wishSpeed - current;

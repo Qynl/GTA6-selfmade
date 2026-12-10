@@ -110,6 +110,8 @@ export class WeaponSystem {
   private equipped: WeaponId;
   private equipT = 0;
   private cooldown = 0;
+  /** Utility cooldown is separate: a 45 s horn must not lock the gun. */
+  private utilityCooldown = 0;
   private reloadT = 0;
   private reloading = false;
   private adsT = 0;
@@ -359,7 +361,10 @@ export class WeaponSystem {
       return;
     }
     if (this.quickReturnT <= 0) this.quickReturnSlot = this.slotIndex;
-    this.quickReturnT = Math.max(0.8, util.fireDelay);
+    // The quick-use return is an animation window, not the item cooldown.
+    // Using the 45 s horn (or the 90 s medkit) cooldown here left the player
+    // holding the utility and unable to shoot for the rest of the round.
+    this.quickReturnT = 0.8;
     this.equipped = utilId;
     this.slotIndex = SLOT_ORDER.indexOf('utility');
     this.adsT = 0;
@@ -377,9 +382,9 @@ export class WeaponSystem {
    */
   private useUtility(w: WeaponStats): boolean {
     const charge = this.getAmmo(w.id);
-    if (charge.ammo <= 0) {
+    if (charge.ammo <= 0 || this.utilityCooldown > 0) {
       this.deps.audio.dryFire();
-      this.cooldown = 0.35;
+      this.utilityCooldown = Math.max(this.utilityCooldown, 0.35);
       return false;
     }
     if (w.id === 'grappler') {
@@ -393,7 +398,7 @@ export class WeaponSystem {
       const botHit = this.deps.bots.raycast(eye, dir, wall ? wall.dist : range);
       if (!wall && !botHit) {
         // The page gives a miss its own short cooldown. A miss spends no charge.
-        this.cooldown = w.grappleMissCooldown ?? 1;
+        this.utilityCooldown = w.grappleMissCooldown ?? 1;
         this.deps.audio.dryFire();
         return false;
       }
@@ -402,7 +407,7 @@ export class WeaponSystem {
       this.grapples.push({ at: this.elapsed + flight, point, bot: botHit ? botHit.bot : null, weapon: w });
       this.deps.effects.tracer(eye, point, 0x67e8f9, 0.035);
       charge.ammo -= 1;
-      this.cooldown = w.fireDelay;
+      this.utilityCooldown = w.fireDelay;
       this.deps.audio.jump();
       this.onAction?.('grenade');
       return true;
@@ -422,7 +427,7 @@ export class WeaponSystem {
       }
       this.deps.player.addImpulse(_v3.set(dir.x * forward, up, dir.z * forward));
       charge.ammo -= 1;
-      this.cooldown = w.fireDelay;
+      this.utilityCooldown = w.fireDelay;
       this.deps.audio.jump();
       this.onAction?.('grenade');
       return true;
@@ -432,7 +437,7 @@ export class WeaponSystem {
       // player's whole team is the local player; enemies are never boosted.
       this.deps.player.applySpeedBoost(w.speedBoostTime ?? 6, w.speedBoost ?? 1.25);
       charge.ammo -= 1;
-      this.cooldown = w.fireDelay;
+      this.utilityCooldown = w.fireDelay;
       this.deps.audio.reloadDone(w.id);
       this.onAction?.('grenade');
       return true;
@@ -446,17 +451,15 @@ export class WeaponSystem {
         this.healPool += w.healLong;
         this.healPoolRate = w.healLong / w.healLongTime;
       }
-      const gunsTopUp = !!w.refillGunsOnUse && !this.gunsFull();
-      if (gunsTopUp) this.refillGuns();
-      if (this.deps.player.health > before || gunsTopUp) {
+      if (this.deps.player.health > before) {
         charge.ammo -= 1;
-        this.cooldown = w.fireDelay;
+        this.utilityCooldown = w.fireDelay;
         this.deps.audio.reloadDone(w.id);
         this.onAction?.('grenade');
         return true;
       }
       this.deps.audio.dryFire();
-      this.cooldown = 0.4;
+      this.utilityCooldown = 0.4;
       return false;
     }
     if (w.freeze) {
@@ -515,6 +518,7 @@ export class WeaponSystem {
     this.elapsed += dt;
     this.equipT = Math.max(0, this.equipT - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
+    this.utilityCooldown = Math.max(0, this.utilityCooldown - dt);
     this.hitmarkerT = Math.max(0, this.hitmarkerT - dt);
     this.sinceShot += dt;
     // Bloom recovers quickly (Rivals rewards tapping and bursting).
@@ -578,11 +582,11 @@ export class WeaponSystem {
         // The page names a manual detonation but no key, so this repo maps it
         // to the unused utility aim input.
         if (w.id === 'satchel' && input.aim && this.detonateSatchels()) {
-          this.cooldown = Math.max(this.cooldown, 0.2);
+          this.utilityCooldown = Math.max(this.utilityCooldown, 0.2);
         }
         // Utility weapons carry a finite count (grenades, flashbangs ...).
         // Without this check the throw was free forever.
-        if (input.firePressed && this.cooldown <= 0) this.useUtility(w);
+        if (input.firePressed && this.utilityCooldown <= 0) this.useUtility(w);
       } else if (w.ranged) {
         const canSemi = input.firePressed;
         const canAuto = w.auto && input.fire;
@@ -1285,30 +1289,6 @@ export class WeaponSystem {
     }
   }
 
-  /** True when both guns have a full magazine and a full reserve. */
-  private gunsFull(): boolean {
-    for (const slot of ['primary', 'secondary'] as WeaponSlot[]) {
-      const id = this.loadout[slot];
-      const stats = WEAPONS[id];
-      const ammo = this.getAmmo(id);
-      if (ammo.ammo < stats.magSize || ammo.reserve < stats.reserve) return false;
-    }
-    return true;
-  }
-
-  /** War Horn: reload both guns in place without touching the utility count. */
-  private refillGuns(): void {
-    for (const slot of ['primary', 'secondary'] as WeaponSlot[]) {
-      const id = this.loadout[slot];
-      const stats = WEAPONS[id];
-      this.ammo.set(id, { ammo: stats.magSize, reserve: stats.reserve });
-    }
-    if (this.loadout.primary === this.equipped || this.loadout.secondary === this.equipped) {
-      this.reloading = false;
-      this.reloadT = 0;
-    }
-  }
-
   private throwGrenade(w: WeaponStats): void {
     const player = this.deps.player;
     const eye = player.eye(_v1);
@@ -1343,7 +1323,7 @@ export class WeaponSystem {
     this.deps.audio.meleeSwing(this.deps.skinPitch?.(w.id));
     this.onAction?.('grenade');
     this.onFire?.();
-    this.cooldown = Math.max(this.cooldown, w.fireDelay);
+    this.utilityCooldown = Math.max(this.utilityCooldown, w.fireDelay);
     // Charges are spent here and refilled by respawnReset(). No reload: a
     // thrown utility refills at the spawn, exactly like RIVALS.
     const charge = this.getAmmo(w.id);

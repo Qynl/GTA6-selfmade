@@ -172,3 +172,4 @@ for (const w of shipped) {
 }
 if (fails.length) { console.error(`ITEMS FAIL (${fails.length})`); for (const f of fails) console.error(' - ' + f); process.exit(1); }
 console.log(`ITEMS OK: ${shipped.length} shipped utility items joined to ${Object.keys(RIVALS_ITEMS).length} RIVALS rows, each with a page URL, a fetch result and a cost reconciliation`);
+console.log('NEXT: 12/12 utility items complete; next unfinished item is the Riot Shield carried-shield gap (satchel sticking), then a weapon-roster drift audit.');
