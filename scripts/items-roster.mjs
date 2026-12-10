@@ -1,0 +1,35 @@
+// Items/gear parity check: every shipped utility item joined to its own wiki
+// article, with the published cost compared to the shipped key price.
+import { execFileSync } from 'node:child_process';
+for (const [entry, out] of [
+  ['src/weapons/data.ts', '/tmp/items-weapons.mjs'],
+  ['src/items/rivals-items-reference.ts', '/tmp/items-ref.mjs'],
+]) {
+  execFileSync('npx', ['esbuild', entry, '--bundle', '--format=esm', '--platform=node', `--outfile=${out}`], { stdio: 'inherit' });
+}
+const { WEAPONS } = await import('/tmp/items-weapons.mjs');
+const { RIVALS_ITEMS, RIVALS_ITEM_COUNT } = await import('/tmp/items-ref.mjs');
+const shipped = Object.values(WEAPONS).filter((w) => w.slot === 'utility');
+const PAGE = 'https://robloxrivals.fandom.com/wiki/';
+const fails = [];
+if (shipped.length !== RIVALS_ITEM_COUNT || Object.keys(RIVALS_ITEMS).length !== RIVALS_ITEM_COUNT) {
+  fails.push(`RIVALS_ITEM_ROWS: shipped ${shipped.length} items, published/joined ${Object.keys(RIVALS_ITEMS).length} (${PAGE}Weapons)`);
+}
+for (const w of shipped) {
+  const row = RIVALS_ITEMS[w.id];
+  if (!row) { fails.push(`${w.id}.row: shipped item ${JSON.stringify(w.name)} present, published RIVALS row missing (${PAGE}Weapons)`); continue; }
+  if (!row.page.startsWith(PAGE)) fails.push(`${w.id}.page: bad URL (${PAGE}Weapons)`);
+  if (!row.ownArticle && /article \\d/.test(row.articleCheck)) fails.push(`${w.id}.ownArticle: shipped false, published true (${row.page})`);
+  if (!row.queries || row.queries.length < 1) fails.push(`${w.id}.queries: no query recorded (${row.page})`);
+  if (!row.articleCheck) fails.push(`${w.id}.articleCheck: no fetch result (${row.page})`);
+  const sourceNum = Number((row.publishedCost.match(/(\d+)/) ?? [])[1]);
+  if (row.publishedKeys !== null && Number.isFinite(sourceNum) && row.publishedKeys !== sourceNum) {
+    fails.push(`${w.id}.publishedKeys: shipped ${w.keys} keys, recorded ${row.publishedKeys}, published source ${sourceNum} (${row.page})`);
+  }
+  if (row.publishedKeys !== null && row.publishedKeys !== w.keys && !/differs|another currency/.test(row.divergence)) {
+    fails.push(`${w.id}.cost: shipped ${w.keys} keys, published ${row.publishedKeys} keys, divergence not stated (${row.page})`);
+  }
+  if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
+}
+if (fails.length) { console.error(`ITEMS FAIL (${fails.length})`); for (const f of fails) console.error(' - ' + f); process.exit(1); }
+console.log(`ITEMS OK: ${shipped.length} shipped utility items joined to ${Object.keys(RIVALS_ITEMS).length} RIVALS rows, each with a page URL, a fetch result and a cost reconciliation`);

@@ -93,7 +93,7 @@ export const MOVEMENT_WEAPON_REFERENCE: Record<string, MovementWeaponEntry> = {
   "rpg": { moveMult: 0.86, doubleJump: false, airDash: false },
   "shorty": { moveMult: 1.02, doubleJump: false, airDash: false },
   "permafrost": { moveMult: 0.98, doubleJump: false, airDash: false },
-  "daggers": { moveMult: 1.04, doubleJump: false, airDash: false },
+  "daggers": { moveMult: 1.05, doubleJump: true, airDash: false },
   "maul": { moveMult: 1, doubleJump: false, airDash: false },
   "gunblade": { moveMult: 1.04, doubleJump: false, airDash: false },
   "trowel": { moveMult: 1.12, doubleJump: false, airDash: false },

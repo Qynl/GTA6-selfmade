@@ -660,7 +660,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     id: 'daggers', name: 'Daggers', slot: 'secondary', keys: 30, tier: 'Standard',
     damage: 20, damageFar: 20, falloffStart: 20, falloffEnd: 40, critMult: 2,
     fireDelay: 0.6, magSize: 2, reserve: 60, reloadTime: 0.15,
-    spread: 0.012, adsSpread: 0.004, adsFov: 74, moveMult: 1.04,
+    spread: 0.012, adsSpread: 0.004, adsFov: 74, moveMult: 1.05, doubleJump: true,
     recoil: 0.4, recovery: 10,
     projectile: 'bolt', projectileSpeed: 55, tracerColor: 0xcfe6ff, tracerWidth: 0.016,
     description: 'Thrown twin daggers. Three per hand, fast to re-arm.',
