@@ -386,6 +386,8 @@ export interface BotManagerAPI {
   applySlow(bot: BotEntity, seconds: number, factor: number): void;
   /** Grappler yank: drag a hooked bot toward a point at a fixed speed. */
   applyPull(bot: BotEntity, from: THREE.Vector3, speed: number, stopDist?: number): void;
+  /** Grappler stun: hold the bot, stop its combat, turn it to face the hooker. */
+  applyStun(bot: BotEntity, seconds: number, from: THREE.Vector3): void;
   reset(): void;
   setEnabled(on: boolean): void;
   setDifficulty(level: number): void;

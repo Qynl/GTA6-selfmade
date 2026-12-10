@@ -1387,15 +1387,12 @@ export class WeaponSystem {
         // Drag the enemy to the player at the page's enemy pull speed, then
         // hold it for the page's stun. The pull stops short of the player.
         this.deps.bots.applyPull(hook.bot, this.deps.player.pos, w.grappleEnemyPull ?? 28, 1.4);
-        this.deps.bots.applySlow(hook.bot, w.grappleStun ?? 0.8, 0);
+        this.deps.bots.applyStun(hook.bot, w.grappleStun ?? 0.8, this.deps.player.pos);
         continue;
       }
-      const eye = this.deps.player.eye(_v1);
-      const dir = _v2.copy(hook.point).sub(eye);
-      const dist = dir.length();
-      if (dist < 0.01) continue;
-      dir.multiplyScalar((w.grapplePull ?? 28) / dist);
-      this.deps.player.addImpulse(dir);
+      // A rope pull is forced movement, owned by the player: it runs at the
+      // page's 28 m/s and is not capped or bled off by normal movement.
+      this.deps.player.beginGrapplePull(hook.point, w.grapplePull ?? 28);
       this.deps.audio.jump();
       this.onAction?.('grenade');
     }

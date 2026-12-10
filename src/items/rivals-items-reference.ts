@@ -199,7 +199,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
   "grappler": {
     id: "grappler", name: "Grappler",
     page: "https://robloxrivals.fandom.com/wiki/Grappler", ownArticle: true,
-    articleCheck: "article: Grappler (4226 bytes of wikitext)",
+    articleCheck: "article: Grappler (4236 bytes of wikitext)",
     queries: ["exact title read: Grappler"],
     publishedCost: "575{{Key", publishedKeys: 575, shippedKeys: 575, currency: "keys",
     publishedDamage: null,
@@ -215,7 +215,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     publishedGrapplePullStuds: 100, publishedGrappleEnemyPullStuds: 100, publishedEquipTime: 0.5,
     publishedMoveMult: 0.9, publishedDoubleJump: true,
     publishedCooldown: 8, publishedAmmo: null, fieldNote: "Hook range 100 studs, hook speed 128 studs/s, pull speed 100 studs/s, enemy pull speed 100 studs/s; stun about 0.8 s; miss cooldown 1 s; equip 0.50 s; move speed -10%; double jumps 1; cooldown 8 s. A miss spends no charge (repo tuning).",
-    divergence: "Cost matches the page's infobox: 575{{Key (no other price is documented). Hook range, hook speed, pull speeds, stun, miss cooldown, equip time, move speed and double jump are adopted. The enemy pull is modelled for bots; the online opponent has no pull API, so that path is not wired yet.",
+    divergence: "Cost matches the page's infobox: 575{{Key (no other price is documented). Hook range, hook speed, pull speeds, stun, miss cooldown, equip time, move speed and double jump are adopted; Update 25's hooked enemy turns to face the hooker. The enemy pull is modelled for bots; the online opponent has no pull API, so that path is not wired yet.",
   },
   "warpstone": {
     id: "warpstone", name: "Warpstone",

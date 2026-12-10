@@ -87,6 +87,10 @@ export class Player {
   /** Freeze Ray chill: seconds left and the movement multiplier. */
   slowT = 0;
   slowFactor = 1;
+  /** Grappler pull: target, speed and time left. It ignores the speed cap. */
+  private pullTarget = new THREE.Vector3();
+  private pullSpeed = 0;
+  private pullT = 0;
 
   /** Horizontal speed, useful for HUD + bob. */
   speed = 0;
@@ -215,7 +219,18 @@ export class Player {
   clearStatus(): void {
     this.slowT = 0;
     this.slowFactor = 1;
+    this.pullT = 0;
     this.blocking = false;
+  }
+
+  /** Grappler: fly toward the hook point at the page's pull speed, no cap. */
+  beginGrapplePull(target: THREE.Vector3, speed: number): void {
+    if (!this.alive) return;
+    this.pullTarget.copy(target);
+    this.pullSpeed = Math.max(1, speed);
+    // The flight time plus a short tail, so a blocked pull cannot stick.
+    this.pullT = this.pullTarget.distanceTo(this.pos) / this.pullSpeed + 0.35;
+    this.onGround = false;
   }
 
   update(dt: number, input: InputSnapshot, mods: MoveMods): void {
@@ -458,6 +473,25 @@ export class Player {
     // Single governor: every ground, slide, air and hop source above has
     // already had its say; nothing is allowed past the cap from here on.
     this.clampHorizontal();
+
+    // The Grappler overrides the governor: a rope pull is forced movement,
+    // so it runs at the page's pull speed and owns all three axes until it
+    // lands. Gravity for this frame is already applied and is overwritten.
+    if (this.pullT > 0) {
+      this.pullT = Math.max(0, this.pullT - dt);
+      const dx = this.pullTarget.x - this.pos.x;
+      const dy = this.pullTarget.y - (this.pos.y + this.eyeCurrent);
+      const dz = this.pullTarget.z - this.pos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist < 0.6) {
+        this.pullT = 0;
+        this.vel.x *= 0.3;
+        this.vel.z *= 0.3;
+      } else {
+        const k = this.pullSpeed / dist;
+        this.vel.set(dx * k, dy * k, dz * k);
+      }
+    }
 
     const radius = TUNING.playerRadius;
     const height = this.capsuleHeight;

@@ -298,6 +298,8 @@ interface Unit {
   pullSpeed: number;
   pullStop: number;
   pullT: number;
+  /** Grappler stun time left. No combat while this is above zero. */
+  stunT: number;
   respawnT: number;
   phase: number;
   squash: number;
@@ -590,6 +592,7 @@ export class BotManager implements BotManagerAPI {
       pullSpeed: 0,
       pullStop: 1.4,
       pullT: 0,
+      stunT: 0,
       respawnT: 0,
       phase: Math.random() * Math.PI * 2,
       squash: 0,
@@ -632,6 +635,7 @@ export class BotManager implements BotManagerAPI {
     unit.slowT = 0;
     unit.slowFactor = 1;
     unit.pullT = 0;
+    unit.stunT = 0;
     unit.group.visible = this.enabled;
     unit.faceYaw = spawn.x > 0 ? -Math.PI / 2 : Math.PI / 2;
     unit.e.faceYaw = unit.faceYaw;
@@ -923,6 +927,18 @@ export class BotManager implements BotManagerAPI {
     u.pullT = d / u.pullSpeed + 0.5;
   }
 
+  /** Grappler: hold a hooked bot, stop its combat and turn it to face you. */
+  applyStun(bot: BotEntity, seconds: number, from: THREE.Vector3): void {
+    const u = this.byId.get(bot.id);
+    if (!u || !u.e.alive) return;
+    u.stunT = Math.max(u.stunT, seconds);
+    u.slowT = Math.max(u.slowT ?? 0, seconds);
+    u.slowFactor = 0;
+    u.faceYaw = Math.atan2(from.x - u.e.pos.x, from.z - u.e.pos.z);
+    u.e.faceYaw = u.faceYaw;
+    u.group.rotation.y = u.faceYaw;
+  }
+
   /** Move the hooked bot toward the anchor after its own movement step. */
   private updatePull(u: Unit, dt: number): void {
     if (u.pullT <= 0) return;
@@ -936,6 +952,18 @@ export class BotManager implements BotManagerAPI {
       return;
     }
     const step = Math.min(d - u.pullStop, u.pullSpeed * dt);
+    // Never drag a bot through a wall: stop at the first blocker on the path.
+    if (this.worldRay) {
+      const blocked = this.worldRay(
+        this._v1.set(e.pos.x, e.pos.y + 0.6, e.pos.z),
+        this._v2.set(dx / d, 0, dz / d),
+        step + 0.25,
+      );
+      if (blocked !== null && blocked < step + 0.25) {
+        u.pullT = 0;
+        return;
+      }
+    }
     e.pos.x += (dx / d) * step;
     e.pos.z += (dz / d) * step;
     u.group.position.copy(e.pos);
@@ -1010,6 +1038,7 @@ export class BotManager implements BotManagerAPI {
 
       // timers
       if (u.hurtT > 0) u.hurtT = Math.max(0, u.hurtT - step);
+      if (u.stunT > 0) u.stunT = Math.max(0, u.stunT - step);
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - step * 6);
       if (u.muzzleT > 0) {
         u.muzzleT -= step;
@@ -1030,8 +1059,12 @@ export class BotManager implements BotManagerAPI {
         continue;
       }
 
-      this.updateCombat(u, step, playerPos, playerAlive, targetHeight);
-      this.updateAim(u, step, playerPos, targetHeight);
+      // A stunned bot holds position and fires nothing; the grapple drag still
+      // moves it. Update 25: the hooked player faces the hooker at once.
+      if (u.stunT <= 0) {
+        this.updateCombat(u, step, playerPos, playerAlive, targetHeight);
+        this.updateAim(u, step, playerPos, targetHeight);
+      }
       this.updateMovement(u, step, playerPos);
       this.updatePull(u, step);
       this.updateAnimation(u, step, playerPos);
