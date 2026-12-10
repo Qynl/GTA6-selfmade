@@ -85,6 +85,9 @@ export interface WeaponStats {
   /** Subspace Tripmine blast radius in metres and armed lifetime in seconds. */
   tripRadius?: number;
   tripLife?: number;
+  /** Warpstone fold delay in seconds and stone hitbox in metres (from studs). */
+  warpDelay?: number;
+  warpHitbox?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;

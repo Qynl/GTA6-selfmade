@@ -31,6 +31,12 @@ for (const w of shipped) {
   }
   if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
   const STUDS_TO_METRES = 0.28;
+  if (row.publishedWarpHitboxStuds !== null && (w.warpHitbox === undefined || Math.abs(w.warpHitbox - row.publishedWarpHitboxStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.warpHitbox: shipped ${w.warpHitbox} m, published ${(row.publishedWarpHitboxStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedWarpHitboxStuds} studs x 0.28) (${row.page})`);
+  }
+  if (row.publishedWarpDelay !== null && row.publishedWarpDelay !== w.warpDelay) {
+    fails.push(`${w.id}.warpDelay: shipped ${w.warpDelay} s, published ${row.publishedWarpDelay} s (${row.page})`);
+  }
   if (row.publishedTripRadiusStuds !== null && (w.tripRadius === undefined || Math.abs(w.tripRadius - row.publishedTripRadiusStuds * STUDS_TO_METRES) > 1e-6)) {
     fails.push(`${w.id}.tripRadius: shipped ${w.tripRadius} m, published ${(row.publishedTripRadiusStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedTripRadiusStuds} studs x 0.28) (${row.page})`);
   }
