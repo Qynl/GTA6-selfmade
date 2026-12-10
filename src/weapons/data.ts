@@ -19,7 +19,7 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     damage: 12,
     damageFar: 6,
     falloffStart: 14,
-    falloffEnd: 56,
+    falloffEnd: 42,
     pellets: 1,
     critMult: 1.25,
     fireDelay: 0.1,
@@ -86,8 +86,8 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     tier: 'Standard',
     damage: 8,
     damageFar: 4.5,
-    falloffStart: 3,
-    falloffEnd: 15,
+    falloffStart: 2.8,
+    falloffEnd: 11.2,
     pellets: 10,
     critMult: 1.5,
     fireDelay: 0.7,
@@ -120,8 +120,8 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     tier: 'Standard',
     damage: 20,
     damageFar: 10,
-    falloffStart: 21,
-    falloffEnd: 56,
+    falloffStart: 16.8,
+    falloffEnd: 42,
     pellets: 1,
     critMult: 1.25,
     fireDelay: 0.6,
@@ -155,7 +155,7 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     damage: 12,
     damageFar: 6,
     falloffStart: 14,
-    falloffEnd: 56,
+    falloffEnd: 28,
     pellets: 1,
     critMult: 1.25,
     fireDelay: 0.13,
@@ -189,7 +189,7 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     damage: 30,
     damageFar: 8,
     falloffStart: 21,
-    falloffEnd: 56,
+    falloffEnd: 42,
     pellets: 1,
     critMult: 1.33,
     fireDelay: 0.4,
@@ -326,7 +326,7 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     falloffEnd: 6.2,
     pellets: 1,
     critMult: 1,
-    fireDelay: 0.85,
+    fireDelay: 30,
     burst: 1,
     burstDelay: 0,
     // Two charges per life. They refill at the spawn; there is no reload, so
@@ -433,7 +433,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   /* ---- primaries ------------------------------------------------------- */
   uzi: ranged({
     id: 'uzi', name: 'Uzi', slot: 'secondary', keys: 20, tier: 'Standard',
-    damage: 8, damageFar: 2, falloffStart: 10, falloffEnd: 38,
+    damage: 8, damageFar: 2, falloffStart: 14, falloffEnd: 28,
     critMult: 1.25, fireDelay: 0.07, auto: true,
     magSize: 27, reserve: 108, reloadTime: 1.5,
     spread: 0.032, adsSpread: 0.006, adsFov: 72, moveMult: 0.98,
@@ -453,7 +453,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   minigun: ranged({
     id: 'minigun', name: 'Minigun', slot: 'primary', keys: 90, tier: 'Prime',
-    damage: 8, damageFar: 5, falloffStart: 16, falloffEnd: 48,
+    damage: 8, damageFar: 5, falloffStart: 14, falloffEnd: 42,
     critMult: 1.25, fireDelay: 0.05, auto: true,
     magSize: 300, reserve: 0, reloadTime: 0,
     spread: 0.05, adsSpread: 0.02, adsFov: 74, moveMult: 0.68,
@@ -506,7 +506,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   /* ---- secondaries ----------------------------------------------------- */
   exogun: ranged({
     id: 'exogun', name: 'Exogun', slot: 'secondary', keys: 50, tier: 'Prime',
-    damage: 10, damageFar: 2, falloffStart: 18, falloffEnd: 46,
+    damage: 10, damageFar: 2, falloffStart: 16.8, falloffEnd: 78.4,
     critMult: 2, fireDelay: 0.28,
     magSize: 6, reserve: 28, reloadTime: 0.65,
     spread: 0.008, adsSpread: 0.002, adsFov: 66, moveMult: 0.94,
@@ -516,9 +516,9 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   freezeRay: ranged({
     id: 'freezeRay', name: 'Freeze Ray', slot: 'utility', keys: 30, tier: 'Standard',
-    damage: 7, damageFar: 3, falloffStart: 12, falloffEnd: 40,
+    damage: 0, damageFar: 0, falloffStart: 12, falloffEnd: 40,
     critMult: 1.2, fireDelay: 0.085, auto: true,
-    magSize: 30, reserve: 120, reloadTime: 1.5,
+    magSize: 1, reserve: 0, reloadTime: 0,
     spread: 0.02, adsSpread: 0.005, adsFov: 74, moveMult: 1,
     recoil: 0.2, recovery: 11.5,
     tracerColor: 0xa8e8ff, tracerWidth: 0.014, muzzleScale: 0.9,
@@ -551,27 +551,27 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   /* ---- melee ----------------------------------------------------------- */
   katana: melee({
     id: 'katana', name: 'Katana', slot: 'melee', keys: 60, tier: 'Standard',
-    damage: 45, fireDelay: 0.5, moveMult: 1.12, meleeRange: 3.6, doubleJump: true,
+    damage: 45, fireDelay: 0.7, moveMult: 1.12, meleeRange: 3.6, doubleJump: true,
     description: 'Fast curved cuts and a double jump. The movement pick.',
   }),
   battleAxe: melee({
     id: 'battleAxe', name: 'Battle Axe', slot: 'melee', keys: 60, tier: 'Standard',
-    damage: 78, fireDelay: 1.05, moveMult: 1.02, meleeRange: 3.4, critMult: 1.4,
+    damage: 55, fireDelay: 0.7, moveMult: 1.02, meleeRange: 3.4, critMult: 1.4,
     description: 'A slow overhead that deletes half a health bar.',
   }),
   chainsaw: melee({
     id: 'chainsaw', name: 'Chainsaw', slot: 'melee', keys: 75, tier: 'Standard',
-    damage: 26, fireDelay: 0.22, moveMult: 1.06, meleeRange: 3.1, auto: true,
+    damage: 60, fireDelay: 0.6, moveMult: 1.06, meleeRange: 3.1, auto: true,
     description: 'Hold the trigger and walk into them.',
   }),
   spear: melee({
     id: 'spear', name: 'Spear', slot: 'melee', keys: 45, tier: 'Prime',
-    damage: 52, fireDelay: 0.78, moveMult: 1.06, meleeRange: 4.7,
+    damage: 15, fireDelay: 0.5, moveMult: 1.06, meleeRange: 4.7,
     description: 'Longest reach in the melee pool. Punishes from outside their swing.',
   }),
   scythe: melee({
     id: 'scythe', name: 'Scythe', slot: 'melee', keys: 55, tier: 'Standard',
-    damage: 66, fireDelay: 0.92, moveMult: 1.03, meleeRange: 4.1, critMult: 1.3,
+    damage: 35, fireDelay: 0.7, moveMult: 1.03, meleeRange: 4.1, critMult: 1.3,
     airDash: true,
     description: 'A wide reaping arc and the only weapon that dashes upward in the air. Jump again to take the high ground.',
   }),
@@ -579,13 +579,13 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   /* ---- utility --------------------------------------------------------- */
   flashbang: utility({
     id: 'flashbang', name: 'Flashbang', slot: 'utility', keys: 20, tier: 'Standard',
-    damage: 0, damageFar: 0, fireDelay: 0.8, magSize: 2,
+    damage: 0, damageFar: 0, fireDelay: 0.5, magSize: 2,
     description: 'Blinding pop. No damage, but the shake and the white-out win duels.',
   }),
   molotov: utility({
     id: 'molotov', name: 'Molotov', slot: 'utility', keys: 30, tier: 'Standard',
     damage: 60, damageFar: 15, falloffStart: 1.5, falloffEnd: 5,
-    fireDelay: 0.9, magSize: 2,
+    fireDelay: 30, magSize: 2,
     description: 'Fire in a bottle. The flame covers the lane after the throw.',
   }),
   smoke: utility({
@@ -594,13 +594,13 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     description: 'A thick cloud that cuts every sightline through the lane.',
   }),
   medkit: utility({
-    id: 'medkit', name: 'Medkit', slot: 'utility', keys: 25, tier: 'Standard',
-    damage: 0, damageFar: 0, fireDelay: 1.6, magSize: 1,
+    id: 'medkit', name: 'Medkit', slot: 'utility', keys: 25, tier: 'Prime',
+    damage: 0, damageFar: 0, fireDelay: 90, magSize: 1,
     description: 'Instant 35 health. One per life — use it behind cover.',
   }),
   jumpPad: utility({
     id: 'jumpPad', name: 'Jump Pad', slot: 'utility', keys: 30, tier: 'Standard',
-    damage: 0, damageFar: 0, fireDelay: 1.8, magSize: 1,
+    damage: 0, damageFar: 0, fireDelay: 0.5, magSize: 3,
     description: 'Deployable launch that throws you toward the high ground.',
   }),
 
@@ -618,7 +618,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   wildcat: ranged({
     id: 'wildcat', name: 'Wildcat', slot: 'primary', keys: 35, tier: 'Standard',
-    damage: 9, damageFar: 6, falloffStart: 12, falloffEnd: 38,
+    damage: 9, damageFar: 6, falloffStart: 11.2, falloffEnd: 22.4,
     critMult: 1.33, fireDelay: 0.06, auto: true,
     magSize: 30, reserve: 120, reloadTime: 0.78,
     spread: 0.028, adsSpread: 0.006, adsFov: 72, moveMult: 1.02,
@@ -638,7 +638,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   shorty: ranged({
     id: 'shorty', name: 'Shorty', slot: 'secondary', keys: 20, tier: 'Standard',
-    damage: 7.5, damageFar: 4.5, falloffStart: 2.5, falloffEnd: 8, pellets: 10,
+    damage: 7.5, damageFar: 4.5, falloffStart: 2.8, falloffEnd: 5.6, pellets: 10,
     critMult: 1.5, fireDelay: 0.12,
     magSize: 2, reserve: 18, reloadTime: 1.7,
     spread: 0.11, adsSpread: 0.09, adsFov: 80, moveMult: 1.02,
@@ -648,7 +648,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   permafrost: ranged({
     id: 'permafrost', name: 'Permafrost', slot: 'primary', keys: 50, tier: 'Contraband',
-    damage: 14, damageFar: 7, falloffStart: 12, falloffEnd: 18,
+    damage: 14, damageFar: 7, falloffStart: 11.2, falloffEnd: 22.4,
     critMult: 1.25, fireDelay: 0.15, auto: true,
     magSize: 24, reserve: 72, reloadTime: 1.9,
     spread: 0.022, adsSpread: 0.006, adsFov: 74, moveMult: 0.98,
@@ -667,7 +667,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   maul: melee({
     id: 'maul', name: 'Maul', slot: 'melee', keys: 80, tier: 'Prime',
-    damage: 92, fireDelay: 1.25, moveMult: 1, meleeRange: 3.2, critMult: 1.5,
+    damage: 75, fireDelay: 1, moveMult: 1, meleeRange: 3.2, critMult: 1.5,
     description: 'A sledge with a spike. Two hits, or one to the head.',
   }),
   gunblade: ranged({
@@ -685,45 +685,45 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     description: 'A builder\'s trowel. Small, fast, and rude about it.',
   }),
   grappler: utility({
-    id: 'grappler', name: 'Grappler', slot: 'utility', keys: 45, tier: 'Prime',
-    damage: 0, damageFar: 0, fireDelay: 1.2, magSize: 2,
+    id: 'grappler', name: 'Grappler', slot: 'utility', keys: 45, tier: 'Contraband',
+    damage: 0, damageFar: 0, fireDelay: 8, magSize: 2,
     description: 'A hook that yanks you toward your aim. Cross the gap for free.',
   }),
   warper: utility({
-    id: 'warper', name: 'Warper', slot: 'utility', keys: 50, tier: 'Prime',
-    damage: 0, damageFar: 0, fireDelay: 1, magSize: 2,
+    id: 'warper', name: 'Warper', slot: 'secondary', keys: 50, tier: 'Contraband',
+    damage: 0, damageFar: 0, fireDelay: 0.25, magSize: Infinity, ranged: true, reserve: Infinity, reloadTime: 0,
     description: 'A short blink in the direction you look. Dodge the angle, take the space.',
   }),
   warpstone: utility({
     id: 'warpstone', name: 'Warpstone', slot: 'utility', keys: 55, tier: 'Prime',
-    damage: 0, damageFar: 0, fireDelay: 1.5, magSize: 1,
+    damage: 0, damageFar: 0, fireDelay: 30, magSize: 1,
     description: 'Throw the stone, then follow it. One teleport per life.',
   }),
   satchel: utility({
-    id: 'satchel', name: 'Satchel', slot: 'utility', keys: 45, tier: 'Prime',
+    id: 'satchel', name: 'Satchel', slot: 'utility', keys: 45, tier: 'Standard',
     damage: 96, damageFar: 20, falloffStart: 2, falloffEnd: 5.4,
-    fireDelay: 1, magSize: 2,
+    fireDelay: 0.5, magSize: 3,
     description: 'A timed charge with a wide blast. Put it where they will stand.',
   }),
   tripmine: utility({
     id: 'tripmine', name: 'Subspace Tripmine', slot: 'utility', keys: 60, tier: 'Prime',
     damage: 105, damageFar: 20, falloffStart: 2, falloffEnd: 4.6,
-    fireDelay: 1.1, magSize: 2,
+    fireDelay: 0.5, magSize: 2,
     description: 'Sticks a mine to the floor. It fires the moment someone walks in.',
   }),
   riotShield: melee({
     id: 'riotShield', name: 'Riot Shield', slot: 'melee', keys: 35, tier: 'Standard',
-    damage: 40, fireDelay: 0.8, moveMult: 0.92, meleeRange: 3, critMult: 1.2,
+    damage: 25, fireDelay: 0.7, moveMult: 0.92, meleeRange: 3, critMult: 1.2,
     description: 'A slab of a shield. Bash with it and hold the line.',
   }),
   warHorn: utility({
-    id: 'warHorn', name: 'War Horn', slot: 'utility', keys: 55, tier: 'Prime',
-    damage: 0, damageFar: 0, fireDelay: 2.2, magSize: 1,
+    id: 'warHorn', name: 'War Horn', slot: 'utility', keys: 55, tier: 'Standard',
+    damage: 0, damageFar: 0, fireDelay: 45, magSize: 1,
     description: 'A rallying blast: 20 health and a full top-up for both guns.',
   }),
   spray: ranged({
     id: 'spray', name: 'Spray', slot: 'secondary', keys: 5, tier: 'Standard',
-    damage: 8, damageFar: 2, falloffStart: 4, falloffEnd: 12,
+    damage: 8, damageFar: 2, falloffStart: 14, falloffEnd: 28,
     critMult: 1.25, fireDelay: 0.5, auto: true, pellets: 1,
     magSize: 30, reserve: 90, reloadTime: 1.3,
     spread: 0.06, adsSpread: 0.02, adsFov: 80, moveMult: 1,
@@ -752,14 +752,14 @@ export const PRIMARY_IDS: WeaponId[] = [
   'wildcat', 'rpg', 'distortion', 'permafrost', 'gunblade', 'grenadeLauncher',
 ];
 export const SECONDARY_IDS: WeaponId[] = [
-  'handgun', 'revolver', 'energy', 'exogun', 'flareGun', 'shorty', 'uzi', 'slingshot', 'spray', 'daggers',
+  'handgun', 'revolver', 'energy', 'exogun', 'flareGun', 'shorty', 'uzi', 'slingshot', 'spray', 'daggers', 'warper',
 ];
 export const MELEE_IDS: WeaponId[] = [
   'fists', 'knife', 'katana', 'battleAxe', 'chainsaw', 'spear', 'scythe', 'maul', 'trowel', 'riotShield',
 ];
 export const UTILITY_IDS: WeaponId[] = [
   'grenade', 'flashbang', 'molotov', 'smoke', 'medkit', 'jumpPad', 'freezeRay',
-  'grappler', 'warper', 'warpstone', 'satchel', 'tripmine', 'warHorn',
+  'grappler', 'warpstone', 'satchel', 'tripmine', 'warHorn',
 ];
 
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];

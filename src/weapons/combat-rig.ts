@@ -73,6 +73,9 @@ export interface CombatRig {
    * when nothing is in the air.
    */
   detonateAt(x: number, y: number, z: number, fuse?: number): boolean;
+  portalCount(): number;
+  setPortals(points: Array<[number, number, number]>): void;
+  placePlayer(x: number, y: number, z: number): void;
 }
 
 interface RigGrenadeInternal {
@@ -158,7 +161,7 @@ export function measureThrowKill(
   hp: number = TUNING.maxHealth,
 ): { hits: number; killedAt: number | null } {
   const rig = createCombatRig(id, { distance: rigDistanceFor(id), hp, playerHealth: 50 });
-  while (rig.bot.alive && rig.time < 20) {
+  while (rig.bot.alive && rig.time < 200) {
     throwAndDetonate(rig, rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z);
   }
   return { hits: rig.bot.hits, killedAt: rig.bot.alive ? null : rig.time };
@@ -314,6 +317,20 @@ export function createCombatRig(id: WeaponId, opts: RigOptions = {}): CombatRig 
       g.vel.set(0, 0, 0);
       g.fuse = fuse;
       return true;
+    },
+    portalCount(): number {
+      const internals = system as unknown as { portals?: THREE.Vector3[] };
+      if (!Array.isArray(internals.portals)) throw new Error('rig: the portal list moved');
+      return internals.portals.length;
+    },
+    setPortals(points: Array<[number, number, number]>): void {
+      const internals = system as unknown as { portals?: THREE.Vector3[] };
+      if (!Array.isArray(internals.portals)) throw new Error('rig: the portal list moved');
+      internals.portals.length = 0;
+      for (const [x, y, z] of points) internals.portals.push(new THREE.Vector3(x, y, z));
+    },
+    placePlayer(x: number, y: number, z: number): void {
+      player.place(new THREE.Vector3(x, y, z));
     },
   };
 

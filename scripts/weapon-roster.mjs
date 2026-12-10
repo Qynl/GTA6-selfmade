@@ -37,6 +37,7 @@ const NO_RELOAD = new Set([
   'energy',
   'distortion',
   'slingshot',
+  'freezeRay',
 ]);
 
 const fails = [];
@@ -52,7 +53,8 @@ for (const id of ids) {
   }
   seen.add(id);
   if (!(w.damage >= 0)) bad(`damage ${w.damage}`);
-  if (w.ranged && !(w.damage > 0)) bad('ranged weapon has no damage');
+  // The Freeze Ray is a ranged utility whose published damage is 0: it freezes.
+  if (w.ranged && !(w.damage > 0) && !w.freeze && w.id !== 'warper') bad('ranged weapon has no damage');
   if (!(w.fireDelay > 0)) bad(`fireDelay ${w.fireDelay}`);
   if (w.ranged) {
     if (!(w.magSize > 0)) bad(`magSize ${w.magSize}`);
@@ -78,7 +80,7 @@ for (const id of ids) {
 /* RIVALS reference join: every value the wiki states must match the table.   */
 /* -------------------------------------------------------------------------- */
 
-const { RIVALS_WEAPONS } = await import('/tmp/rivals-ref.mjs');
+const { RIVALS_WEAPONS, STUDS_TO_METRES } = await import('/tmp/rivals-ref.mjs');
 let compared = 0;
 let unpublished = 0;
 for (const [id, row] of Object.entries(RIVALS_WEAPONS)) {
@@ -100,6 +102,17 @@ for (const [id, row] of Object.entries(RIVALS_WEAPONS)) {
     } else {
       compared++;
     }
+  }
+  if (row.falloffStuds) {
+    const [studsStart, studsEnd] = row.falloffStuds;
+    const wantStart = Number((studsStart * STUDS_TO_METRES).toFixed(2));
+    const wantEnd = Number((studsEnd * STUDS_TO_METRES).toFixed(2));
+    if (w.falloffStart !== wantStart) {
+      fails.push(`${id}.falloffStart: shipped ${w.falloffStart} m, RIVALS ${studsStart} studs = ${wantStart} m`);
+    } else compared++;
+    if (w.falloffEnd !== wantEnd) {
+      fails.push(`${id}.falloffEnd: shipped ${w.falloffEnd} m, RIVALS ${studsEnd} studs = ${wantEnd} m`);
+    } else compared++;
   }
   if (row.crit !== undefined) {
     const got = w.damage * w.critMult;

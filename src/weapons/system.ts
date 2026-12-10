@@ -130,6 +130,8 @@ export class WeaponSystem {
   private flameMats: THREE.MeshBasicMaterial[] | null = null;
   /** Burn damage over time from the Flamethrower, keyed by bot id. */
   private burns = new Map<number, { until: number; next: number; weapon: WeaponStats }>();
+  /** Warper portals: two points, the first two shots of a pair. */
+  private portals: THREE.Vector3[] = [];
   /** Short-lived translucent smoke puffs from a Smoke Grenade. */
   private puffs: { mesh: THREE.Mesh; life: number; max: number; grow: number }[] = [];
   private grenadeMesh: THREE.Mesh;
@@ -539,6 +541,8 @@ export class WeaponSystem {
             this.deps.audio.dryFire();
             this.startReload(w);
             this.cooldown = 0.25;
+          } else if (w.id === 'warper') {
+            this.firePortal(w);
           } else {
             this.fireHitscan(w, input);
           }
@@ -558,6 +562,7 @@ export class WeaponSystem {
     this.updateProjectiles(dt);
     this.updateFlames(dt);
     this.updateBurns();
+    this.checkPortals();
     this.updatePuffs(dt);
 
     // --- viewmodel --------------------------------------------------------
@@ -610,6 +615,37 @@ export class WeaponSystem {
     this.reloading = false;
     this.reloadT = 0;
     this.deps.audio.reloadDone(w.id, this.deps.skinPitch?.(w.id));
+  }
+
+  /** Warper: each trigger places a portal where you aim; two portals link. */
+  private firePortal(w: WeaponStats): void {
+    const eye = this.deps.player.eye(_v1);
+    const dir = this.deps.player.aimDirection(_v2);
+    const wall = this.deps.world.raycast(eye, dir, 30);
+    const dist = wall ? Math.max(0.6, wall.dist - 0.25) : 20;
+    const point = new THREE.Vector3(eye.x + dir.x * dist, eye.y + dir.y * dist, eye.z + dir.z * dist);
+    if (this.portals.length >= 2) this.portals.length = 0;
+    this.portals.push(point);
+    this.cooldown = w.fireDelay;
+    this.deps.audio.equip(w.id, this.deps.skinPitch?.(w.id));
+    this.onAction?.('grenade');
+  }
+
+  /** Step through a portal and come out of the other one. */
+  private checkPortals(): void {
+    if (this.portals.length < 2) return;
+    const p = this.deps.player.pos;
+    for (let i = 0; i < 2; i++) {
+      const a = this.portals[i];
+      if (Math.hypot(p.x - a.x, p.z - a.z) > 0.9) continue;
+      if (Math.abs(p.y + 0.9 - a.y) > 1.7) continue;
+      const b = this.portals[1 - i];
+      this.deps.player.place(_v3.set(b.x, Math.max(0.1, b.y + 0.1), b.z));
+      this.deps.player.vel.set(0, 0, 0);
+      this.portals.length = 0;
+      this.deps.audio.jump();
+      return;
+    }
   }
 
   private fireHitscan(w: WeaponStats, _input: InputSnapshot, fromBurst = false): void {

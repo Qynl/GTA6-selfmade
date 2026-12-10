@@ -155,6 +155,8 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
     continue;
   }
 
+  if (id === 'warper') continue; // the portal test below proves it
+
   if (!timed.has(ref.kind) || ref.perTriggerBody <= 0) {
     // Support, movement gear and throwables: the real use path must spend a
     // charge or change the player, not dry-fire into nothing.
@@ -283,6 +285,24 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   } else {
     ok(`${id}: wall`, `blocked at ${wallAt} m`);
   }
+}
+
+// The Warper must behave as a secondary gun that places linked portals.
+{
+  const rig = createCombatRig('warper', { distance: 6, hp: 5000, playerHealth: 50 });
+  rig.step(dt);
+  const first = rig.portalCount();
+  for (let i = 0; i < 40; i++) rig.step(dt, { fire: false, firePressed: false });
+  rig.step(dt, { fire: true, firePressed: true });
+  const second = rig.portalCount();
+  rig.setPortals([[0, 0, -2], [3, 0, 0]]);
+  rig.placePlayer(0, 0.02, -2);
+  rig.step(dt, { fire: false, firePressed: false });
+  const off = Math.hypot(rig.player.pos.x - 3, rig.player.pos.z);
+  if (first !== 1) bad('warper: first portal', `count ${first}`);
+  else if (second !== 2) bad('warper: second portal', `count ${second}`);
+  else if (off > 0.4) bad('warper: teleport', `landed ${r4(off)} m from the far portal`);
+  else ok('warper: portals', 'two shots place two portals; stepping into one warps to the other');
 }
 
 // The Warpstone must actually move the player, not just spend its charge.

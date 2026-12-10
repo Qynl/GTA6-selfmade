@@ -45,6 +45,8 @@ function reasonFor(w, kind) {
       : 'no damage to time: it only heals the player';
   }
   if (w.id === 'flashbang') return 'no damage to time: the flash and shake have no health effect';
+  if (w.id === 'freezeRay') return 'no damage to time: one charge that freezes, no hit'
+  if (w.id === 'warper') return 'no damage to time: it places two linked portals';
   if (w.id === 'smoke') return 'no damage to time: the cloud only blocks sight';
   if (w.id === 'warpstone') return 'no damage to time: it teleports the thrower onto the stone';
   if (kind === 'gear') return 'no damage to time: movement only';
@@ -120,7 +122,7 @@ for (const [id, w] of Object.entries(WEAPONS)) {
       row.ttkNote =
         'armed at the target by the rig, so the fuse is excluded; no head row because a blast has no crit';
     }
-  } else if (TIMED.has(kind) && perHitBody > 0) {
+  } else if (TIMED.has(kind) && perHitBody > 0 && w.damage > 0) {
     for (const head of [false, true]) {
       const result = measureKill(id, head);
       const model = combat.hitsToKill(w, HP, head);

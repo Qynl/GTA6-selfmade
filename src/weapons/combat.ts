@@ -105,6 +105,8 @@ export function projectileImpactDamage(w: WeaponStats, dist: number, head: boole
 
 /** A single damaging hit, at point blank, for TTK and cap checks. */
 export function perHitDamage(w: WeaponStats, head: boolean): number {
+  // A weapon with no damage (the Warper, the Freeze Ray) has no hit to count.
+  if (!(w.damage > 0)) return 0;
   if (w.projectile === 'rocket') return rocketBlastDamage(w);
   if (w.freeze) return freezeBeamDamage(w);
   if (w.slot === 'melee') return meleeDamage(w, head, false);
