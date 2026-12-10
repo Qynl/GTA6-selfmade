@@ -31,8 +31,9 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # The four frozen rosters gate the publish, so a silent edit to a weapon,
-      # a map, a skin or the movement tuning cannot reach the live site.
+      # The five frozen rosters gate the publish, so a silent edit to a weapon,
+      # a map, a skin, the movement tuning or the combat maths cannot reach the
+      # live site.
       - name: Check the frozen rosters
         run: |
           set -euo pipefail
@@ -40,6 +41,7 @@ jobs:
           node scripts/map-roster.mjs
           node scripts/skin-roster.mjs
           node scripts/movement-roster.mjs
+          node scripts/combat-roster.mjs
 
       - run: npm run build
 

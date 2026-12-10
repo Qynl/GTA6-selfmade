@@ -762,13 +762,9 @@ export const UTILITY_IDS: WeaponId[] = [
 
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 
-/** Damage after distance falloff, mirroring the wiki's "12 → 3" notation. */
-export function damageAtRange(w: WeaponStats, dist: number): number {
-  if (dist <= w.falloffStart) return w.damage;
-  if (dist >= w.falloffEnd) return w.damageFar;
-  const t = (dist - w.falloffStart) / (w.falloffEnd - w.falloffStart);
-  return w.damage + (w.damageFar - w.damage) * t;
-}
+// The damage maths lives in combat.ts so the game, the reference generator and
+// the combat check all read one implementation.
+export { damageAtRange } from './combat';
 
 export function ammoText(w: WeaponStats, ammo: number, reserve: number): string {
   if (!Number.isFinite(w.magSize)) return '∞';
@@ -781,7 +777,7 @@ export function slotFor(id: WeaponId): WeaponSlot {
 }
 
 /** Explicit ADS and behaviour data for every weapon. Gameplay reads these. */
-const THROWERS: WeaponId[] = ['grenade', 'flashbang', 'molotov', 'smoke', 'satchel', 'tripmine'];
+const THROWERS: WeaponId[] = ['grenade', 'flashbang', 'molotov', 'smoke', 'satchel', 'tripmine', 'warpstone'];
 for (const w of Object.values(WEAPONS)) {
   w.ads ??= w.slot === 'utility' || w.slot === 'melee' ? 'none' : w.scoped ? 'scope' : 'sights';
   w.burn ??= false;

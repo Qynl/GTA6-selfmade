@@ -1,0 +1,292 @@
+// Combat check: joins the shipped weapon table and the real damage module to
+// the frozen reference in src/weapons/combat-reference.ts, then drives the real
+// WeaponSystem through src/weapons/combat-rig.ts and asserts what the code
+// actually does: one-trigger damage, headshots, falloff, fire rate, reload,
+// walls, the relay cap and time-to-kill.
+// Run: node scripts/combat-roster.mjs
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const bundle = (entry, out) =>
+  execFileSync(
+    'npx',
+    ['esbuild', entry, '--bundle', '--format=esm', '--platform=node', `--outfile=${out}`],
+    { stdio: 'inherit' },
+  );
+for (const [entry, out] of [
+  ['src/core/config.ts', '/tmp/cr-tune.mjs'],
+  ['src/weapons/data.ts', '/tmp/cr-data.mjs'],
+  ['src/weapons/combat.ts', '/tmp/cr-combat.mjs'],
+  ['src/weapons/combat-rig.ts', '/tmp/cr-rig.mjs'],
+  ['src/weapons/combat-reference.ts', '/tmp/cr-ref.mjs'],
+]) {
+  bundle(entry, out);
+}
+
+const stamp = Date.now();
+const { TUNING } = await import(`/tmp/cr-tune.mjs?v=${stamp}`);
+const { WEAPONS } = await import(`/tmp/cr-data.mjs?v=${stamp}`);
+const combat = await import(`/tmp/cr-combat.mjs?v=${stamp}`);
+const { createCombatRig } = await import(`/tmp/cr-rig.mjs?v=${stamp}`);
+const { COMBAT_REFERENCE, COMBAT_CAP } = await import(`/tmp/cr-ref.mjs?v=${stamp}`);
+
+const dt = TUNING.fixedStep;
+const HP = TUNING.maxHealth;
+const fails = [];
+const passes = [];
+const bad = (name, detail) => fails.push(`${name}: ${detail}`);
+const ok = (name, detail) => passes.push(`${name} (${detail})`);
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+const r4 = (n) => Number(n.toFixed(4));
+const timed = new Set(['hitscan', 'burn', 'projectile', 'melee', 'freeze']);
+const ids = Object.keys(WEAPONS);
+
+/* -------------------------------------------------------------------------- */
+/* 1. Coverage and the frozen data join                                       */
+/* -------------------------------------------------------------------------- */
+
+if (ids.length !== 49) bad('roster size', `${ids.length} weapons, expected 49`);
+for (const id of ids) {
+  const w = WEAPONS[id];
+  const ref = COMBAT_REFERENCE[id];
+  if (!ref) {
+    bad(id, 'shipped weapon has no combat reference');
+    continue;
+  }
+  const expected = {
+    name: w.name,
+    slot: w.slot,
+    kind: combat.combatKind(w),
+    damage: w.damage,
+    damageFar: w.damageFar,
+    falloffStart: w.falloffStart,
+    falloffEnd: w.falloffEnd,
+    critMult: w.critMult,
+    fireDelay: w.fireDelay,
+    reloadTime: w.reloadTime,
+    magSize: Number.isFinite(w.magSize) ? w.magSize : null,
+    pellets: w.pellets,
+    livePellets: combat.livePellets(w),
+    projectiles: combat.projectilesPerTrigger(w),
+    perHitBody: r4(combat.perHitDamage(w, false)),
+    perHitHead: r4(combat.perHitDamage(w, true)),
+    perTriggerBody: r4(combat.perTriggerDamage(w, false)),
+    perTriggerHead: r4(combat.perTriggerDamage(w, true)),
+    maxSingleHit: r4(combat.maxSingleHit(w)),
+    hitsToKillBody: Number.isFinite(combat.hitsToKill(w, HP, false))
+      ? combat.hitsToKill(w, HP, false)
+      : null,
+    hitsToKillHead: Number.isFinite(combat.hitsToKill(w, HP, true))
+      ? combat.hitsToKill(w, HP, true)
+      : null,
+  };
+  for (const [field, want] of Object.entries(expected)) {
+    const got = ref[field];
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      bad(`${id}.${field}`, `expected ${JSON.stringify(want)} actual ${JSON.stringify(got)}`);
+    }
+  }
+}
+for (const id of Object.keys(COMBAT_REFERENCE)) {
+  if (!(id in WEAPONS)) bad(id, 'reference entry has no shipped weapon');
+}
+ok('reference join', `${ids.length} weapons joined by id`);
+
+/* -------------------------------------------------------------------------- */
+/* 2. The relay damage cap                                                    */
+/* -------------------------------------------------------------------------- */
+
+const serverSrc = readFileSync('server/index.mjs', 'utf8');
+const capMatch = serverSrc.match(/const MAX_DAMAGE = (\d+);/);
+if (!capMatch) {
+  bad('relay cap', 'MAX_DAMAGE not found in server/index.mjs');
+} else {
+  const relayCap = Number(capMatch[1]);
+  if (relayCap !== COMBAT_CAP) bad('relay cap', `reference ${COMBAT_CAP} != server ${relayCap}`);
+  if (combat.MAX_HIT_DAMAGE !== COMBAT_CAP) {
+    bad('combat cap', `module ${combat.MAX_HIT_DAMAGE} != reference ${COMBAT_CAP}`);
+  }
+}
+for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
+  if (ref.maxSingleHit > COMBAT_CAP) {
+    bad(`${id}.maxSingleHit`, `${ref.maxSingleHit} exceeds the relay cap ${COMBAT_CAP}`);
+  }
+}
+ok('damage cap', `every single hit is at or below ${COMBAT_CAP}`);
+
+/* -------------------------------------------------------------------------- */
+/* 3. Every weapon through the real trigger path                              */
+/* -------------------------------------------------------------------------- */
+
+for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
+  if (!timed.has(ref.kind) || ref.perTriggerBody <= 0) {
+    // Support, movement gear and throwables: the real use path must spend a
+    // charge or change the player, not dry-fire into nothing.
+    const rig = createCombatRig(id, { hp: 5000, playerHealth: 40, distance: 2 });
+    const before = rig.system.snapshot().ammo;
+    rig.step(dt);
+    const after = rig.system.snapshot().ammo;
+    const spent = Number.isFinite(before) && after < before;
+    const healed = rig.player.health > 40;
+    const pushed = Math.hypot(rig.player.vel.x, rig.player.vel.y, rig.player.vel.z) > 0.1;
+    if (!spent && !healed && !pushed) bad(`${id}: trigger`, 'the real use path did nothing');
+    else ok(`${id}: trigger`, `${ref.kind}, ${spent ? 'charge spent' : healed ? 'healed' : 'moved'}`);
+    continue;
+  }
+
+  for (const head of [false, true]) {
+    const w = WEAPONS[id];
+    const rig = createCombatRig(id, {
+      distance: ref.rigDistance,
+      head,
+      botY: head ? 0 : 0.6,
+      hp: 5000,
+      playerHealth: 50,
+    });
+    rig.step(dt);
+    const settle = ref.kind === 'projectile' ? 0.6 : w.burst > 1 ? w.burst * w.burstDelay + 0.03 : 0.03;
+    for (let i = 0; i < Math.ceil(settle / dt); i++) {
+      rig.step(dt, { fire: false, firePressed: false });
+    }
+    const dealt = 5000 - rig.bot.hp;
+    const want = head ? ref.perTriggerHead : ref.perTriggerBody;
+    if (!near(dealt, want, 1e-6)) {
+      bad(`${id}: ${head ? 'head' : 'body'} damage`, `real code dealt ${r4(dealt)}, reference ${want}`);
+    }
+  }
+  ok(`${id}: one trigger`, `body ${ref.perTriggerBody}, head ${ref.perTriggerHead}`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. Falloff at range                                                        */
+/* -------------------------------------------------------------------------- */
+
+for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
+  if (ref.kind !== 'hitscan' || ref.falloffEnd >= 400 || ref.falloffEnd <= ref.falloffStart) continue;
+  const w = WEAPONS[id];
+  const rig = createCombatRig(id, { distance: ref.falloffEnd + 2, hp: 5000 });
+  rig.step(dt);
+  const settle = w.burst > 1 ? w.burst * w.burstDelay + 0.03 : 0.03;
+  for (let i = 0; i < Math.ceil(settle / dt); i++) rig.step(dt, { fire: false, firePressed: false });
+  const dealt = 5000 - rig.bot.hp;
+  const want = w.damageFar * ref.livePellets * (w.burst > 1 ? w.burst : 1);
+  if (!near(dealt, want, 1e-6)) {
+    bad(`${id}: falloff`, `at ${ref.falloffEnd + 2} m dealt ${r4(dealt)}, expected ${r4(want)}`);
+  } else {
+    ok(`${id}: falloff`, `${r4(dealt)} at ${ref.falloffEnd + 2} m`);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. Fire-rate gating and reload                                             */
+/* -------------------------------------------------------------------------- */
+
+for (const [id, seconds] of [
+  ['assault', 1],
+  ['sniper', 2],
+  ['minigun', 1],
+]) {
+  const w = WEAPONS[id];
+  const rig = createCombatRig(id, { hp: 100000, distance: 4 });
+  const start = rig.system.snapshot().ammo;
+  rig.fireFor(seconds);
+  const used = start - rig.system.snapshot().ammo;
+  // The gate runs on fixed steps, so a short fireDelay rounds up to whole
+  // frames. The count must match that, not an unquantised seconds/fireDelay.
+  const framesPerShot = Math.max(1, Math.ceil(w.fireDelay / dt - 1e-9));
+  const steps = Math.round(seconds / dt);
+  const expected = Math.floor((steps - 1) / framesPerShot) + 1;
+  if (used !== expected) {
+    bad(`${id}: fire rate`, `${used} triggers in ${seconds} s, expected ${expected}`);
+  } else {
+    ok(`${id}: fire rate`, `${used} triggers in ${seconds} s`);
+  }
+}
+
+{
+  const w = WEAPONS.assault;
+  const rig = createCombatRig('assault', { hp: 100000, distance: 4 });
+  while (rig.system.snapshot().ammo > 0) rig.step(dt);
+  for (let i = 0; i < 60 && !rig.system.snapshot().reloading; i++) rig.step(dt);
+  const during = rig.system.snapshot();
+  if (during.ammo !== 0 || !during.reloading) bad('reload: start', `ammo ${during.ammo}, reloading ${during.reloading}`);
+  const hpBefore = rig.bot.hp;
+  const idle = { fire: false, firePressed: false };
+  for (let i = 0; i < Math.round((w.reloadTime * 0.5) / dt); i++) rig.step(dt, idle);
+  const mid = rig.system.snapshot();
+  if (!mid.reloading || mid.ammo !== 0) bad('reload: blocking', `ammo ${mid.ammo}, reloading ${mid.reloading}`);
+  if (rig.bot.hp !== hpBefore) bad('reload: shooting', `${r4(hpBefore - rig.bot.hp)} damage while reloading`);
+  for (let i = 0; i < Math.round((w.reloadTime * 0.55) / dt); i++) rig.step(dt, idle);
+  const done = rig.system.snapshot();
+  if (done.reloading || done.ammo !== w.magSize) bad('reload: restore', `ammo ${done.ammo}, reloading ${done.reloading}`);
+  if (done.reserve !== w.reserve - w.magSize) bad('reload: reserve', `reserve ${done.reserve}`);
+  const hpAfter = rig.bot.hp;
+  rig.step(dt);
+  if (!(rig.bot.hp < hpAfter)) bad('reload: fire after reload', 'the next trigger did no damage');
+  if (!fails.some((f) => f.startsWith('reload:'))) ok('reload', `blocked for ${w.reloadTime} s, then ${w.magSize} rounds`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. No shots or swings through a wall                                       */
+/* -------------------------------------------------------------------------- */
+
+for (const [id, distance] of [
+  ['sniper', 6],
+  ['bow', 6],
+  ['maul', 2.5],
+  ['knife', 2.5],
+]) {
+  const wallAt = Math.max(1, distance - 2);
+  const behind = createCombatRig(id, { distance, head: true, botY: 0, hp: 5000, wallAt });
+  behind.fireFor(1.5);
+  const open = createCombatRig(id, { distance, head: true, botY: 0, hp: 5000 });
+  open.fireFor(1.5);
+  if (behind.bot.hp !== 5000) {
+    bad(`${id}: wall`, `${r4(5000 - behind.bot.hp)} damage through a wall at ${wallAt} m`);
+  } else if (open.bot.hp === 5000) {
+    bad(`${id}: open line`, 'no damage with a clear line');
+  } else {
+    ok(`${id}: wall`, `blocked at ${wallAt} m, ${r4(5000 - open.bot.hp)} in the open`);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 7. Time-to-kill measured from the real firing code                         */
+/* -------------------------------------------------------------------------- */
+
+for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
+  if (!timed.has(ref.kind) || ref.perHitBody <= 0) continue;
+  for (const head of [false, true]) {
+    const rig = createCombatRig(id, {
+      distance: ref.rigDistance,
+      head,
+      botY: head ? 0 : 0.6,
+      hp: HP,
+      playerHealth: 50,
+    });
+    const result = rig.fireUntilDead(20);
+    const got = result.killedAt === null ? null : Number((result.killedAt * 1000).toFixed(3));
+    const want = head ? ref.ttkHeadMs : ref.ttkBodyMs;
+    if (got !== want) {
+      bad(`${id}: ${head ? 'head' : 'body'} TTK`, `${got} ms, reference ${want} ms`);
+    }
+    const model = head ? ref.hitsToKillHead : ref.hitsToKillBody;
+    if (ref.kind !== 'burn' && result.hits !== model) {
+      bad(`${id}: ${head ? 'head' : 'body'} hits to kill`, `real code ${result.hits}, model ${model}`);
+    }
+  }
+  ok(`${id}: TTK`, `body ${ref.ttkBodyMs} ms, head ${ref.ttkHeadMs} ms`);
+}
+
+/* -------------------------------------------------------------------------- */
+
+if (fails.length) {
+  console.error(`COMBAT FAIL (${fails.length})`);
+  for (const f of fails) console.error(' - ' + f);
+  process.exit(1);
+}
+console.log(
+  `COMBAT OK: ${ids.length} weapons, ${Object.keys(COMBAT_REFERENCE).length} frozen rows, ` +
+    `${passes.length} checks passed against the real firing code ` +
+    `(cap ${COMBAT_CAP}, standard health ${HP}, ${Object.values(COMBAT_REFERENCE).filter((r) => r.ttkBodyMs !== null).length} measured TTK rows)`,
+);

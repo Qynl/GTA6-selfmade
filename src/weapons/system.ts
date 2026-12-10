@@ -17,7 +17,15 @@ import type {
 import type { InputSnapshot } from '../core/input';
 import type { Player } from '../player/player';
 import type { CollisionWorld } from '../world/collision';
-import { SLOT_KEYS, SLOT_ORDER, WEAPONS, damageAtRange } from './data';
+import { SLOT_KEYS, SLOT_ORDER, WEAPONS } from './data';
+import {
+  freezeBeamDamage,
+  hitDamage,
+  livePellets,
+  meleeDamage,
+  projectileImpactDamage,
+  projectilesPerTrigger,
+} from './combat';
 
 export interface WeaponDeps {
   camera: THREE.PerspectiveCamera;
@@ -400,7 +408,7 @@ export class WeaponSystem {
       const end = _v3.copy(eye).addScaledVector(dir, botHit ? botHit.dist : remoteHit ? remoteHit.dist : maxDist);
       this.deps.effects.tracer(eye, end, w.tracerColor ?? 0x7df9ff, 0.055);
       this.deps.effects.tracer(eye, end, 0xffffff, 0.014);
-      const dmg = w.damage * 4;
+      const dmg = freezeBeamDamage(w);
       if (botHit) {
         const killed = this.deps.bots.damage(botHit.bot, dmg, false);
         if (w.slow) this.deps.bots.applySlow(botHit.bot, w.slowTime ?? 2, w.slowFactor ?? 0.45);
@@ -516,7 +524,10 @@ export class WeaponSystem {
             } else {
               this.burstLeft--;
               this.burstTimer = w.burstDelay;
-              this.fireHitscan(w, input);
+              // A follow-up round must not re-arm the burst: the last round set
+              // burstLeft to 0, and fireHitscan would start a new burst from
+              // it, turning a three-round burst into a held-trigger stream.
+              this.fireHitscan(w, input, true);
             }
           }
         } else if ((canSemi || canAuto) && this.cooldown <= 0) {
@@ -599,11 +610,11 @@ export class WeaponSystem {
     this.deps.audio.reloadDone(w.id, this.deps.skinPitch?.(w.id));
   }
 
-  private fireHitscan(w: WeaponStats, _input: InputSnapshot): void {
+  private fireHitscan(w: WeaponStats, _input: InputSnapshot, fromBurst = false): void {
     const state = this.getAmmo(w.id);
     state.ammo = Math.max(0, state.ammo - 1);
     this.cooldown = w.fireDelay;
-    if (w.burst > 1 && this.burstLeft === 0 && state.ammo > 0) {
+    if (!fromBurst && w.burst > 1 && this.burstLeft === 0 && state.ammo > 0) {
       this.burstLeft = w.burst - 1;
       this.burstTimer = w.burstDelay;
     }
@@ -638,7 +649,7 @@ export class WeaponSystem {
       const remoteHit = this.deps.remote?.raycast(eye, baseDir, 220) ?? null;
       const reach = wall ? wall.dist : 220;
       if (botHit && botHit.dist < reach) {
-        const dmg = damageAtRange(w, botHit.dist);
+        const dmg = hitDamage(w, botHit.dist, false);
         this.shotsHit += 1;
         this.damageDealt += dmg;
         this.deps.effects.blood(botHit.point, baseDir);
@@ -647,7 +658,7 @@ export class WeaponSystem {
         this.applyBurn(botHit.bot, w);
         this.onDamage?.(Math.round(dmg), false);
       } else if (remoteHit && remoteHit.dist < reach) {
-        const dmg = damageAtRange(w, remoteHit.dist);
+        const dmg = hitDamage(w, remoteHit.dist, false);
         this.deps.effects.damageNumber(remoteHit.point, Math.round(dmg), false);
         this.onDamage?.(Math.round(dmg), false);
         this.deps.onRemoteHit?.(dmg, false);
@@ -666,7 +677,7 @@ export class WeaponSystem {
       return;
     }
 
-    const pellets = w.pellets > 1 && (w.id === 'shotgun' || w.id === 'spray' || w.id === 'paintball') ? w.pellets : 1;
+    const pellets = livePellets(w);
     // Accuracy is per projectile, so a 10-pellet shotgun blast that lands
     // three pellets reads 30%, not 300%.
     this.shotsFired += pellets;
@@ -701,8 +712,7 @@ export class WeaponSystem {
         anyHit = true;
         anyCrit = anyCrit || remoteHit.head;
         remoteHead = remoteHead || remoteHit.head;
-        const base = damageAtRange(w, remoteHit.dist);
-        const dmg = Math.max(1, base * (remoteHit.head ? w.critMult : 1));
+        const dmg = hitDamage(w, remoteHit.dist, remoteHit.head);
         this.shotsHit += 1;
         this.damageDealt += dmg;
         remoteDamage += dmg;
@@ -713,8 +723,7 @@ export class WeaponSystem {
         endDist = botHit.dist;
         anyHit = true;
         anyCrit = anyCrit || botHit.head;
-        const base = damageAtRange(w, botHit.dist);
-        const dmg = Math.max(1, base * (botHit.head ? w.critMult : 1));
+        const dmg = hitDamage(w, botHit.dist, botHit.head);
         this.shotsHit += 1;
         this.damageDealt += dmg;
         this.deps.effects.blood(botHit.point, dir);
@@ -809,7 +818,7 @@ export class WeaponSystem {
   ): void {
     const kind = w.projectile!;
     const speed = w.projectileSpeed ?? 50;
-    const count = w.pellets > 1 ? Math.min(4, w.pellets) : 1;
+    const count = projectilesPerTrigger(w);
     for (let i = 0; i < count; i++) {
       const dir = _v4.copy(baseDir);
       if (spread > 0) {
@@ -958,8 +967,7 @@ export class WeaponSystem {
 
   private projectileHitBot(p: Projectile, hit: BotHit): void {
     const dist = p.traveled + hit.dist;
-    const base = damageAtRange(p.weapon, dist);
-    const dmg = Math.max(1, base * (hit.head ? p.weapon.critMult : 1));
+    const dmg = projectileImpactDamage(p.weapon, dist, hit.head);
     this.shotsHit += 1;
     this.damageDealt += dmg;
     const dir = _v2.copy(p.vel).normalize();
@@ -987,8 +995,7 @@ export class WeaponSystem {
 
   private projectileHitRemote(p: Projectile, point: THREE.Vector3, head: boolean): void {
     const dist = p.traveled + (this.deps.remote ? this.deps.remote.position.distanceTo(point) : 0);
-    const base = damageAtRange(p.weapon, dist);
-    const dmg = Math.max(1, base * (head ? p.weapon.critMult : 1));
+    const dmg = projectileImpactDamage(p.weapon, dist, head);
     this.shotsHit += 1;
     this.damageDealt += dmg;
     this.deps.effects.blood(point, _v2.copy(p.vel).normalize());
@@ -1063,15 +1070,12 @@ export class WeaponSystem {
       const toBody = _v3.set(bot.pos.x, bot.pos.y + 1.0, bot.pos.z).sub(eye);
       const dist = toBody.length();
       if (dist > range + bot.radius) continue;
-      const dot = toBody.clone().normalize().dot(dir);
+      const toDir = toBody.clone().normalize();
+      const dot = toDir.dot(dir);
       if (dot < 0.55 && !slideSpin) continue;
-      // A spin still needs a clear line to the target: the blade must never
-      // reach through a wall, which the facing-free spin otherwise allowed.
-      if (slideSpin) {
-        const toDir = toBody.clone().normalize();
-        const wall = this.deps.world.raycast(eye, toDir, Math.max(0.1, dist - bot.radius - 0.05));
-        if (wall) continue;
-      }
+      // The blade never reaches through a wall, spin or not.
+      const wall = this.deps.world.raycast(eye, toDir, Math.max(0.1, dist - bot.radius - 0.05));
+      if (wall) continue;
       if (dist < bestDist) {
         bestDist = dist;
         best = bot;
@@ -1088,10 +1092,14 @@ export class WeaponSystem {
         .set(remote.position.x, remote.position.y + 1.0, remote.position.z)
         .sub(eye);
       const dist = toBody.length();
-      const dot = toBody.clone().normalize().dot(dir);
+      const toDir = toBody.clone().normalize();
+      const dot = toDir.dot(dir);
       if (dist <= range + 0.5 && (slideSpin || dot >= 0.55)) {
-        remoteBest = true;
-        remoteHead = dot > 0.92 && Math.abs(toBody.y) > 0.45;
+        const wall = this.deps.world.raycast(eye, toDir, Math.max(0.1, dist - 0.45));
+        if (!wall) {
+          remoteBest = true;
+          remoteHead = dot > 0.92 && Math.abs(toBody.y) > 0.45;
+        }
       }
     }
 
@@ -1107,7 +1115,7 @@ export class WeaponSystem {
       }
       const headCrit = remoteHead && w.id !== 'knife';
       const crit = backstab || headCrit;
-      const dmg = w.damage * (backstab ? 3.75 : headCrit ? w.critMult : 1);
+      const dmg = meleeDamage(w, headCrit, backstab);
       const hitPoint = _v3.set(
         remote.position.x,
         remote.position.y + (remoteHead ? 1.55 : 1.0),
@@ -1144,8 +1152,7 @@ export class WeaponSystem {
     // not a multiplier, otherwise a frontal jab would one-shot.
     const headCrit = bestHead && w.id !== 'knife';
     const crit = backstab || headCrit;
-    const base = w.damage;
-    const dmg = base * (backstab ? 3.75 : headCrit ? w.critMult : 1);
+    const dmg = meleeDamage(w, headCrit, backstab);
     this.damageDealt += dmg;
     const hitPoint = _v3.set(best.pos.x, best.pos.y + (bestHead ? 1.55 : 1.0), best.pos.z);
     this.deps.effects.blood(hitPoint, dir);
