@@ -139,6 +139,21 @@ for (const w of shipped) {
   if (row.publishedDoubleJump !== null && row.publishedDoubleJump !== (w.doubleJump === true)) {
     fails.push(`${w.id}.doubleJump: shipped ${w.doubleJump === true}, published ${row.publishedDoubleJump} (double_jumps 1) (${row.page})`);
   }
+  if (row.publishedSatchelRadiusStuds !== null && (w.satchelRadius === undefined || Math.abs(w.satchelRadius - row.publishedSatchelRadiusStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.satchelRadius: shipped ${w.satchelRadius} m, published ${(row.publishedSatchelRadiusStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedSatchelRadiusStuds} studs x 0.28) (${row.page})`);
+  }
+  if (row.publishedSatchelRadiusStuds !== null && !/radius/i.test(row.fieldNote)) {
+    fails.push(`${w.id}.satchelRadius: shipped ${w.satchelRadius} m, published ${(row.publishedSatchelRadiusStuds * STUDS_TO_METRES).toFixed(2)} m, source text missing from the row (${row.page})`);
+  }
+  if (row.publishedSatchelCritDamage !== null && row.publishedSatchelCritDamage !== w.satchelCritDamage) {
+    fails.push(`${w.id}.satchelCritDamage: shipped ${w.satchelCritDamage}, published ${row.publishedSatchelCritDamage} (${row.page})`);
+  }
+  if (row.publishedSatchelLife !== null && row.publishedSatchelLife !== w.satchelLife) {
+    fails.push(`${w.id}.satchelLife: shipped ${w.satchelLife} s, published ${row.publishedSatchelLife} s (${row.page})`);
+  }
+  if (row.publishedSatchelKnockback !== null && row.publishedSatchelKnockback !== w.satchelKnockback) {
+    fails.push(`${w.id}.satchelKnockback: shipped ${w.satchelKnockback}, published ${row.publishedSatchelKnockback} (${row.page})`);
+  }
   if (row.publishedCooldown !== null && Number.isFinite(row.publishedCooldown) && row.publishedCooldown !== w.fireDelay) {
     fails.push(`${w.id}.cooldown: shipped ${w.fireDelay} s, published ${row.publishedCooldown} s, ${/cooldown/.test(row.fieldNote) ? 'note present' : 'no note'} (${row.page})`);
   }

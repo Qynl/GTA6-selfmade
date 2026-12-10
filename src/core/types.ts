@@ -114,6 +114,14 @@ export interface WeaponStats {
   grappleMissCooldown?: number;
   /** Per-weapon equip time in seconds; absent uses the move-speed formula. */
   equipTime?: number;
+  /** Satchel blast radius in metres (page explosion_radius 12 studs, x0.28). */
+  satchelRadius?: number;
+  /** Satchel critical damage when the charge is stuck to a surface. */
+  satchelCritDamage?: number;
+  /** Satchel charge lifetime in seconds (page 1 minute 30 seconds). */
+  satchelLife?: number;
+  /** Satchel knockback multiplier (Update 10: 150%). */
+  satchelKnockback?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;

@@ -329,8 +329,19 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
     const got = result.killedAt === null ? null : Number((result.killedAt * 1000).toFixed(3));
     if (got !== ref.ttkBodyMs) bad(`${id}: body TTK`, `${got} ms, reference ${ref.ttkBodyMs} ms`);
     // The molotov's burn ticks add hits its impact model does not describe.
-    if (id !== 'molotov' && result.hits !== ref.hitsToKillBody) {
-      bad(`${id}: body hits to kill`, `real detonation ${result.hits}, model ${ref.hitsToKillBody}`);
+    // A charge count below the model's hit count spends every charge and still
+    // cannot kill (the Satchel: 3 x 25 damage against 100 health).
+    if (id !== 'molotov') {
+      if (result.killedAt === null) {
+        if (result.hits !== WEAPONS[id].magSize || !(ref.hitsToKillBody > result.hits)) {
+          bad(
+            `${id}: body hits to kill`,
+            `real detonation ${result.hits}/${WEAPONS[id].magSize} charges, model ${ref.hitsToKillBody}`,
+          );
+        }
+      } else if (result.hits !== ref.hitsToKillBody) {
+        bad(`${id}: body hits to kill`, `real detonation ${result.hits}, model ${ref.hitsToKillBody}`);
+      }
     }
     ok(`${id}: TTK`, `${ref.ttkBodyMs} ms, ${ref.hitsToKillBody} hits`);
     continue;
@@ -362,7 +373,9 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   if (note.length < 8) {
     bad(`${id}: ttk note`, 'no reason recorded for the TTK row');
   } else if (ref.ttkBodyMs === null) {
-    if (!/no damage/i.test(note)) bad(`${id}: ttk note`, `an empty TTK row must say why: "${note}"`);
+    if (!/no damage|no kill|cannot kill/i.test(note)) {
+      bad(`${id}: ttk note`, `an empty TTK row must say why: "${note}"`);
+    }
   } else if (ref.kind === 'throwable') {
     if (!/armed at the target/i.test(note)) {
       bad(`${id}: ttk note`, 'a throwable row must state the placement basis');
@@ -372,7 +385,10 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
     bad(`${id}: ttk note`, 'a measured trigger row must say how it was measured');
   }
   if (damaging && ref.ttkBodyMs === null) {
-    bad(`${id}: TTK`, 'a damaging weapon has no measured TTK');
+    // A throwable whose full charge count cannot kill has no TTK to measure.
+    const ammoLimited =
+      ref.kind === 'throwable' && ref.hitsToKillBody > (WEAPONS[id]?.magSize ?? Infinity);
+    if (!ammoLimited) bad(`${id}: TTK`, 'a damaging weapon has no measured TTK');
   }
   if (!damaging && ref.ttkBodyMs !== null) {
     bad(`${id}: TTK`, 'a TTK is frozen for a weapon with no damaging trigger');

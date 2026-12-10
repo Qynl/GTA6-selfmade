@@ -35,20 +35,24 @@ export interface BlastProfile {
 }
 
 /** One owner for every explosion: thrown gear and rocket warheads. */
-export function blastProfile(w: WeaponStats): BlastProfile {
+export function blastProfile(w: WeaponStats, stuck = false): BlastProfile {
   if (w.projectile === 'rocket') {
     return { radius: 5.6, maxDamage: rocketBlastDamage(w), core: true };
   }
-  const table: Partial<Record<WeaponId, [number, number]>> = {
-    satchel: [5.4, 96],
-  };
-  const custom = table[w.id];
+  // A surface-bound satchel is a critical charge (page critical_damage 50);
+  // one still in the air deals the airborne explosion damage (25).
+  if (w.id === 'satchel') {
+    return {
+      radius: w.satchelRadius ?? 3.36,
+      maxDamage: stuck ? (w.satchelCritDamage ?? 50) : w.damage,
+      core: false,
+    };
+  }
   if (w.id === 'flashbang') return { radius: 3.2, maxDamage: 0, core: false };
   if (w.id === 'smoke') return { radius: w.smokeRadius ?? 4, maxDamage: 0, core: false };
   if (w.id === 'tripmine') return { radius: w.tripRadius ?? TUNING.grenadeRadius, maxDamage: w.damage, core: false };
   if (w.id === 'warpstone') return { radius: TUNING.grenadeRadius, maxDamage: 0, core: false };
   if (w.id === 'molotov') return { radius: w.fireRadius ?? 4.48, maxDamage: 62, core: false }; // 62 is repo tuning: the page gives burn dps, not one impact hit
-  if (custom) return { radius: custom[0], maxDamage: custom[1], core: false };
   return { radius: TUNING.grenadeRadius, maxDamage: TUNING.grenadeDamage, core: false };
 }
 

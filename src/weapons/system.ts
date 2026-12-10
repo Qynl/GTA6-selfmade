@@ -77,6 +77,8 @@ interface Grenade {
   fuse: number;
   bounces: number;
   alive: boolean;
+  /** A Satchel charge that has landed and stuck to a surface. */
+  stuck: boolean;
   /** The weapon that threw it, so a post-swap kill credits the grenade. */
   weapon: WeaponStats;
 }
@@ -563,6 +565,12 @@ export class WeaponSystem {
     // --- firing -----------------------------------------------------------
     if (this.quickReturnT <= 0 && this.equipT <= 0) {
       if (w.slot === 'utility') {
+        // Satchel ability: the right mouse button fires every placed charge.
+        // The page names a manual detonation but no key, so this repo maps it
+        // to the unused utility aim input.
+        if (w.id === 'satchel' && input.aim && this.detonateSatchels()) {
+          this.cooldown = Math.max(this.cooldown, 0.2);
+        }
         // Utility weapons carry a finite count (grenades, flashbangs ...).
         // Without this check the throw was free forever.
         if (input.firePressed && this.cooldown <= 0) this.useUtility(w);
@@ -800,7 +808,15 @@ export class WeaponSystem {
       const worldHit = this.deps.world.raycast(eye, dir, 220);
       let endDist = 160;
       if (worldHit) endDist = worldHit.dist;
-      if (remoteHit && remoteHit.dist <= endDist && (!botHit || remoteHit.dist < botHit.dist)) {
+      // A bullet that reaches a placed Satchel detonates it instead of
+      // passing through: the page's "detonate or shoot the satchels".
+      const sat = this.satchelRay(eye, dir, endDist);
+      if (sat) {
+        endDist = sat.pos.distanceTo(eye);
+        this.detonateSatchels(sat);
+        this.hitmarkerT = 0.18;
+        this.hitmarkerCrit = false;
+      } else if (remoteHit && remoteHit.dist <= endDist && (!botHit || remoteHit.dist < botHit.dist)) {
         endDist = remoteHit.dist;
         anyHit = true;
         anyCrit = anyCrit || remoteHit.head;
@@ -1302,7 +1318,7 @@ export class WeaponSystem {
     // Each throwable has its own fuse: satchels are short, the launcher lobs a
     // slow round, and the subspace mine waits until someone walks into it.
     const fuse =
-      w.id === 'tripmine' ? (w.tripLife ?? 60) : w.id === 'flashbang' ? (w.flashFuse ?? 1.5) : w.id === 'warpstone' ? (w.warpDelay ?? 30) : w.id === 'satchel' ? 3.2 : w.id === 'grenadeLauncher' ? 2.2 : TUNING.grenadeFuse;
+      w.id === 'satchel' ? (w.satchelLife ?? 90) : w.id === 'tripmine' ? (w.tripLife ?? 60) : w.id === 'flashbang' ? (w.flashFuse ?? 1.5) : w.id === 'warpstone' ? (w.warpDelay ?? 30) : w.id === 'grenadeLauncher' ? 2.2 : TUNING.grenadeFuse;
     this.grenades.push({
       mesh,
       vel,
@@ -1310,6 +1326,7 @@ export class WeaponSystem {
       fuse,
       bounces: 0,
       alive: true,
+      stuck: false,
       weapon: w,
     });
     this.deps.audio.meleeSwing(this.deps.skinPitch?.(w.id));
@@ -1336,6 +1353,17 @@ export class WeaponSystem {
           const dir = _v2.copy(move).normalize();
           const hit = this.deps.world.raycast(g.pos, dir, len + 0.1);
           if (hit) {
+            // Satchels stick to any solid surface and stop there. A stuck
+            // charge is the critical one; an airborne charge is not.
+            if (g.weapon.id === 'satchel' && !g.stuck) {
+              g.stuck = true;
+              g.pos.copy(hit.point).addScaledVector(hit.normal, 0.05);
+              g.vel.set(0, 0, 0);
+              g.mesh.position.copy(g.pos);
+              this.deps.audio.grenadeBounce(this.deps.skinPitch?.(g.weapon.id));
+              this.deps.effects.impact(hit.point, hit.normal, 'metal');
+              break;
+            }
             g.pos.copy(hit.point).addScaledVector(hit.normal, 0.06);
             const vn = g.vel.dot(hit.normal);
             g.vel.addScaledVector(hit.normal, -1.35 * vn).multiplyScalar(0.62);
@@ -1416,6 +1444,56 @@ export class WeaponSystem {
     this.pads = this.pads.filter((p) => this.elapsed < p.until);
   }
 
+  /** Nearest live Satchel on a bullet ray, so a shot can trigger it. */
+  private satchelRay(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): Grenade | null {
+    let best: Grenade | null = null;
+    let bestT = maxDist;
+    for (const g of this.grenades) {
+      if (!g.alive || g.weapon.id !== 'satchel') continue;
+      const ox = g.pos.x - origin.x;
+      const oy = g.pos.y - origin.y;
+      const oz = g.pos.z - origin.z;
+      const t = ox * dir.x + oy * dir.y + oz * dir.z;
+      if (t < 0 || t > bestT) continue;
+      const perp = ox * ox + oy * oy + oz * oz - t * t;
+      // A charge is small; 0.18 m gives the mesh a fair hitbox (repo tuning).
+      if (perp > 0.18 * 0.18) continue;
+      best = g;
+      bestT = t;
+    }
+    return best;
+  }
+
+  /**
+   * Satchel ability: blow up one seeded charge (shooting it) or every live
+   * charge (manual detonation). Blasts inside the radius chain to neighbours.
+   */
+  private detonateSatchels(seed?: Grenade): boolean {
+    const seeds = seed
+      ? [seed]
+      : this.grenades.filter((g) => g.alive && g.weapon.id === 'satchel');
+    if (seeds.length === 0) return false;
+    const queue = seeds.slice();
+    const done = new Set<Grenade>();
+    while (queue.length) {
+      const g = queue.shift()!;
+      if (!g.alive || done.has(g)) continue;
+      done.add(g);
+      g.alive = false;
+      this.detonate(g);
+      this.deps.scene.remove(g.mesh);
+      (g.mesh.material as THREE.Material).dispose();
+      const chain = g.weapon.satchelRadius ?? 3.36;
+      for (const other of this.grenades) {
+        if (other.alive && other.weapon.id === 'satchel' && other.pos.distanceTo(g.pos) <= chain) {
+          queue.push(other);
+        }
+      }
+    }
+    this.grenades = this.grenades.filter((g) => g.alive);
+    return true;
+  }
+
   private detonate(g: Grenade): void {
     const pos = g.pos;
     // Each throwable has its own effect: a flashbang blinds and shakes with no
@@ -1423,8 +1501,9 @@ export class WeaponSystem {
     const flash = g.weapon.id === 'flashbang';
     const smoke = g.weapon.id === 'smoke';
     const warp = g.weapon.id === 'warpstone';
-    // One blast owner for thrown gear and rocket warheads (combat.ts).
-    const blast = blastProfile(g.weapon);
+    // One blast owner for thrown gear and rocket warheads (combat.ts). A
+    // surface-bound satchel is the critical charge.
+    const blast = blastProfile(g.weapon, g.stuck);
     const radius = blast.radius;
     const maxDamage = blast.maxDamage;
     // A smoke canister pops and a warpstone chimes; neither detonates.
@@ -1475,10 +1554,10 @@ export class WeaponSystem {
       const dist = to.length();
       if (dist > radius) continue;
       const dmg = blastDamageAt(blast, dist);
-      const killed = this.deps.bots.damage(bot, dmg, false);
+      const killed = this.deps.bots.damage(bot, dmg, g.stuck);
       this.damageDealt += dmg;
-      this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.3, bot.pos.z), Math.round(dmg), false);
-      this.onDamage?.(Math.round(dmg), false);
+      this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.3, bot.pos.z), Math.round(dmg), g.stuck);
+      this.onDamage?.(Math.round(dmg), g.stuck);
       if (killed) this.onKill?.(bot, false, g.weapon);
     }
 
@@ -1502,9 +1581,11 @@ export class WeaponSystem {
       toPlayer.y = 0;
       if (toPlayer.lengthSq() > 0.0001) toPlayer.normalize();
       // Rocket/grenade jumping is a core Rivals movement tech: strong vertical
-      // launch on top of the horizontal shove, and no self-damage.
+      // launch on top of the horizontal shove, and no self-damage. Update 10
+      // raised the satchel's knockback to 150% of its old shove.
+      const shove = g.weapon.id === 'satchel' ? (g.weapon.satchelKnockback ?? 1.5) : 1;
       player.addImpulse(
-        _v3.set(toPlayer.x * 8 * falloff, 15.5 * falloff, toPlayer.z * 8 * falloff),
+        _v3.set(toPlayer.x * 8 * falloff * shove, 15.5 * falloff * shove, toPlayer.z * 8 * falloff * shove),
       );
       this.onShake?.(0.6 * falloff);
     }

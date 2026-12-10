@@ -704,8 +704,9 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   satchel: utility({
     id: 'satchel', name: 'Satchel', slot: 'utility', keys: 35, tier: 'Standard',
     damage: 25, damageFar: 20, falloffStart: 2, falloffEnd: 5.4,
-    fireDelay: 0.5, magSize: 3,
-    description: 'A timed charge with a wide blast. Put it where they will stand.',
+    fireDelay: 0.5, magSize: 3, equipTime: 0,
+    satchelRadius: 3.36, satchelCritDamage: 50, satchelLife: 90, satchelKnockback: 1.5,
+    description: 'Sticks explosive charges to walls. Detonate them when it hurts.',
   }),
   tripmine: utility({
     id: 'tripmine', name: 'Subspace Tripmine', slot: 'utility', keys: 250, tier: 'Prime',
