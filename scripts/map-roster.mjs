@@ -42,6 +42,7 @@ for (const [i, m] of maps.EXTRA_MAP_SPECS.entries()) {
   });
 }
 let arenaBuilt;
+let rangeBuilt;
 let builtDuelMaps = [];
 {
   // Use the real duel-map wrapper: this catches a spawn, yaw or bot list that
@@ -49,6 +50,11 @@ let builtDuelMaps = [];
   const [width, depth, floor, ceiling] = dimensions(arena.ARENA_BOT_BOUNDS);
   builtDuelMaps = maps.buildDuelMaps({ add() {} });
   arenaBuilt = builtDuelMaps.find((m) => m.id === 'arena');
+  rangeBuilt = builtDuelMaps.find((m) => m.id === 'range');
+  if (!rangeBuilt) {
+    console.error('MAP ROSTER FAIL (1)\n - range: buildDuelMaps did not return Range');
+    process.exit(1);
+  }
   if (!arenaBuilt) {
     console.error('MAP ROSTER FAIL (1)\n - arena: buildDuelMaps did not return Arena');
     process.exit(1);
@@ -60,25 +66,6 @@ let builtDuelMaps = [];
     opponentSpawn: arenaBuilt.opponentSpawn,
     opponentYaw: arenaBuilt.opponentYaw,
     botSpawns: arenaBuilt.map.botSpawns, objectives: [],
-  });
-}
-
-{
-  const range = mapmod.buildRange({ add() {} });
-  const lo = [Infinity, Infinity, Infinity];
-  const hi = [-Infinity, -Infinity, -Infinity];
-  for (const b of range.boxes) {
-    for (let i = 0; i < 3; i++) {
-      lo[i] = Math.min(lo[i], b.pos[i] - b.size[i] / 2);
-      hi[i] = Math.max(hi[i], b.pos[i] + b.size[i] / 2);
-    }
-  }
-  shipped.push({
-    id: 'range', name: range.name, rotation: 4,
-    width: hi[0] - lo[0], depth: hi[2] - lo[2], floor: lo[1], ceiling: hi[1],
-    spawn: range.spawn, spawnYaw: 0,
-    opponentSpawn: range.spawn, opponentYaw: 0,
-    botSpawns: range.botSpawns, objectives: range.dummySpots,
   });
 }
 
@@ -665,6 +652,243 @@ for (const [name, x, z, r] of [['southLane', 0, -18, 0.5], ['northLane', 0, 18, 
   if (blocked(x, z, r)) fails.push(`arena.${name}: a collider blocks the open published ring at ${x},${z}`);
 }
 
+/* -------------------------------------------------------------------------- */
+/* SHOOTING RANGE                                                             */
+/* -------------------------------------------------------------------------- */
+
+const rangeRow = RIVALS_MAPS.range;
+const rangeArea = mapmod.RANGE_AREAS;
+const rangeTraining = mapmod.buildRange({ add() {} });
+if (!rangeBuilt) {
+  fails.push('range: buildDuelMaps did not return the Range duel map');
+} else {
+  if (rangeRow.creator !== '@Nosniy') {
+    fails.push(`range.creator: shipped ${JSON.stringify(rangeRow.creator)}, published @Nosniy (${rangeRow.page})`);
+  }
+  if (rangeRow.difficulty !== 'Easy') {
+    fails.push(`range.difficulty: shipped ${JSON.stringify(rangeRow.difficulty)}, published Easy (${rangeRow.page})`);
+  }
+  for (const mode of ['5v5', '1v1v1', '2v2v2', '3v3v3', 'GG', 'TDM', 'FFA']) {
+    if (!rangeRow.gamemodes?.includes(mode)) {
+      fails.push(`range.gamemodes: shipped ${JSON.stringify(rangeRow.gamemodes)}, published ${mode} (${rangeRow.page})`);
+    }
+  }
+  if (!rangeRow.publishedRewards?.includes('1,000')) {
+    fails.push(`range.rewards: shipped ${JSON.stringify(rangeRow.publishedRewards)}, published 10/40/100/300/600/1,000 (${rangeRow.page})`);
+  }
+  for (const tier of ['10 rounds: 1 Key', '40: Charm Capsule', '100: Wrap Box', '300: Finisher Pack', '600: 4 Keys', '1,000: Diorama Shooting Range Charm']) {
+    if (!rangeRow.publishedRewards?.includes(tier)) {
+      fails.push(`range.rewards: shipped ${JSON.stringify(rangeRow.publishedRewards)}, published tier missing ${JSON.stringify(tier)} (${rangeRow.page})`);
+    }
+  }
+  for (const note of ['only map accessible in the Lobby and in a match', 'targets or trash bins used to switch weapons are not visible in Duels']) {
+    if (!rangeRow.publishedNotes?.includes(note)) {
+      fails.push(`range.notes: shipped ${JSON.stringify(rangeRow.publishedNotes)}, published note missing ${JSON.stringify(note)} (${rangeRow.page})`);
+    }
+  }
+  for (const area of ['similar to Arena', 'more complicated than Big Arena']) {
+    if (!rangeRow.publishedAreas?.includes(area)) {
+      fails.push(`range.areas: shipped ${JSON.stringify(rangeRow.publishedAreas)}, published phrase missing ${JSON.stringify(area)} (${rangeRow.page})`);
+    }
+  }
+  if (!rangeRow.hazards?.includes('black ropes')) {
+    fails.push(`range.hazards: shipped ${JSON.stringify(rangeRow.hazards)}, published black ropes/electrical wires (${rangeRow.page})`);
+  }
+  if (!rangeRow.publishedAreas?.includes('no top-down')) {
+    fails.push(`range.publishedAreas: shipped ${JSON.stringify(rangeRow.publishedAreas)}, published page has only a side view and icon, no top-down`);
+  }
+  if (!rangeRow.publishedUpdateNumbers || rangeRow.publishedUpdateNumbers.length !== 0) {
+    fails.push(`range.updates.numbers: shipped ${JSON.stringify(rangeRow.publishedUpdateNumbers)}, published page has no Update section or Range update number`);
+  }
+  if (/Update \d/.test(rangeRow.publishedUpdates ?? '')) {
+    fails.push(`range.updates: shipped ${JSON.stringify(rangeRow.publishedUpdates)}, published page has no Update section`);
+  }
+
+  if (rangeArea.floor.width !== 66 || rangeArea.floor.depth !== 66) {
+    fails.push(`range.floor: shipped ${rangeArea.floor.width} x ${rangeArea.floor.depth} m, published page gives no dimensions; expected the 66 x 66 m repo model`);
+  }
+  if (rangeArea.wall.height !== 1.2) {
+    fails.push(`range.wall: shipped ${rangeArea.wall.height} m, published page gives no wall height; expected the 1.2 m repo model`);
+  }
+  if (!sameVec(rangeBuilt.spawn, [rangeArea.spawns.player.x, rangeArea.spawns.player.y, rangeArea.spawns.player.z])) {
+    fails.push(`range.spawn: shipped ${JSON.stringify(rangeBuilt.spawn)}, published page gives no spawn coordinate; expected RANGE_AREAS model ${JSON.stringify([rangeArea.spawns.player.x, rangeArea.spawns.player.y, rangeArea.spawns.player.z])}`);
+  }
+  if (!sameVec(rangeBuilt.opponentSpawn, [rangeArea.spawns.opponent.x, rangeArea.spawns.opponent.y, rangeArea.spawns.opponent.z])) {
+    fails.push(`range.opponentSpawn: shipped ${JSON.stringify(rangeBuilt.opponentSpawn)}, published page gives no spawn coordinate; expected RANGE_AREAS model ${JSON.stringify([rangeArea.spawns.opponent.x, rangeArea.spawns.opponent.y, rangeArea.spawns.opponent.z])}`);
+  }
+  if (!near(rangeBuilt.spawnYaw, rangeArea.spawns.player.yaw) || !near(rangeBuilt.opponentYaw, rangeArea.spawns.opponent.yaw)) {
+    fails.push(`range.spawnYaw: shipped ${rangeBuilt.spawnYaw}/${rangeBuilt.opponentYaw}, published page gives no facing; expected RANGE_AREAS model ${rangeArea.spawns.player.yaw}/${rangeArea.spawns.opponent.yaw}`);
+  }
+  if (!sameNested(rangeBuilt.map.botSpawns, rangeArea.botSpawns)) {
+    fails.push(`range.botSpawns: shipped ${JSON.stringify(rangeBuilt.map.botSpawns)}, expected RANGE_AREAS model ${JSON.stringify(rangeArea.botSpawns)}`);
+  }
+  if (rangeBuilt.layout.length !== mapmod.rangeLayout(false).length) {
+    fails.push(`range.layout: shipped ${rangeBuilt.layout.length} layout entries, expected ${mapmod.rangeLayout(false).length} from RANGE_AREAS`);
+  }
+
+  const rangeFloor = rangeTraining.group.getObjectByName('Range Floor');
+  if (!rangeFloor) {
+    fails.push('range.floorMesh: shipped no visible Range Floor mesh, but the published Range shows a white grid floor');
+  } else if (!rangeFloor.material?.map) {
+    fails.push('range.floorTexture: shipped a visible Range Floor with no grid texture map, but the published Range floor is white grid tiles');
+  }
+  const rangeDuelFloor = rangeBuilt.map.group.getObjectByName('Range Floor');
+  if (!rangeDuelFloor) {
+    fails.push('range.duelFloorMesh: shipped no visible Range Floor mesh in the duel map');
+  } else if (!rangeDuelFloor.material?.map) {
+    fails.push('range.duelFloorTexture: shipped a visible Range Floor in the duel map with no grid texture map');
+  }
+
+  const rangeWalls = rangeBuilt.map.boxes.filter((b) => b.tag?.startsWith('range:shell:') && b.tag.endsWith('Wall'));
+  if (rangeWalls.length !== 4) {
+    fails.push(`range.wallEnvelope: shipped ${rangeWalls.length} wall boxes, expected 4`);
+  }
+  for (const [tag, w, d] of [['northWall', 67.2, 0.6], ['southWall', 67.2, 0.6], ['westWall', 0.6, 66], ['eastWall', 0.6, 66]]) {
+    const wall = rangeWalls.find((b) => b.tag === `range:shell:${tag}`);
+    if (!wall || !near(wall.size[0], w) || !near(wall.size[2], d) || !near(wall.size[1], 1.2)) {
+      fails.push(`range.${tag}: shipped ${wall ? `${wall.size[0]} x ${wall.size[1]} x ${wall.size[2]}` : 'none'}, expected ${w} x 1.2 x ${d}`);
+    }
+  }
+
+  const rangeExpectedPieces = {
+    centralTower: 4, cornerTowerNW: 1, cornerTowerNE: 1, cornerTowerSW: 1, cornerTowerSE: 1,
+    archN: 3, archS: 3, archE: 3, archW: 3,
+    platformN: 3, platformS: 3, platformE: 3, platformW: 3,
+    bridgeN: 1, bridgeS: 1, bridgeE: 1, bridgeW: 1,
+    crateNE: 1, crateNW: 1, crateSE: 1, crateSW: 1, crateE: 1, crateW: 1, crateE2: 1, crateW2: 1,
+    lWallNW: 2, lWallSE: 2, barNW: 1, barSE: 1, wedgeNE: 1, wedgeSW: 1,
+  };
+  const rangeExpectedCount = Object.values(rangeExpectedPieces).reduce((a, b) => a + b, 0);
+  if (rangeArea.cover.length !== rangeExpectedCount) {
+    fails.push(`range.cover: shipped ${rangeArea.cover.length} cover boxes, published side view shows ${rangeExpectedCount} model boxes; expected ${rangeExpectedCount}`);
+  }
+  for (const [landmark, count] of Object.entries(rangeExpectedPieces)) {
+    const actual = rangeArea.cover.filter((c) => c.landmark === landmark).length;
+    if (actual !== count) fails.push(`range.${landmark}: shipped ${actual} pieces, published side view model shows ${count}`);
+  }
+  const rangePieceAt = (landmark, part) => rangeArea.cover.find((c) => c.landmark === landmark && c.part === part);
+  const rangeBoxAt = (landmark, part) => rangeBuilt.map.boxes.find((b) => b.tag === `range:${landmark}:${part}`);
+  for (const piece of rangeArea.cover) {
+    const pure = rangeBuilt.layout.find((b) => b.tag === `range:${piece.landmark}:${piece.part}`);
+    const built = rangeBoxAt(piece.landmark, piece.part);
+    for (const [where, box] of [['layout', pure], ['map', built]]) {
+      if (!box) { fails.push(`range.${piece.landmark}.${piece.part}: no ${where} collider`); continue; }
+      if (!sameVec(box.pos, piece.pos) || !sameVec(box.size, piece.size)) {
+        fails.push(`range.${piece.landmark}.${piece.part}: ${where} at ${JSON.stringify(box.pos)} size ${JSON.stringify(box.size)}, expected ${JSON.stringify(piece.pos)} size ${JSON.stringify(piece.size)}`);
+      }
+      if (!sameVec(box.rot ?? [0, 0, 0], piece.rot ?? [0, 0, 0])) {
+        fails.push(`range.${piece.landmark}.${piece.part}: ${where} rotation ${JSON.stringify(box.rot)}, expected ${JSON.stringify(piece.rot)} (published angled cover)`);
+      }
+    }
+  }
+
+  const rangeSolids = rangeBuilt.map.boxes.filter((b) => b.collide !== false && b.size[1] > 0.15);
+  const rangeBlocked = (x, z, radius = 0.42, yMax = 1.8) =>
+    rangeSolids.some((b) => {
+      if (b.pos[1] - b.size[1] / 2 >= yMax || b.pos[1] + b.size[1] / 2 <= 0.1) return false;
+      const rot = b.rot?.[1] ?? 0;
+      const dx = x - b.pos[0];
+      const dz = z - b.pos[2];
+      const c = Math.cos(rot);
+      const s = Math.sin(rot);
+      const lx = dx * c - dz * s;
+      const lz = dx * s + dz * c;
+      return Math.abs(lx) < b.size[0] / 2 + radius && Math.abs(lz) < b.size[2] / 2 + radius;
+    });
+  if (rangeBlocked(0, -28, 0.55)) fails.push('range.playerSpawn: a collider blocks the open player spawn at 0,-28');
+  if (rangeBlocked(0, 28, 0.55)) fails.push('range.opponentSpawn: a collider blocks the open opponent spawn at 0,28');
+  if (rangeBlocked(0, -20, 0.55)) fails.push('range.mainRoute: a collider blocks the main circulation route at 0,-20');
+  if (!rangeBlocked(0, 0, 0.55, 2.4)) fails.push('range.centralTower: the central tower is missing or not solid');
+  if (!rangeBlocked(-12, -8, 0.55, 1.8)) fails.push('range.barNW: the rotated bar is missing or not solid');
+  if (!rangeBlocked(12, 8, 0.55, 1.8)) fails.push('range.barSE: the rotated bar is missing or not solid');
+  if (!rangeBlocked(12, -8, 0.55, 1.8)) fails.push('range.wedgeNE: the rotated wedge is missing or not solid');
+  if (!rangeBlocked(-12, 8, 0.55, 1.8)) fails.push('range.wedgeSW: the rotated wedge is missing or not solid');
+
+  const rangeWires = rangeTraining.group.children.filter((o) => o.name === 'Range Wire').length;
+  if (rangeWires !== rangeArea.wires.length) {
+    fails.push(`range.wires: shipped ${rangeWires} black wires, published side view shows ${rangeArea.wires.length}; expected ${rangeArea.wires.length}`);
+  }
+  const rangeDuelWires = rangeBuilt.map.group.children.filter((o) => o.name === 'Range Wire').length;
+  if (rangeDuelWires !== rangeArea.wires.length) {
+    fails.push(`range.duelWires: shipped ${rangeDuelWires} black wires in the duel map, expected ${rangeArea.wires.length}`);
+  }
+  if (rangeTraining.dummySpots.length !== rangeArea.targets.length) {
+    fails.push(`range.targets: shipped ${rangeTraining.dummySpots.length} training targets, published side view shows ${rangeArea.targets.length}; expected ${rangeArea.targets.length}`);
+  }
+  const rangeDuelTargets = rangeBuilt.map.boxes.filter((b) => b.tag?.startsWith('range:target')).length;
+  if (rangeDuelTargets !== 0) {
+    fails.push(`range.duelTargets: shipped ${rangeDuelTargets} targets in the duel map, but the page says targets/trash bins are not visible in Duels`);
+  }
+  const rangeSpawnPads = rangeBuilt.map.boxes.filter((b) => b.tag?.startsWith('range:spawn:'));
+  if (rangeSpawnPads.length !== 2) {
+    fails.push(`range.spawnProps: shipped ${rangeSpawnPads.length} spawn pads, expected 2`);
+  }
+  for (const pad of rangeSpawnPads) {
+    if (!sameVec(pad.size, rangeArea.spawnPad.size)) {
+      fails.push(`range.spawnProp.size: shipped ${JSON.stringify(pad.size)}, expected RANGE_AREAS model ${JSON.stringify(rangeArea.spawnPad.size)}`);
+    }
+  }
+  const rangeBackstop = rangeTraining.boxes.find((b) => b.tag === 'range:target:backstop');
+  if (!rangeBackstop || !sameVec(rangeBackstop.pos, rangeArea.backstop.pos) || !sameVec(rangeBackstop.size, rangeArea.backstop.size)) {
+    fails.push(`range.backstop: shipped ${rangeBackstop ? JSON.stringify([rangeBackstop.pos, rangeBackstop.size]) : 'none'}, expected RANGE_AREAS model ${JSON.stringify([rangeArea.backstop.pos, rangeArea.backstop.size])}`);
+  }
+  for (const [i, target] of rangeArea.targets.entries()) {
+    const face = rangeTraining.boxes.find((b) => b.tag === `range:target:${i}`);
+    const pad = rangeTraining.boxes.find((b) => b.tag === `range:targetPad:${i}`);
+    if (!face || !sameVec(face.size, rangeArea.targetFace.size)) {
+      fails.push(`range.targetFace${i}: shipped ${face ? JSON.stringify(face.size) : 'none'}, expected RANGE_AREAS model ${JSON.stringify(rangeArea.targetFace.size)}`);
+    }
+    if (!pad || !sameVec(pad.size, rangeArea.targetPad.size)) {
+      fails.push(`range.targetPad${i}: shipped ${pad ? JSON.stringify(pad.size) : 'none'}, expected RANGE_AREAS model ${JSON.stringify(rangeArea.targetPad.size)}`);
+    }
+  }
+
+  const rpm = rangeRow.rangeModelProportions;
+  if (!rangeRow.rangeModelBasis?.includes('not pixel measurements')) {
+    fails.push(`range.modelBasis: shipped ${JSON.stringify(rangeRow.rangeModelBasis)}, expected the repo-fraction basis (not pixel measurements)`);
+  }
+  if (!rpm) {
+    fails.push('range.modelProportions: no chosen side-view fractions in the row');
+  } else {
+    const fw = rangeArea.floor.width;
+    const checkRangeProp = (label, value, expected) => {
+      if (!near(value, expected)) fails.push(`range.model.${label}: shipped ${value}, model from published side view is ${expected}`);
+    };
+    const central = rangePieceAt('centralTower', 'body');
+    const corner = rangePieceAt('cornerTowerNW', 'body');
+    const platform = rangePieceAt('platformN', 'deck');
+    const bridge = rangePieceAt('bridgeN', 'deck');
+    const archLintel = rangePieceAt('archN', 'lintel');
+    const archPillar = rangePieceAt('archN', 'westPillar');
+    const bar = rangePieceAt('barNW', 'bar');
+    const wedge = rangePieceAt('wedgeNE', 'wedge');
+    checkRangeProp('floorAspect', fw / rangeArea.floor.depth, rpm.floorAspect);
+    if (central) {
+      checkRangeProp('centralTowerWidth', central.size[0] / fw, rpm.centralTowerWidth);
+      checkRangeProp('centralTowerHeight', central.size[1] / fw, rpm.centralTowerHeight);
+    }
+    if (corner) {
+      checkRangeProp('cornerTowerWidth', corner.size[0] / fw, rpm.cornerTowerWidth);
+      checkRangeProp('cornerTowerHeight', corner.size[1] / fw, rpm.cornerTowerHeight);
+    }
+    if (platform) checkRangeProp('platformLevel', platform.pos[1] / fw, rpm.platformLevel);
+    if (bridge) checkRangeProp('bridgeLevel', bridge.pos[1] / fw, rpm.bridgeLevel);
+    if (archLintel) checkRangeProp('archWidth', archLintel.size[0] / fw, rpm.archWidth);
+    if (archPillar) checkRangeProp('archHeight', archPillar.size[1] / fw, rpm.archHeight);
+    if (bar) {
+      checkRangeProp('barLength', bar.size[0] / fw, rpm.barLength);
+      checkRangeProp('barRotation', bar.rot?.[1] ?? 0, rpm.barRotation);
+    }
+    if (wedge) {
+      checkRangeProp('wedgeLength', wedge.size[0] / fw, rpm.wedgeLength);
+      checkRangeProp('wedgeRotation', wedge.rot?.[1] ?? 0, rpm.wedgeRotation);
+    }
+    checkRangeProp('wallHeight', rangeArea.wall.height / fw, rpm.wallHeight);
+    checkRangeProp('spawnOffset', Math.abs(rangeArea.spawns.player.z) / fw, rpm.spawnOffset);
+    checkRangeProp('wireCount', rangeWires, rpm.wireCount);
+  }
+}
+
 if (fails.length) {
   console.error(`MAP ROSTER FAIL (${fails.length})`);
   for (const f of fails) console.error(' - ' + f);
@@ -674,4 +898,4 @@ console.log(
   `MAP ROSTER OK: ${shipped.length} shipped maps joined by id to MAP_REFERENCE; ` +
     `${rivalsRows} RIVALS rows joined to their own wiki pages, with source, hazards, divergences and unpublished fields`,
 );
-console.log('NEXT: Arena complete; next unfinished map is the Shooting Range (ziplines and weapon-switch targets).');
+console.log('NEXT: All shipped maps complete; next published map is Big Arena (not shipped, not started).');

@@ -9,7 +9,7 @@ import {
   arenaLayout,
   buildArena,
 } from './arena';
-import { addBox, flushBevelBatches, newContext } from './map';
+import { addBox, flushBevelBatches, newContext, RANGE_AREAS, rangeDuelDecor, rangeLayout } from './map';
 
 /**
  * The duel map registry.
@@ -1498,4 +1498,23 @@ export const BRIDGE_SPEC: MapSpec = {
     },
 };
 
-export const EXTRA_MAP_SPECS: readonly MapSpec[] = [CROSSROADS_SPEC, DOCKS_SPEC, BRIDGE_SPEC];
+export const RANGE_SPEC: MapSpec = {
+  id: 'range',
+  name: 'Shooting Range',
+  tagline: 'White towers, arches, raised platforms and black wires from the published Shooting Range.',
+  difficulty: 'Easy',
+  accent: '#d8e6ff',
+  layout: rangeLayout(false),
+  spawn: [RANGE_AREAS.spawns.player.x, RANGE_AREAS.spawns.player.y, RANGE_AREAS.spawns.player.z],
+  spawnYaw: RANGE_AREAS.spawns.player.yaw,
+  opponentSpawn: [RANGE_AREAS.spawns.opponent.x, RANGE_AREAS.spawns.opponent.y, RANGE_AREAS.spawns.opponent.z],
+  opponentYaw: RANGE_AREAS.spawns.opponent.yaw,
+  botSpawns: RANGE_AREAS.botSpawns.map(([x, y, z]) => [x, y, z] as Vec3),
+  botBounds: {
+    min: [...RANGE_AREAS.bounds.min] as Vec3,
+    max: [...RANGE_AREAS.bounds.max] as Vec3,
+  },
+  decor: rangeDuelDecor,
+};
+
+export const EXTRA_MAP_SPECS: readonly MapSpec[] = [CROSSROADS_SPEC, DOCKS_SPEC, BRIDGE_SPEC, RANGE_SPEC];

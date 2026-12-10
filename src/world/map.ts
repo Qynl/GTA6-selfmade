@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BoxDef, MatKind, MapDef } from '../core/types';
-import { makeMaterial } from '../render/textures';
+import { getTexture, makeMaterial } from '../render/textures';
 import { createCloudSea, createVolumetricSky } from '../render/sky';
 import { createCloudSeaVolume, createCloudVolume } from '../render/cloudVolume';
 import { buildChamferShell } from './moduleKit';
@@ -634,194 +634,260 @@ function wallText(
 /* Arena                                                                      */
 /* -------------------------------------------------------------------------- */
 
+/* -------------------------------------------------------------------------- */
+/* SHOOTING RANGE                                                             */
+/* -------------------------------------------------------------------------- */
+
+export interface RangePiece {
+  landmark: string;
+  part: string;
+  pos: [number, number, number];
+  size: [number, number, number];
+  rot?: [number, number, number];
+}
+
+const rangePiece = (
+  landmark: string,
+  part: string,
+  pos: [number, number, number],
+  size: [number, number, number],
+  rot?: [number, number, number],
+): RangePiece => ({ landmark, part, pos, size, rot });
+
+/**
+ * The published Shooting Range is a white, multi-level arena: tall square
+ * towers, open arches, raised platforms and bridges, black overhead wires,
+ * and a lobby practice line of targets. The page publishes only a side view
+ * and an icon, no top-down and no dimensions. Every number below is this
+ * repo's model, chosen from the relative stack in that side view; it is not a
+ * pixel measurement, because the page gives no floor width to scale against.
+ */
+export const RANGE_AREAS = {
+  floor: { width: 66, depth: 66 },
+  wall: { height: 1.2, thickness: 0.6, ceiling: 20 },
+  bounds: { min: [-33, 0, -33], max: [33, 20, 33] },
+  spawns: {
+    player: { x: 0, y: 0.02, z: -28, yaw: Math.PI },
+    opponent: { x: 0, y: 0.02, z: 28, yaw: 0 },
+  },
+  spawnPad: { size: [6, 0.06, 6] as [number, number, number] },
+  targetFace: { size: [2.2, 1, 2.2] as [number, number, number] },
+  targetPad: { size: [3, 0.08, 3] as [number, number, number] },
+  backstop: {
+    pos: [22.5, 2.6, 30.5] as [number, number, number],
+    size: [1, 5.2, 6] as [number, number, number],
+  },
+  cover: [
+    /* Central tower: 8 x 8 m, 12 m tall, with a south arch frame. */
+    rangePiece('centralTower', 'body', [0, 6, 0], [8, 12, 8]),
+    rangePiece('centralTower', 'southJambWest', [-2.4, 2, 4.5], [1.2, 4, 1]),
+    rangePiece('centralTower', 'southJambEast', [2.4, 2, 4.5], [1.2, 4, 1]),
+    rangePiece('centralTower', 'southLintel', [0, 4.5, 4.5], [6, 1, 1]),
+
+    /* Four corner towers, 5 x 5 m and 8 m tall. */
+    rangePiece('cornerTowerNW', 'body', [-22, 4, -22], [5, 8, 5]),
+    rangePiece('cornerTowerNE', 'body', [22, 4, -22], [5, 8, 5]),
+    rangePiece('cornerTowerSW', 'body', [-22, 4, 22], [5, 8, 5]),
+    rangePiece('cornerTowerSE', 'body', [22, 4, 22], [5, 8, 5]),
+
+    /* Four open arches around the centre. */
+    rangePiece('archN', 'westPillar', [-3.6, 2.5, -11], [1.2, 5, 1.2]),
+    rangePiece('archN', 'eastPillar', [3.6, 2.5, -11], [1.2, 5, 1.2]),
+    rangePiece('archN', 'lintel', [0, 5.5, -11], [8.4, 1, 1.2]),
+    rangePiece('archS', 'westPillar', [-3.6, 2.5, 11], [1.2, 5, 1.2]),
+    rangePiece('archS', 'eastPillar', [3.6, 2.5, 11], [1.2, 5, 1.2]),
+    rangePiece('archS', 'lintel', [0, 5.5, 11], [8.4, 1, 1.2]),
+    rangePiece('archE', 'northPillar', [11, 2.5, -3.6], [1.2, 5, 1.2]),
+    rangePiece('archE', 'southPillar', [11, 2.5, 3.6], [1.2, 5, 1.2]),
+    rangePiece('archE', 'lintel', [11, 5.5, 0], [1.2, 1, 8.4]),
+    rangePiece('archW', 'northPillar', [-11, 2.5, -3.6], [1.2, 5, 1.2]),
+    rangePiece('archW', 'southPillar', [-11, 2.5, 3.6], [1.2, 5, 1.2]),
+    rangePiece('archW', 'lintel', [-11, 5.5, 0], [1.2, 1, 8.4]),
+
+    /* Four raised platforms at 3 m, each on two supports. */
+    rangePiece('platformN', 'deck', [0, 6, -18], [10, 0.6, 10]),
+    rangePiece('platformN', 'supportA', [-4, 3, -22], [1, 6, 1]),
+    rangePiece('platformN', 'supportB', [4, 3, -14], [1, 6, 1]),
+    rangePiece('platformS', 'deck', [0, 6, 18], [10, 0.6, 10]),
+    rangePiece('platformS', 'supportA', [-4, 3, 14], [1, 6, 1]),
+    rangePiece('platformS', 'supportB', [4, 3, 22], [1, 6, 1]),
+    rangePiece('platformE', 'deck', [18, 6, 0], [10, 0.6, 10]),
+    rangePiece('platformE', 'supportA', [14, 3, -4], [1, 6, 1]),
+    rangePiece('platformE', 'supportB', [22, 3, 4], [1, 6, 1]),
+    rangePiece('platformW', 'deck', [-18, 6, 0], [10, 0.6, 10]),
+    rangePiece('platformW', 'supportA', [-22, 3, -4], [1, 6, 1]),
+    rangePiece('platformW', 'supportB', [-14, 3, 4], [1, 6, 1]),
+
+    /* Four 6 m-high bridges from the central tower to the platforms. */
+    rangePiece('bridgeN', 'deck', [0, 6, -9], [4, 0.6, 10]),
+    rangePiece('bridgeS', 'deck', [0, 6, 9], [4, 0.6, 10]),
+    rangePiece('bridgeE', 'deck', [9, 6, 0], [10, 0.6, 4]),
+    rangePiece('bridgeW', 'deck', [-9, 6, 0], [10, 0.6, 4]),
+
+    /* Ground crates. */
+    rangePiece('crateNE', 'body', [8, 1, 16], [2, 2, 2]),
+    rangePiece('crateNW', 'body', [-8, 1, 16], [2, 2, 2]),
+    rangePiece('crateSE', 'body', [8, 1, -16], [2, 2, 2]),
+    rangePiece('crateSW', 'body', [-8, 1, -16], [2, 2, 2]),
+    rangePiece('crateE', 'body', [16, 1, 8], [2, 2, 2]),
+    rangePiece('crateW', 'body', [-16, 1, 8], [2, 2, 2]),
+    rangePiece('crateE2', 'body', [16, 1, -8], [2, 2, 2]),
+    rangePiece('crateW2', 'body', [-16, 1, -8], [2, 2, 2]),
+
+    /* Two L walls. */
+    rangePiece('lWallNW', 'long', [-24, 1.6, 16], [6, 3.2, 0.8]),
+    rangePiece('lWallNW', 'short', [-26.6, 1.6, 13.6], [0.8, 3.2, 5.6]),
+    rangePiece('lWallSE', 'long', [24, 1.6, -16], [6, 3.2, 0.8]),
+    rangePiece('lWallSE', 'short', [26.6, 1.6, -13.6], [0.8, 3.2, 5.6]),
+
+    /* Two rotated bars and two rotated wedges. */
+    rangePiece('barNW', 'bar', [-12, 0.7, -8], [8, 1.4, 0.8], [0, 0.6, 0]),
+    rangePiece('barSE', 'bar', [12, 0.7, 8], [8, 1.4, 0.8], [0, 0.6 + Math.PI, 0]),
+    rangePiece('wedgeNE', 'wedge', [12, 1, -8], [6, 2, 1.6], [0, -0.6, 0]),
+    rangePiece('wedgeSW', 'wedge', [-12, 1, 8], [6, 2, 1.6], [0, -0.6 + Math.PI, 0]),
+  ] as RangePiece[],
+  targets: [
+    [-20, 1, 30.5],
+    [-12, 1, 30.5],
+    [-2, 1, 30.5],
+    [8, 1, 30.5],
+    [18, 1, 30.5],
+  ] as [number, number, number][],
+  wires: [
+    [[0, 12, 0], [-22, 8, -22]],
+    [[0, 12, 0], [22, 8, -22]],
+    [[0, 12, 0], [-22, 8, 22]],
+    [[0, 12, 0], [22, 8, 22]],
+    [[-22, 8, -22], [22, 8, -22]],
+    [[22, 8, -22], [22, 8, 22]],
+    [[22, 8, 22], [-22, 8, 22]],
+    [[-22, 8, 22], [-22, 8, -22]],
+  ] as Array<[[number, number, number], [number, number, number]]>,
+  botSpawns: [
+    [0, 0, -24],
+    [0, 0, 24],
+    [-12, 0, -20],
+    [12, 0, -20],
+    [-12, 0, 20],
+    [12, 0, 20],
+    [-24, 0, 0],
+    [24, 0, 0],
+    [-18, 0, -12],
+    [18, 0, 12],
+    [-18, 0, 12],
+    [18, 0, -12],
+    [0, 0, -12],
+    [0, 0, 12],
+  ] as [number, number, number][],
+};
+
+/**
+ * The full Range collision and render layout. The training map includes the
+ * lobby target line; the duel map hides it, as the page says targets and
+ * trash bins are not visible in Duels.
+ */
+export function rangeLayout(includeTargets = true): BoxDef[] {
+  const out: BoxDef[] = [];
+  const push = (
+    pos: [number, number, number],
+    size: [number, number, number],
+    opts: Partial<BoxDef> = {},
+  ): void => {
+    out.push({ pos, size, mat: 'arena', bevel: false, ...opts });
+  };
+
+  const half = RANGE_AREAS.floor.width / 2;
+  const depthHalf = RANGE_AREAS.floor.depth / 2;
+  const wallH = RANGE_AREAS.wall.height;
+  const wallT = RANGE_AREAS.wall.thickness;
+
+  push([0, -0.5, 0], [half * 2, 1, depthHalf * 2], { render: false, tag: 'range:shell:floor' });
+  push([0, -0.25, 0], [half * 2 + 0.8, 0.5, depthHalf * 2 + 0.8], { tag: 'range:shell:base' });
+
+  const spanX = half * 2 + wallT * 2;
+  push([0, wallH / 2, -depthHalf - wallT / 2], [spanX, wallH, wallT], { tag: 'range:shell:northWall' });
+  push([0, wallH / 2, depthHalf + wallT / 2], [spanX, wallH, wallT], { tag: 'range:shell:southWall' });
+  push([-half - wallT / 2, wallH / 2, 0], [wallT, wallH, depthHalf * 2], { tag: 'range:shell:westWall' });
+  push([half + wallT / 2, wallH / 2, 0], [wallT, wallH, depthHalf * 2], { tag: 'range:shell:eastWall' });
+
+  for (const piece of RANGE_AREAS.cover) {
+    push(piece.pos, piece.size, {
+      tag: `range:${piece.landmark}:${piece.part}`,
+      rot: piece.rot,
+    });
+  }
+
+  for (const [i, spawn] of [RANGE_AREAS.spawns.player, RANGE_AREAS.spawns.opponent].entries()) {
+    push([spawn.x, 0.03, spawn.z], RANGE_AREAS.spawnPad.size, {
+      collide: false,
+      tag: `range:spawn:${i === 0 ? 'player' : 'opponent'}`,
+    });
+  }
+
+  if (includeTargets) {
+    for (const [i, [x, y, z]] of RANGE_AREAS.targets.entries()) {
+      push([x, y - 0.5, z], RANGE_AREAS.targetFace.size, { collide: false, tag: `range:target:${i}` });
+      push([x, 0.04, z], RANGE_AREAS.targetPad.size, { collide: false, tag: `range:targetPad:${i}` });
+    }
+    push(RANGE_AREAS.backstop.pos, RANGE_AREAS.backstop.size, { tag: 'range:target:backstop' });
+  }
+
+  return out;
+}
+
+/** White grid floor for both the training map and the duel Range. */
+export function addRangeFloor(group: THREE.Group): void {
+  const texture = getTexture('arena').clone();
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(RANGE_AREAS.floor.width / 1.8, RANGE_AREAS.floor.depth / 1.8);
+  texture.needsUpdate = true;
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(RANGE_AREAS.floor.width, RANGE_AREAS.floor.depth),
+    new THREE.MeshLambertMaterial({ map: texture, color: 0xffffff }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.021;
+  floor.name = 'Range Floor';
+  group.add(floor);
+}
+
+/** The published black overhead wires. Visual only; no damage is published. */
+export function addRangeWires(group: THREE.Group): void {
+  const material = new THREE.LineBasicMaterial({ color: 0x111111 });
+  for (const [a, b] of RANGE_AREAS.wires) {
+    const geometry = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(...a),
+      new THREE.Vector3(...b),
+    ]);
+    const line = new THREE.Line(geometry, material);
+    line.name = 'Range Wire';
+    group.add(line);
+  }
+}
+
+/** Duel decor: the same floor and wires, with no lobby targets. */
+export function rangeDuelDecor(group: THREE.Group): void {
+  addRangeFloor(group);
+  addRangeWires(group);
+}
+
 export function buildRange(scene: THREE.Scene): MapDef {
   const group = new THREE.Group();
   group.name = 'Shooting Range';
   scene.add(group);
   const ctx = newContext(group);
 
-  /* ------------------------------------------------------------------ shell */
-  const HALF = 32;
-  const WALL_H = 11;
-  slab(ctx, 0, 0, 64, 64, 0, 1);
-  addBox(ctx, { pos: [0, WALL_H / 2, -HALF - 0.5], size: [66, WALL_H, 1], mat: 'tile' });
-  addBox(ctx, { pos: [0, WALL_H / 2, HALF + 0.5], size: [66, WALL_H, 1], mat: 'tile' });
-  addBox(ctx, { pos: [-HALF - 0.5, WALL_H / 2, 0], size: [1, WALL_H, 66], mat: 'tile' });
-  addBox(ctx, { pos: [HALF + 0.5, WALL_H / 2, 0], size: [1, WALL_H, 66], mat: 'tile' });
-  // Trim bands at eye height for scale.
-  for (const [px, py, pz, sx, sy, sz] of [
-    [0, 4.2, -HALF + 0.02, 64, 0.18, 0.06],
-    [0, 4.2, HALF - 0.02, 64, 0.18, 0.06],
-    [-HALF + 0.02, 4.2, 0, 0.06, 0.18, 64],
-    [HALF - 0.02, 4.2, 0, 0.06, 0.18, 64],
-  ] as Array<[number, number, number, number, number, number]>) {
-    addBox(ctx, { pos: [px, py, pz], size: [sx, sy, sz], mat: 'trim', collide: false });
-  }
-
-  /* --------------------------------------------------------------- signage -- */
-  // Painted labels. The range names itself from the spawn and calls out the
-  // movement lanes, so a first session knows where to practise.
-  wallText(group, 'RIVALS RANGE', 'WARM UP · SLIDE · BOUNCE', 0, 6.4, -HALF + 0.04, 0, 12, 3.2);
-  wallText(group, 'SLIDE LANE', 'HOLD CROUCH TO SLIDE', -HALF + 0.04, 4.4, 0, Math.PI / 2, 8.0, 2.6);
-  wallText(group, 'RAMP RUN', 'CHAIN THE JUMPS', HALF - 0.04, 4.4, 0, -Math.PI / 2, 7.0, 2.4);
-
-  /* -------------------------------------------------------- central platform */
-  slab(ctx, 0, 0, 12, 12, 2, 0.9, 'tile');
-  addBox(ctx, { pos: [0, 0.55, 0], size: [10, 1.1, 10], mat: 'tileDark' });
-  ramp(ctx, 'z', 0, 9.7, 6.4, 7, 2, 0, 0.4, 'tile', 'neg');
-  ramp(ctx, 'z', 0, -9.7, 6.4, 7, 2, 0, 0.4, 'tile', 'pos');
-  addBox(ctx, { pos: [0, 2.03, 5.9], size: [11.4, 0.06, 0.16], mat: 'accent', collide: false });
-  addBox(ctx, { pos: [0, 2.03, -5.9], size: [11.4, 0.06, 0.16], mat: 'accent', collide: false });
-  // Cover on top.
-  addBox(ctx, { pos: [-3.4, 2.75, 0], size: [1.6, 1.5, 4.2], mat: 'tileDark' });
-  addBox(ctx, { pos: [3.4, 2.6, 1.2], size: [1.6, 1.2, 2.4], mat: 'tileDark' });
-  addBox(ctx, { pos: [0, 2.55, -3.6], size: [4.2, 1.1, 1.4], mat: 'tileDark' });
-
-  /* ---------------------------------------------------- east ramp-jump lane */
-  // Ascends toward -z at x = 23; three ramps, landings, then a catwalk.
-  ramp(ctx, 'z', 23, 11.2, 7, 6.4, 2.4, 0, 0.4);
-  // Landings are solid masses down to the floor, not floating plates.
-  slab(ctx, 23, 7.4, 7, 2.4, 2.4, 2.4);
-  ramp(ctx, 'z', 23, 3.8, 7, 6.4, 2.4, 2.4, 0.4);
-  slab(ctx, 23, 0.0, 7, 2.2, 4.8, 4.8);
-  ramp(ctx, 'z', 23, -3.9, 7, 6.4, 2.4, 4.8, 0.4);
-  slab(ctx, 23, -7.5, 7, 2.4, 7.2, 7.2);
-  slab(ctx, 23, -15, 6, 13, 7.2, 0.5, 'tileDark');
-  addBox(ctx, { pos: [19.9, 7.75, -15], size: [0.3, 1.1, 13], mat: 'trim' });
-  addBox(ctx, { pos: [26.1, 7.75, -15], size: [0.3, 1.1, 13], mat: 'trim' });
-  // Two supports under the cantilevered catwalk.
-  addBox(ctx, { pos: [20.3, 3.6, -20], size: [0.4, 7.2, 0.4], mat: 'trim' });
-  addBox(ctx, { pos: [25.7, 3.6, -20], size: [0.4, 7.2, 0.4], mat: 'trim' });
-  // Landing pad under the catwalk.
-  addBox(ctx, { pos: [23, 0.06, -15], size: [6, 0.12, 10], mat: 'pad', collide: false });
-
-  /* ------------------------------------------------------------- slide lane */
-  addBox(ctx, { pos: [-24.5, 0.6, 0], size: [0.6, 1.2, 26], mat: 'tileDark' });
-  addBox(ctx, { pos: [-17.5, 0.6, 0], size: [0.6, 1.2, 26], mat: 'tileDark' });
-  // Lane markers (decor only).
-  for (let i = -3; i <= 3; i++) {
-    addBox(ctx, {
-      pos: [-21, 0.03, i * 3.4],
-      size: [5.6, 0.04, 0.16],
-      mat: i === 0 ? 'accent' : 'trim',
-      collide: false,
-    });
-  }
-  addBox(ctx, { pos: [-21, 0.03, 0], size: [0.12, 0.04, 24], mat: 'accent', collide: false });
-  // Launch chevrons down the lane: a clear "run this way, then slide" read.
-  for (let i = -4; i <= 4; i++) {
-    for (const s of [-1, 1]) {
-      addBox(ctx, {
-        pos: [-21 + s * 0.55, 0.05, i * 3.4],
-        size: [1.35, 0.02, 0.16],
-        mat: 'pad',
-        collide: false,
-        rot: [0, s * 0.55, 0],
-      });
-    }
-  }
-
-  /* ------------------------------------------------------- perch + high ramp */
-  slab(ctx, -27, 16, 6, 6, 3.4, 0.5, 'tileDark');
-  ramp(ctx, 'x', -23.8, 16, 5.6, 5, 3.4, 0, 0.4, 'tile', 'neg');
-  addBox(ctx, { pos: [-27, 3.72, 13.15], size: [6, 0.66, 0.3], mat: 'trim' });
-
-  /* ------------------------------------------------------------------ cover */
-  const crates: Array<[number, number, number, number, MatKind]> = [
-    [-8, 13, 2, 2, 'tileDark'],
-    [-6.2, 10.6, 1.6, 1.3, 'tileDark'],
-    [8, 14, 2.4, 2.4, 'tileDark'],
-    [10.6, 15.4, 1.4, 1.0, 'tileDark'],
-    [-12, -13, 2, 2, 'tileDark'],
-    [-9.6, -15, 1.8, 3.2, 'tileDark'],
-    [12, -14, 2.2, 1.6, 'tileDark'],
-    [6, -16, 1.2, 4.2, 'trim'],
-    [-15, 4, 1.2, 5, 'trim'],
-    [15, 5, 1.2, 5, 'trim'],
-    [16, -2, 2.6, 1.2, 'tileDark'],
-    [-4, 18, 3.4, 0.9, 'tileDark'],
-    [4, 20, 1.4, 2.2, 'tileDark'],
-  ];
-  for (const [x, z, size, h, mat] of crates) {
-    addBox(ctx, { pos: [x, h / 2, z], size: [size, h, size], mat });
-  }
-
-  // L-shaped wall that rewards slide-peeking.
-  addBox(ctx, { pos: [-13, 1.6, 16], size: [6, 3.2, 0.8], mat: 'tile' });
-  addBox(ctx, { pos: [-15.6, 1.6, 13.6], size: [0.8, 3.2, 5.6], mat: 'tile' });
-  // Tall cover wall with a window slit (three boxes).
-  addBox(ctx, { pos: [13, 1.4, 8], size: [0.9, 2.8, 8], mat: 'tileDark' });
-  addBox(ctx, { pos: [13, 4.4, 8], size: [0.9, 1.2, 8], mat: 'tileDark' });
-  addBox(ctx, { pos: [13, 3.1, 8.9], size: [0.9, 1.4, 2.2], mat: 'tileDark' });
-  addBox(ctx, { pos: [13, 3.1, 7.1], size: [0.9, 1.4, 2.2], mat: 'tileDark' });
-
-  /* ---------------------------------------------------------- shooting range */
-  // Firing line by the south-west corner, bays down the south wall.
-  addBox(ctx, { pos: [-28, 0.04, 28.5], size: [4, 0.08, 4], mat: 'pad', collide: false });
-  addBox(ctx, { pos: [-25.6, 1.0, 28.5], size: [0.2, 2.0, 0.2], mat: 'accent', collide: false });
-  for (const [lx, lz, sx, sz] of [
-    [-2, 27.2, 52, 0.12],
-    [-2, 29.8, 52, 0.12],
-  ]) {
-    addBox(ctx, { pos: [lx, 0.03, lz], size: [sx, 0.06, sz], mat: 'trim', collide: false });
-  }
-  const bayX = [-20, -12, -2, 8, 18];
-  for (let i = 0; i < bayX.length; i++) {
-    const x = bayX[i];
-    wallText(group, `0${i + 1}`, '', x, 4.6, HALF - 0.04, Math.PI, 1.5, 1.1, '#121821', i === 4 ? '#ff5a5f' : '#ffc531');
-    addBox(ctx, { pos: [x, 0.5, 28.5], size: [2.2, 1.0, 2.2], mat: i === 4 ? 'tileDark' : 'tile' });
-    addBox(ctx, { pos: [x, 0.04, 28.5], size: [3.0, 0.08, 3.0], mat: 'pad', collide: false });
-    addBox(ctx, {
-      pos: [x, 1.0, 27.3],
-      size: [0.5, 0.5, 0.08],
-      mat: i === 4 ? 'red' : 'accent',
-      collide: false,
-    });
-    ctx.dummySpots.push([x, 1.0, 28.5]);
-  }
-  // Backstop behind the last bay.
-  addBox(ctx, { pos: [22.5, 2.6, 28.5], size: [1, 5.2, 6], mat: 'tileDark' });
-
-  /* ------------------------------------------------------------------ spawn */
-  // Plain tile under the spawn (the reference has no giant yellow plate) with
-  // a thin accent square marking the pad edge.
-  for (const [px, pz, sx, sz] of [
-    [0, 18.1, 8, 0.1],
-    [0, 25.9, 8, 0.1],
-    [-4, 22, 0.1, 7.8],
-    [4, 22, 0.1, 7.8],
-  ] as Array<[number, number, number, number]>) {
-    addBox(ctx, { pos: [px, 0.035, pz], size: [sx, 0.07, sz], mat: 'accent', collide: false });
-  }
-  addBox(ctx, { pos: [0, 0.5, 26.6], size: [10, 1, 0.6], mat: 'tileDark' });
-  addBox(ctx, { pos: [0, 0.03, 25], size: [9, 0.06, 0.12], mat: 'accent', collide: false });
-  for (const [x, z] of [
-    [-30.5, -30.5],
-    [30.5, -30.5],
-    [-30.5, 30.5],
-    [30.5, 30.5],
-  ]) {
-    addBox(ctx, { pos: [x, 0.06, z], size: [1.4, 0.12, 1.4], mat: 'red', collide: false });
-  }
-
-  /* ------------------------------------------------------------------- bots */
-  // Open lanes only: a bot spawned inside the ramp or a crate can neither see
-  // nor path out cleanly.
-  ctx.botSpawns.push(
-    [10, 0, 20],
-    [-10, 0, 20],
-    [18, 0, 4],
-    [-20, 0, 4],
-    [8, 0, -18],
-    [-8, 0, -18],
-  );
+  for (const def of rangeLayout(true)) addBox(ctx, def);
+  addRangeFloor(group);
+  addRangeWires(group);
 
   return {
     name: 'Shooting Range',
-    spawn: [0, 0, 22],
+    spawn: [RANGE_AREAS.spawns.player.x, RANGE_AREAS.spawns.player.y, RANGE_AREAS.spawns.player.z],
     boxes: ctx.boxes,
-    dummySpots: ctx.dummySpots,
-    botSpawns: ctx.botSpawns,
+    dummySpots: RANGE_AREAS.targets.map(([x, y, z]) => [x, y, z] as [number, number, number]),
+    botSpawns: RANGE_AREAS.botSpawns.map(([x, y, z]) => [x, y, z] as [number, number, number]),
     group,
   };
 }

@@ -46,10 +46,10 @@ export const MAP_REFERENCE: Record<string, MapReferenceEntry> = {
     botSpawns: [[0,0,18.6],[0,0,-18.6],[7,0,18.6],[-7,0,18.6],[7,0,-18.6],[-7,0,-18.6],[13.6,0,8],[-13.6,0,8],[13.6,0,-8],[-13.6,0,-8],[0,0,10.8],[0,0,-10.8],[6.4,0,0],[-6.4,0,0]], objectives: [],
   },
   "range": {
-    id: "range", name: "Shooting Range", rotation: 4,
-    width: 66, depth: 66, floor: -1, ceiling: 11,
-    spawn: [0,0,22], spawnYaw: 0,
-    opponentSpawn: [0,0,22], opponentYaw: 0,
-    botSpawns: [[10,0,20],[-10,0,20],[18,0,4],[-20,0,4],[8,0,-18],[-8,0,-18]], objectives: [[-20,1,28.5],[-12,1,28.5],[-2,1,28.5],[8,1,28.5],[18,1,28.5]],
+    id: "range", name: "Shooting Range", rotation: 3,
+    width: 66, depth: 66, floor: 0, ceiling: 20,
+    spawn: [0,0.02,-28], spawnYaw: 3.141592653589793,
+    opponentSpawn: [0,0.02,28], opponentYaw: 0,
+    botSpawns: [[0,0,-24],[0,0,24],[-12,0,-20],[12,0,-20],[-12,0,20],[12,0,20],[-24,0,0],[24,0,0],[-18,0,-12],[18,0,12],[-18,0,12],[18,0,-12],[0,0,-12],[0,0,12]], objectives: [],
   },
 };

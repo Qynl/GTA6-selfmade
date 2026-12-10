@@ -1,0 +1,43 @@
+Range player walk, real browser, real spawn/collision/round systems
+==================================================================
+
+Map: Shooting Range (duel map, fifth vote card)
+Player spawn: (0, 0.02, -28), yaw pi (faces +z toward the centre)
+Round label after the timer: "SHOOTING RANGE . TIME UP" / "ROUND 1 WON"
+
+Main circulation route
+----------------------
+Start:  (0, 0.00, -28.00)
+After real KeyW for 6.0 s:   (0, 0.00, -24.66)
+After same input for 3.0 s: (0, 0.00, -22.76)
+After same input for 3.0 s: (0, 0.00, -20.36)
+Result: crossed the open north lane to the central ring; no collider stopped it.
+
+Rotated bar lane
+----------------
+Start:  (-12, 0.02, -14.00), yaw pi (faces +z toward barNW)
+After real KeyW for 6.0 s:   (-12.00, 0.00, -10.18)
+After same input for 2.5 s:  (-12.07, 0.00, -8.87)
+Result: stopped at the rotated barNW face (bar centre z = -8, half depth 0.4,
+        player radius 0.35); the small x shift is the rotation-aware slide.
+        The bar is solid and is not an axis-aligned footprint.
+
+Visual checks from the player viewpoint
+---------------------------------------
+- evidence/range-spawn.png: white grid floor, central tower, corner towers,
+  arches, raised platforms, bridges and black overhead wires from the north spawn.
+- evidence/range-tower.png: central tower with its south arch frame and the
+  raised platform/bridge ring.
+- evidence/range-cover.png: rotated barNW seen diagonally, with the central
+  tower, a corner tower, arches, platforms and wires behind it.
+- evidence/range-wall.png: the 1.2 m white perimeter wall at the north edge.
+- evidence/range-round.png: round label "SHOOTING RANGE . TIME UP" and
+  "ROUND 1 WON" with the grid floor and cover still rendering.
+
+Not visually inspected
+----------------------
+- The opponent spawn at (0, 0.02, 28) is checked by the roster and by the
+  shared spawn code, but it was not separately walked in this pass; the local
+  map vote's fifth-card timing kept picking another card on the retry.
+- The training-only target line at z = 30.5 and its backstop are hidden in the
+  duel map by design; the training view was not captured in this pass.

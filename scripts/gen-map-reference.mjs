@@ -4,10 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-for (const [entry, out] of [
-  ['src/world/maps.ts', '/tmp/gen-maps.mjs'],
-  ['src/world/map.ts', '/tmp/gen-mapmod.mjs'],
-]) {
+for (const [entry, out] of [['src/world/maps.ts', '/tmp/gen-maps.mjs']]) {
   execFileSync('npx', ['esbuild', entry, '--bundle', '--format=esm', '--platform=node', `--outfile=${out}`], {
     stdio: 'inherit',
   });
@@ -29,11 +26,14 @@ const ctxStub = new Proxy(
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }) };
 
 const maps = await import('/tmp/gen-maps.mjs');
-const mapmod = await import('/tmp/gen-mapmod.mjs');
 
 const bounds = (b) => [b.max[0] - b.min[0], b.max[2] - b.min[2], b.min[1], b.max[1]];
 const entries = [];
+const rangeIndex = maps.EXTRA_MAP_SPECS.findIndex((m) => m.id === 'range');
+if (rangeIndex < 0) fail('the shipped Range spec is missing from EXTRA_MAP_SPECS');
+const rangeSpec = maps.EXTRA_MAP_SPECS[rangeIndex];
 maps.EXTRA_MAP_SPECS.forEach((m, i) => {
+  if (m.id === 'range') return;
   const [width, depth, floor, ceiling] = bounds(m.botBounds);
   entries.push({
     id: m.id, name: m.name, rotation: i, width, depth, floor, ceiling,
@@ -55,26 +55,16 @@ maps.EXTRA_MAP_SPECS.forEach((m, i) => {
     botSpawns: arenaBuilt.map.botSpawns, objectives: [],
   });
 }
-try {
-  const range = mapmod.buildRange({ add() {} });
-  if (!range?.name || !range.spawn || !range.boxes?.length) throw new Error('buildRange returned incomplete data');
-  const lo = [Infinity, Infinity, Infinity];
-  const hi = [-Infinity, -Infinity, -Infinity];
-  for (const b of range.boxes) {
-    for (let i = 0; i < 3; i++) {
-      lo[i] = Math.min(lo[i], b.pos[i] - b.size[i] / 2);
-      hi[i] = Math.max(hi[i], b.pos[i] + b.size[i] / 2);
-    }
-  }
+{
+  // Range is a duel map now: take its spawn, yaw, bounds and lanes from the
+  // one RANGE_SPEC that also feeds buildDuelMaps. Duel Range has no targets.
+  const [width, depth, floor, ceiling] = bounds(rangeSpec.botBounds);
   entries.push({
-    id: 'range', name: range.name, rotation: 4,
-    width: hi[0] - lo[0], depth: hi[2] - lo[2], floor: lo[1], ceiling: hi[1],
-    spawn: range.spawn, spawnYaw: 0,
-    opponentSpawn: range.spawn, opponentYaw: 0,
-    botSpawns: range.botSpawns, objectives: range.dummySpots,
+    id: rangeSpec.id, name: rangeSpec.name, rotation: rangeIndex, width, depth, floor, ceiling,
+    spawn: rangeSpec.spawn, spawnYaw: rangeSpec.spawnYaw,
+    opponentSpawn: rangeSpec.opponentSpawn, opponentYaw: rangeSpec.opponentYaw,
+    botSpawns: rangeSpec.botSpawns, objectives: [],
   });
-} catch (e) {
-  fail(e instanceof Error ? e.message : String(e));
 }
 
 const lit = (v) => JSON.stringify(v);
@@ -112,4 +102,4 @@ ${body}
 };
 `;
 writeFileSync('src/world/map-reference.ts', out);
-console.log(`wrote ${entries.length} entries (duel maps, arena, training range)`);
+console.log(`wrote ${entries.length} entries (four map specs, arena, range duel map)`);

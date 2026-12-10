@@ -54,6 +54,26 @@ export interface RivalsMapRow {
   publishedVariantShipped?: boolean;
   /** Every Arena-affecting published update number, for the wiring guard. */
   publishedUpdateNumbers?: number[];
+  /** Repo fractions chosen from the published side view; never a wiki size. */
+  rangeModelBasis?: string;
+  rangeModelProportions?: {
+    floorAspect: number;
+    centralTowerWidth: number;
+    centralTowerHeight: number;
+    cornerTowerWidth: number;
+    cornerTowerHeight: number;
+    platformLevel: number;
+    bridgeLevel: number;
+    archWidth: number;
+    archHeight: number;
+    barLength: number;
+    barRotation: number;
+    wedgeLength: number;
+    wedgeRotation: number;
+    wallHeight: number;
+    spawnOffset: number;
+    wireCount: number;
+  };
   /** Repo-measured proportions from the published top-down; never a wiki size. */
   modelProportions?: {
     floorAspect: number;
@@ -197,11 +217,43 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     name: 'Shooting Range',
     page: WIKI + 'Shooting_Range',
     difficulty: 'Easy',
-    spawnsOpposite: false,
-    hazards: '',
+    spawnsOpposite: true,
+    hazards: 'black ropes considered electrical wires, as on Station; no damage value is published',
+    gamemodes: '5v5; 1v1v1, 2v2v2, 3v3v3; GG, TDM, FFA',
+    creator: '@Nosniy',
+    publishedAreas:
+      'the page publishes only a side view and an icon, no top-down: a white multi-level arena with tall square towers, open arches, raised platforms and bridges, black overhead wires, and a lobby target line; it says the map is similar to Arena but much larger and more complicated than Big Arena',
+    publishedRewards:
+      '10 rounds: 1 Key; 40: Charm Capsule; 100: Wrap Box; 300: Finisher Pack; 600: 4 Keys; 1,000: Diorama Shooting Range Charm for all weapons',
+    publishedNotes:
+      'only map accessible in the Lobby and in a match; targets or trash bins used to switch weapons are not visible in Duels; black ropes are considered electrical wires, as on Station; available in 5v5, 1v1v1/2v2v2 and 3v3v3, with GG/TDM/FFA',
+    publishedUpdates:
+      'The Shooting Range page has no Update section and no wiki update page names a Range change; no published update numbers are recorded.',
+    publishedUpdateNumbers: [],
+    rangeModelBasis:
+      'repo model fractions chosen from the relative stack in the published side view; the page has no top-down and publishes no floor width, so these are not pixel measurements',
+    rangeModelProportions: {
+      floorAspect: 1,
+      centralTowerWidth: 0.1212121212,
+      centralTowerHeight: 0.1818181818,
+      cornerTowerWidth: 0.07575757576,
+      cornerTowerHeight: 0.1212121212,
+      platformLevel: 0.09090909091,
+      bridgeLevel: 0.09090909091,
+      archWidth: 0.1272727273,
+      archHeight: 0.07575757576,
+      barLength: 0.1212121212,
+      barRotation: 0.6,
+      wedgeLength: 0.09090909091,
+      wedgeRotation: -0.6,
+      wallHeight: 0.01818181818,
+      spawnOffset: 0.4242424242,
+      wireCount: 8,
+    },
     divergence:
-      'This repo\u2019s Range is the lobby-accessible practice map, as published, but it has no ziplines and no weapon-switch targets; its 66 x 66 m bounds are this repo\u2019s model.',
-    unpublished: 'map size, spawn coordinates, target placement',
-    note: 'The page says the Shooting Range is the only map available in the lobby and in a match.',
+      'Shipped from the published side view and icon: the white multi-level arena with a central 8 m tower, four 5 m corner towers, four open arches, four raised platforms, four bridges, black overhead wires, a low white parapet and the lobby target line. The 66 x 66 m floor, 1.2 m wall, both spawns, every cover size and every coordinate are this repo\u2019s model; the page publishes no top-down, dimensions, spawn coordinates or cover sizes. The model records repo fractions chosen from the side-view stack, not pixel measurements: central tower 0.121 x 0.182, corner towers 0.076 x 0.121, platforms at 0.091, bridges at 0.091, arches 0.127 x 0.076, bars 0.121 at 0.6 rad, wedges 0.091 at -0.6 rad, wall 0.018 and spawn offset 0.424. The page says the Range is the only map accessible in the Lobby and in a match; this repo\u2019s vote offers five maps, so that published claim is not reproduced in the local vote. Targets are hidden in the duel map, as the page says; the large-team modes are not selectable in this 1v1 sim. The black wires are visual only because the page publishes no damage value. No top-down image exists, so no top-down measurement is claimed.',
+    unpublished:
+      'map size, top-down layout, spawn coordinates, cover dimensions, wall height, target placement, wire damage, round timers, large-team mode implementation, update changes',
+    note: 'The page publishes only a side view and an icon; it has no top-down, no dimensions and no Update section. It calls the map the only one accessible in the Lobby and in a match.',
   },
 };
