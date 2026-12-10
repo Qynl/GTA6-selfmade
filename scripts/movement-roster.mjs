@@ -17,6 +17,7 @@ for (const [entry, out] of [
   ['src/player/player.ts', '/tmp/mv-player.mjs'],
   ['src/weapons/data.ts', '/tmp/mv-weapons.mjs'],
   ['src/player/movement-reference.ts', '/tmp/mv-ref.mjs'],
+  ['src/player/rivals-movement-reference.ts', '/tmp/mv-rivals.mjs'],
 ]) {
   bundle(entry, out);
 }
@@ -28,6 +29,8 @@ const { Player } = await import(`/tmp/mv-player.mjs?v=${stamp}`);
 const { WEAPONS } = await import(`/tmp/mv-weapons.mjs?v=${stamp}`);
 const { MOVEMENT_TUNING_REFERENCE, MOVEMENT_WEAPON_REFERENCE, MOVEMENT_DERIVED_REFERENCE } =
   await import(`/tmp/mv-ref.mjs?v=${stamp}`);
+const { RIVALS_MOVEMENT, RIVALS_MOVEMENT_COUNT, RIVALS_MOVEMENT_PAGE } =
+  await import(`/tmp/mv-rivals.mjs?v=${stamp}`);
 
 const fails = [];
 const passes = [];
@@ -108,6 +111,52 @@ for (const [key, want] of Object.entries(MOVEMENT_DERIVED_REFERENCE)) {
   }
 }
 ok('derived numbers', `${Object.keys(MOVEMENT_DERIVED_REFERENCE).length} values recomputed`);
+
+/* -------------------------------------------------------------------------- */
+/* 3b. RIVALS parity layer: one sourced row per shipped movement entry.       */
+/* -------------------------------------------------------------------------- */
+const rivalsMovementRows = Object.entries(RIVALS_MOVEMENT);
+if (rivalsMovementRows.length !== RIVALS_MOVEMENT_COUNT || rivalsMovementRows.length !== 13) {
+  bad(
+    'RIVALS_MOVEMENT_ROWS',
+    `shipped ${RIVALS_MOVEMENT_COUNT} entries, published/joined ${rivalsMovementRows.length} (${RIVALS_MOVEMENT_PAGE})`,
+  );
+}
+const SHIPPED_MOVEMENT_ENTRIES = [
+  'sprint', 'walk', 'crouch', 'jump', 'doubleJump', 'slide', 'slideJump',
+  'airDash', 'bhop', 'coyoteTime', 'jumpBuffer', 'jumpCut', 'airControl',
+];
+for (const id of SHIPPED_MOVEMENT_ENTRIES) {
+  if (!RIVALS_MOVEMENT[id]) {
+    bad(`${id}.row`, `shipped movement entry present, published RIVALS row missing (${RIVALS_MOVEMENT_PAGE})`);
+  }
+}
+for (const [id, row] of rivalsMovementRows) {
+  if (row.id !== id) bad(`${id}.id`, `row id is ${row.id}`);
+  if (row.name.length < 2) bad(`${id}.name`, 'missing name');
+  if (!row.page.startsWith('https://robloxrivals.fandom.com/wiki/')) {
+    bad(`${id}.page`, `missing source URL (${RIVALS_MOVEMENT_PAGE})`);
+  }
+  if (!row.articleCheck || (row.articleCheck.match(/no article \(missing\)/g) ?? []).length < 1) {
+    bad(`${id}.articleCheck`, `no per-entry fetch evidence (${row.page})`);
+  } else if (row.ownArticle !== /article \d/.test(row.articleCheck)) {
+    bad(
+      `${id}.ownArticle`,
+      `shipped ${row.ownArticle}, published ${/article \d/.test(row.articleCheck)} (${row.page})`,
+    );
+  }
+  if (!(row.tuningKey in TUNING)) {
+    bad(`${id}.tuningKey`, `${row.tuningKey} is not a shipped tuning value (${row.page})`);
+  } else if (!near(TUNING[row.tuningKey], row.shippedValue, 1e-9)) {
+    bad(
+      `${id}.shippedValue`,
+      `shipped ${row.shippedValue}, published/recorded ${TUNING[row.tuningKey]} (${row.page})`,
+    );
+  }
+  if (!row.divergence || row.divergence.length < 30) bad(`${id}.divergence`, `empty (${row.page})`);
+  if (!row.unpublished) bad(`${id}.unpublished`, `empty (${row.page})`);
+}
+ok('RIVALS movement rows', `${rivalsMovementRows.length} entries with per-entry fetch evidence`);
 
 /* -------------------------------------------------------------------------- */
 /* 4. Model invariants                                                        */
