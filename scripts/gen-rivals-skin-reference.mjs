@@ -1,38 +1,53 @@
-// Builds src/cosmetics/rivals-skins-reference.ts from the shipped catalogue.
-// Every shipped skin gets one row. None of the shipped names has its own wiki
-// article (checked against Special:AllPages), so each row records that the
-// wiki has no page of its own for it and cites the Skins index instead.
+// Builds src/cosmetics/rivals-skins-reference.ts from the shipped catalogue
+// and the RIVALS Skins page, read through the wiki API on 2026-12-10.
+//
+// Source pages, read one at a time:
+//  - https://robloxrivals.fandom.com/wiki/Skins (section 9 raw wikitext: 475
+//    table rows, each name + weapon + obtainment + special effects)
+//  - https://robloxrivals.fandom.com/wiki/Special:AllPages (265 article titles:
+//    no shipped skin name has an article of its own)
+//
+// It needs /tmp/rivals-published.json, written by /tmp/build-published.mjs.
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 execFileSync('npx', ['esbuild', 'src/core/progression.ts', '--bundle', '--format=esm', '--platform=node', '--outfile=/tmp/skins-gen.mjs'], { stdio: 'inherit' });
 const { ALL_SKINS } = await import('/tmp/skins-gen.mjs');
-
+if (!existsSync('/tmp/rivals-published.json')) {
+  throw new Error('run the Skins page reader first (see header) to write /tmp/rivals-published.json');
+}
+const published = JSON.parse(readFileSync('/tmp/rivals-published.json', 'utf8'));
+const byName = new Map(published.entries.map((e) => [e.skin.toLowerCase(), e]));
 const PAGE = 'https://robloxrivals.fandom.com/wiki/Skins';
-const RIVALS_TIERS = ['Common', 'Rare', 'Legendary', 'Mythical', 'Unique', 'Glorious', 'Unobtainable', 'Genuine'];
+const RIVALS_TIERS = ['Common', 'Rare', 'Legendary', 'Mythical', 'Special', 'Glorious', 'Unobtainable', 'Genuine'];
 const q = (s) => JSON.stringify(s);
 
 const rows = ALL_SKINS.map((s) => {
-  const tierMatch = RIVALS_TIERS.includes(s.rarity);
-  const tierNote = tierMatch
-    ? `The tier name ${s.rarity} is one the Skins page publishes.`
-    : `RIVALS has no ${s.rarity} tier (its tiers are ${RIVALS_TIERS.join(', ')}); this repo adds it.`;
-  const glorious =
-    s.collection === 'Glorious'
-      ? ' RIVALS also uses the name Glorious for a Ranked Shop skin bought for 1,000 Glory; this repo\u2019s Glorious set is original and unrelated.'
-      : '';
+  const p = byName.get(s.name.toLowerCase());
+  const base = `No individual article: the name was checked against all ${published.articleCount} article titles on the wiki, and ${p ? 'the Skins page lists the finish' : 'neither the articles nor the Skins page lists it'}.`;
+  if (!p) {
+    return {
+      id: s.id, name: s.name, page: PAGE, ownPage: false, listed: false,
+      divergence:
+        `${base} The published list has ${published.entries.length} rows; this exact name is absent, so the finish is this repo\u2019s own ` +
+        `(${s.rarity} tier, ${s.collection} collection). The repo layer is not presented as RIVALS content.`,
+      unpublished: 'art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it',
+    };
+  }
+  const tierNote =
+    p.tier === s.rarity
+      ? `Tier: the page publishes ${p.tier} and this repo also stores ${s.rarity}, so the tier matches.`
+      : `Tier: the page publishes ${p.tier}, while this repo stores ${s.rarity} in its own tier model. The difference is on the repo side.`;
+  const effectNote =
+    p.effects && p.effects !== 'N/A'
+      ? ` Effects: the page lists \u201c${p.effects}\u201d; this repo models no per-skin effect, a divergence on the repo side.`
+      : ' Effects: the page lists none.';
+  const obtainNote = ` Obtainment: the page says \u201c${p.obtain}\u201d; this repo grants it through its own shop or pass (${s.price} ${s.currency}${s.passOnly ? ', pass only' : ''}), a divergence on the repo side.`;
   return {
-    id: s.id,
-    name: s.name,
-    page: PAGE,
-    ownPage: false,
-    ...(tierMatch ? { publishedRarity: s.rarity } : {}),
-    divergence:
-      `Original finish: the wiki has no page for ${s.name} and does not list it among RIVALS\u2019 skins. ` +
-      `This repo models it as a ${s.rarity} finish in the ${s.collection} collection; that layer is this repo\u2019s own. ` +
-      `${tierNote}` +
-      glorious,
-    unpublished: 'art, drop rates, case contents, effects and any stat modifier: the wiki publishes none for this finish',
+    id: s.id, name: s.name, page: PAGE, ownPage: false, listed: true,
+    publishedTier: p.tier, publishedWeapon: p.weapon, publishedObtainment: p.obtain, publishedEffects: p.effects,
+    divergence: `${base} ${tierNote}${effectNote}${obtainNote}`,
+    unpublished: 'art, drop rates, case odds, per-skin stat modifiers: the page publishes no numbers for this finish',
   };
 });
 
@@ -41,8 +56,13 @@ const body = rows
     const lines = [
       `  ${q(r.id)}: {`,
       `    id: ${q(r.id)}, name: ${q(r.name)},`,
-      `    page: ${q(r.page)}, ownPage: false,`,
-      ...(r.publishedRarity ? [`    publishedRarity: ${q(r.publishedRarity)},`] : []),
+      `    page: ${q(r.page)}, ownPage: false, listed: ${r.listed},`,
+      ...(r.listed
+        ? [
+            `    publishedTier: ${q(r.publishedTier)}, publishedWeapon: ${q(r.publishedWeapon)},`,
+            `    publishedObtainment: ${q(r.publishedObtainment)}, publishedEffects: ${q(r.publishedEffects)},`,
+          ]
+        : []),
       `    divergence: ${q(r.divergence)},`,
       `    unpublished: ${q(r.unpublished)},`,
       '  },',
@@ -51,25 +71,41 @@ const body = rows
   })
   .join('\n');
 
+const listed = rows.filter((r) => r.listed).length;
 const out = `// Generated by scripts/gen-rivals-skin-reference.mjs from the shipped
-// catalogue. One row per shipped skin, as read from the RIVALS wiki on
-// 2026-12-10: the Skins index defines the tier list and lists 447 skins, and
-// Special:AllPages shows that none of these finishes has a page of its own.
-// The rows record that fact plus the tier rule; no art or drop rate is copied.
+// catalogue and the RIVALS Skins page, read on 2026-12-10 through the wiki API.
+// Every shipped skin has one row. ${listed} rows match a published skin name;
+// ${rows.length - listed} are original finishes absent from the published list.
+// No shipped name has its own article (checked against all ${published.articleCount}
+// article titles). The published page contradicts itself: it states 447 skins
+// total and 97 Common skins, while its tables list ${published.entries.length} rows
+// and 91 Common skins. Both figures are recorded; the tables are what the rows
+// cite, because that is where each name is checked.
 export interface RivalsSkinRow {
   id: string;
   name: string;
   page: string;
   /** True only when the wiki has an article for this exact skin. */
   ownPage: boolean;
-  /** The published tier, present only when RIVALS publishes this tier name. */
-  publishedRarity?: 'Common' | 'Rare' | 'Legendary';
+  /** True when the exact name appears in the published skin tables. */
+  listed: boolean;
+  publishedTier?: string;
+  publishedWeapon?: string;
+  publishedObtainment?: string;
+  publishedEffects?: string;
   divergence: string;
   unpublished: string;
 }
 
-/** Skins the Skins page says exist in RIVALS (read 2026-12-10). */
+/** Stated total on the Skins page (it contradicts its own tables). */
 export const RIVALS_SKIN_TOTAL = 447;
+/** Rows actually listed in the Skins page tables (read 2026-12-10). */
+export const RIVALS_SKIN_TABLE_ROWS = ${published.entries.length};
+/** Article titles on the wiki, checked for per-skin pages. */
+export const RIVALS_ARTICLE_COUNT = ${published.articleCount};
+/** The page says 97 Common skins; its table lists 91. */
+export const RIVALS_COMMON_CLAIM = 97;
+export const RIVALS_COMMON_ROWS = ${published.entries.filter((e) => e.tier === 'Common').length};
 export const RIVALS_SKIN_TIERS = ${JSON.stringify(RIVALS_TIERS)};
 
 export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
@@ -77,4 +113,4 @@ ${body}
 };
 `;
 writeFileSync('src/cosmetics/rivals-skins-reference.ts', out);
-console.log(`wrote ${rows.length} rows`);
+console.log(`wrote ${rows.length} rows (${listed} listed, ${rows.length - listed} original)`);

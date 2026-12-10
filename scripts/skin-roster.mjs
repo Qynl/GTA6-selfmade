@@ -13,7 +13,7 @@ for (const [entry, out] of [
 }
 const { ALL_SKINS } = await import('/tmp/skins.mjs');
 const { SKIN_REFERENCE } = await import('/tmp/skinref.mjs');
-const { RIVALS_SKINS, RIVALS_SKIN_TOTAL, RIVALS_SKIN_TIERS } = await import('/tmp/rivalsskins.mjs');
+const { RIVALS_SKINS, RIVALS_SKIN_TOTAL, RIVALS_SKIN_TABLE_ROWS, RIVALS_ARTICLE_COUNT, RIVALS_SKIN_TIERS } = await import('/tmp/rivalsskins.mjs');
 
 const fields = [
   'id', 'name', 'weapon', 'collection', 'rarity', 'price',
@@ -63,30 +63,42 @@ for (const [id, s] of shipped) {
   if (!row.page || !row.page.startsWith('https://robloxrivals.fandom.com/wiki/')) {
     fails.push(`${id}.page: no source page URL`);
   }
-  if (!row.divergence || row.divergence.length < 40 || !/no page/i.test(row.divergence)) {
-    fails.push(`${id}.divergence: must state that the wiki has no page of its own for this finish`);
+  if (!row.divergence || row.divergence.length < 40 || !/no individual article/i.test(row.divergence)) {
+    fails.push(`${id}.divergence: must carry the per-skin article evidence`);
   }
   if (!row.unpublished || row.unpublished.length < 10) {
     fails.push(`${id}.unpublished: must name the unpublished fields`);
   }
-  if (!RIVALS_SKIN_TIERS.includes(s.rarity)) {
-    // A tier RIVALS does not publish: the row must say so and must not claim one.
-    if (row.publishedRarity !== undefined) {
-      fails.push(`${id}.publishedRarity: shipped tier ${s.rarity} is not a RIVALS tier (${row.page})`);
+  if (row.listed) {
+    for (const f of ['publishedTier', 'publishedWeapon', 'publishedObtainment']) {
+      if (!row[f]) fails.push(`${id}.${f}: the published entry is incomplete (${row.page})`);
     }
-    if (!row.divergence.includes('no ' + s.rarity + ' tier')) {
-      fails.push(`${id}.divergence: must name the ${s.rarity} tier conflict (${row.page})`);
+    if (!RIVALS_SKIN_TIERS.includes(row.publishedTier)) {
+      fails.push(`${id}.publishedTier: ${JSON.stringify(row.publishedTier)} is not a tier the page publishes`);
     }
-  } else if (row.publishedRarity !== s.rarity) {
-    fails.push(
-      `${id}.rarity: shipped ${JSON.stringify(s.rarity)}, published ${JSON.stringify(row.publishedRarity)} (${row.page})`,
-    );
+    if (['Common', 'Rare', 'Legendary'].includes(row.publishedTier) && row.publishedTier !== s.rarity) {
+      fails.push(
+        `${id}.rarity: shipped ${JSON.stringify(s.rarity)}, published ${JSON.stringify(row.publishedTier)} (${row.page})`,
+      );
+    } else if (row.publishedTier !== s.rarity && !row.divergence.includes(row.publishedTier)) {
+      fails.push(`${id}.divergence: must name the published tier ${row.publishedTier} (${row.page})`);
+    }
+  } else {
+    if (!/absent/.test(row.divergence)) {
+      fails.push(`${id}.divergence: an unlisted finish must state that the published list omits it (${row.page})`);
+    }
   }
 }
 for (const id of Object.keys(RIVALS_SKINS)) {
   if (!shipped.has(id)) fails.push(`${id}: RIVALS row has no shipped skin`);
 }
 if (!RIVALS_SKIN_TOTAL || RIVALS_SKIN_TOTAL < 1) fails.push('RIVALS_SKIN_TOTAL: the published skin count is missing');
+if (!RIVALS_SKIN_TABLE_ROWS || RIVALS_SKIN_TABLE_ROWS !== 475) {
+  fails.push(`RIVALS_SKIN_TABLE_ROWS: expected the 475 listed rows, got ${RIVALS_SKIN_TABLE_ROWS}`);
+}
+if (!RIVALS_ARTICLE_COUNT || RIVALS_ARTICLE_COUNT < 200) {
+  fails.push(`RIVALS_ARTICLE_COUNT: expected the full article list, got ${RIVALS_ARTICLE_COUNT}`);
+}
 
 if (fails.length) {
   console.error(`SKIN ROSTER FAIL (${fails.length})`);
@@ -95,5 +107,7 @@ if (fails.length) {
 }
 console.log(
   `SKIN ROSTER OK: ${shipped.size} shipped skins joined by id to SKIN_REFERENCE; ` +
-    `${rivalsCount} RIVALS rows joined to the Skins index (${RIVALS_SKIN_TOTAL} published skins), with tier checks and divergences`,
+    `${rivalsCount} RIVALS rows (${Object.values(RIVALS_SKINS).filter((r) => r.listed).length} matching a published skin, ` +
+    `${Object.values(RIVALS_SKINS).filter((r) => !r.listed).length} original) checked against ${RIVALS_ARTICLE_COUNT} article titles; ` +
+    `page states ${RIVALS_SKIN_TOTAL} skins but its tables list ${RIVALS_SKIN_TABLE_ROWS}`,
 );
