@@ -136,11 +136,14 @@ export function throwAndDetonate(
 
 /**
  * The damage one controlled detonation applies, read from the target's health.
- * This is a measured number, not the damage model's core value.
+ * This is a measured number, not the damage model's core value. The offset
+ * moves the blast sideways from the chest, so the distance curve is measured
+ * too, not only the point-blank core.
  */
-export function measureThrowHit(id: WeaponId): number | null {
+export function measureThrowHit(id: WeaponId, offset = 0): number | null {
   const rig = createCombatRig(id, { distance: rigDistanceFor(id), hp: 5000, playerHealth: 50 });
-  if (!throwAndDetonate(rig, rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z)) return null;
+  const point = [rig.bot.pos.x - offset, rig.bot.pos.y + 1.0, rig.bot.pos.z];
+  if (!throwAndDetonate(rig, point[0], point[1], point[2])) return null;
   for (let i = 0; i < 4; i++) rig.step(TUNING.fixedStep, { fire: false, firePressed: false });
   const dealt = 5000 - rig.bot.hp;
   return dealt > 0 ? Number(dealt.toFixed(4)) : null;

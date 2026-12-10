@@ -60,6 +60,7 @@ for (const id of ids) {
     bad(id, 'shipped weapon has no combat reference');
     continue;
   }
+  const headless = combat.combatKind(w) === 'throwable';
   const expected = {
     name: w.name,
     slot: w.slot,
@@ -77,17 +78,19 @@ for (const id of ids) {
     livePellets: combat.livePellets(w),
     projectiles: combat.projectilesPerTrigger(w),
     perHitBody: r4(combat.perHitDamage(w, false)),
-    perHitHead: r4(combat.perHitDamage(w, true)),
+    perHitHead: headless ? null : r4(combat.perHitDamage(w, true)),
     perTriggerBody: r4(combat.perTriggerDamage(w, false)),
-    perTriggerHead: r4(combat.perTriggerDamage(w, true)),
+    perTriggerHead: headless ? null : r4(combat.perTriggerDamage(w, true)),
     maxSingleHit: r4(combat.maxSingleHit(w)),
     unclampedMaxSingleHit: r4(combat.unclampedSingleHit(w)),
     hitsToKillBody: Number.isFinite(combat.hitsToKill(w, HP, false))
       ? combat.hitsToKill(w, HP, false)
       : null,
-    hitsToKillHead: Number.isFinite(combat.hitsToKill(w, HP, true))
-      ? combat.hitsToKill(w, HP, true)
-      : null,
+    hitsToKillHead: headless
+      ? null
+      : Number.isFinite(combat.hitsToKill(w, HP, true))
+        ? combat.hitsToKill(w, HP, true)
+        : null,
   };
   for (const [field, want] of Object.entries(expected)) {
     const got = ref[field];
@@ -135,14 +138,19 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
     // Throw the real item, detonate it over the target, and compare the
     // damage the blast applied to the frozen measured value.
     const dealt = measureThrowHit(id);
-    if (dealt === null) {
+    const curve = measureThrowHit(id, 1);
+    if (dealt === null || curve === null) {
       bad(`${id}: blast damage`, 'the throw spent no charge or the detonation dealt no damage');
     } else if (!near(dealt, ref.blastHit, 1e-3)) {
       bad(`${id}: blast damage`, `real code dealt ${dealt}, reference ${ref.blastHit}`);
+    } else if (!near(curve, ref.blastHit1m, 1e-3)) {
+      bad(`${id}: blast at 1 m`, `real code dealt ${curve}, reference ${ref.blastHit1m}`);
     } else if (dealt > ref.perTriggerBody || dealt < ref.perTriggerBody * 0.99) {
       bad(`${id}: blast vs model`, `${dealt} is outside the ${ref.perTriggerBody} core value`);
+    } else if (!(curve < dealt)) {
+      bad(`${id}: blast curve`, `the 1 m hit ${curve} is not below the chest hit ${dealt}`);
     } else {
-      ok(`${id}: blast`, `${dealt} at the target`);
+      ok(`${id}: blast`, `${dealt} at the chest, ${curve} at 1 m`);
     }
     continue;
   }
@@ -352,8 +360,14 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
     if (typeof ref.blastHit !== 'number') {
       bad(`${id}: blast hit`, 'a damaging throwable has no measured single hit');
     }
-  } else if (ref.blastHit !== null) {
+    if (typeof ref.blastHit1m !== 'number') {
+      bad(`${id}: blast curve`, 'a damaging throwable has no measured 1 m hit');
+    }
+  } else if (ref.blastHit !== null || ref.blastHit1m !== null) {
     bad(`${id}: blast hit`, 'a detonation hit is frozen for a non-throwable');
+  }
+  if (ref.kind === 'throwable' && ref.perHitHead !== null) {
+    bad(`${id}: head fields`, 'a blast claims a head path');
   }
 }
 ok('TTK coverage', 'every damaging weapon is measured; every empty row names its reason');
