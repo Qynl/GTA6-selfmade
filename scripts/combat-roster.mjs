@@ -27,9 +27,8 @@ const stamp = Date.now();
 const { TUNING } = await import(`/tmp/cr-tune.mjs?v=${stamp}`);
 const { WEAPONS } = await import(`/tmp/cr-data.mjs?v=${stamp}`);
 const combat = await import(`/tmp/cr-combat.mjs?v=${stamp}`);
-const { createCombatRig, measureKill, measureThrowKill } = await import(
-  `/tmp/cr-rig.mjs?v=${stamp}`
-);
+const { createCombatRig, measureKill, measureThrowKill, rigDistanceFor, throwAndDetonate } =
+  await import(`/tmp/cr-rig.mjs?v=${stamp}`);
 const { COMBAT_REFERENCE, COMBAT_CAP } = await import(`/tmp/cr-ref.mjs?v=${stamp}`);
 
 const dt = TUNING.fixedStep;
@@ -59,6 +58,7 @@ for (const id of ids) {
     name: w.name,
     slot: w.slot,
     kind: combat.combatKind(w),
+    rigDistance: Number(rigDistanceFor(id).toFixed(2)),
     damage: w.damage,
     damageFar: w.damageFar,
     falloffStart: w.falloffStart,
@@ -128,18 +128,18 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   if (ref.kind === 'throwable' && ref.perTriggerBody > 0) {
     // Throw the real item, then detonate it over the target and read the
     // damage the real blast code applied.
-    const rig = createCombatRig(id, { distance: 4, hp: 5000, playerHealth: 50 });
-    const before = rig.system.snapshot().ammo;
-    rig.step(dt);
-    const thrown = rig.system.snapshot().ammo < before;
-    const placed = rig.detonateAt(rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z, 0);
+    const rig = createCombatRig(id, {
+      distance: ref.rigDistance,
+      hp: 5000,
+      playerHealth: 50,
+    });
+    const placed = throwAndDetonate(rig, rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z);
     for (let i = 0; i < 4; i++) rig.step(dt, { fire: false, firePressed: false });
     const dealt = 5000 - rig.bot.hp;
-    if (!thrown) bad(`${id}: throw`, 'the throw spent no charge');
-    else if (!placed) bad(`${id}: throw`, 'no live item to detonate');
+    if (!placed) bad(`${id}: throw`, 'the throw spent no charge or no live item');
     // The item falls for one frame before the fuse fires, so the blast reads a
-    // hair under the core value; 0.5% covers that without hiding a real change.
-    else if (!near(dealt, ref.perTriggerBody, Math.max(0.05, ref.perTriggerBody * 0.005))) {
+    // hair under the core value (at most 0.02 here). 0.05 keeps it tight.
+    else if (!near(dealt, ref.perTriggerBody, 0.05)) {
       bad(`${id}: blast damage`, `real code dealt ${r4(dealt)}, reference ${ref.perTriggerBody}`);
     } else {
       ok(`${id}: blast`, `${r4(dealt)} at the target`);
@@ -281,8 +281,7 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
 {
   const rig = createCombatRig('warpstone', { distance: 4, hp: 5000, playerHealth: 50 });
   const start = rig.player.pos.clone();
-  rig.step(dt);
-  const placed = rig.detonateAt(2.5, 0.2, -3.5, 0);
+  const placed = throwAndDetonate(rig, 2.5, 0.2, -3.5);
   for (let i = 0; i < 4; i++) rig.step(dt, { fire: false, firePressed: false });
   const moved = rig.player.pos.distanceTo(start);
   const offStone = Math.hypot(rig.player.pos.x - 2.5, rig.player.pos.z + 3.5);
@@ -329,10 +328,20 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
 /* -------------------------------------------------------------------------- */
 
 for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
-  if (!ref.ttkNote || ref.ttkNote.length < 8) {
-    bad(`${id}: ttk note`, 'no reason recorded for the TTK row');
-  }
+  const note = ref.ttkNote || '';
   const damaging = ref.perTriggerBody > 0 && (timed.has(ref.kind) || ref.kind === 'throwable');
+  if (note.length < 8) {
+    bad(`${id}: ttk note`, 'no reason recorded for the TTK row');
+  } else if (ref.ttkBodyMs === null) {
+    if (!/no damage/i.test(note)) bad(`${id}: ttk note`, `an empty TTK row must say why: "${note}"`);
+  } else if (ref.kind === 'throwable') {
+    if (!/armed at the target/i.test(note)) {
+      bad(`${id}: ttk note`, 'a throwable row must state the placement basis');
+    }
+    if (ref.ttkHeadMs !== null) bad(`${id}: head TTK`, 'a blast has no head row');
+  } else if (!/first trigger/i.test(note)) {
+    bad(`${id}: ttk note`, 'a measured trigger row must say how it was measured');
+  }
   if (damaging && ref.ttkBodyMs === null) {
     bad(`${id}: TTK`, 'a damaging weapon has no measured TTK');
   }

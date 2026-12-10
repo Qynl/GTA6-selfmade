@@ -111,8 +111,27 @@ const silent = new Proxy({}, { get: () => () => {} }) as unknown as AudioAPI;
 /** Point-blank range for the weapon: inside its falloff start. */
 export function rigDistanceFor(w: WeaponId): number {
   const weapon = WEAPONS[w];
-  if (combatKind(weapon) === 'melee') return 2.5;
+  const kind = combatKind(weapon);
+  if (kind === 'melee') return 2.5;
+  if (kind === 'throwable') return 4;
   return Math.min(4, Math.max(1.2, weapon.falloffStart - 0.5));
+}
+
+/**
+ * Pull the trigger once and, if that spent a charge, put the new thrown item at
+ * the point and arm it. Returns false when the trigger was on cooldown.
+ */
+export function throwAndDetonate(
+  rig: CombatRig,
+  x: number,
+  y: number,
+  z: number,
+  fuse = 0,
+): boolean {
+  const before = rig.system.snapshot().ammo;
+  rig.step(TUNING.fixedStep);
+  if (!(rig.system.snapshot().ammo < before)) return false;
+  return rig.detonateAt(x, y, z, fuse);
 }
 
 /**
@@ -123,13 +142,9 @@ export function measureThrowKill(
   id: WeaponId,
   hp: number = TUNING.maxHealth,
 ): { hits: number; killedAt: number | null } {
-  const rig = createCombatRig(id, { distance: 4, hp, playerHealth: 50 });
+  const rig = createCombatRig(id, { distance: rigDistanceFor(id), hp, playerHealth: 50 });
   while (rig.bot.alive && rig.time < 20) {
-    const before = rig.system.snapshot().ammo;
-    rig.step(TUNING.fixedStep);
-    if (rig.system.snapshot().ammo < before) {
-      rig.detonateAt(rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z, 0);
-    }
+    throwAndDetonate(rig, rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z);
   }
   return { hits: rig.bot.hits, killedAt: rig.bot.alive ? null : rig.time };
 }
@@ -273,7 +288,10 @@ export function createCombatRig(id: WeaponId, opts: RigOptions = {}): CombatRig 
       return { hits: bot.hits, killedAt: bot.alive ? null : time - start };
     },
     detonateAt(x: number, y: number, z: number, fuse = 0): boolean {
-      const internals = system as unknown as { grenades: RigGrenadeInternal[] };
+      const internals = system as unknown as { grenades?: RigGrenadeInternal[] };
+      if (!Array.isArray(internals.grenades)) {
+        throw new Error('rig: the WeaponSystem grenade list moved or changed shape');
+      }
       const live = internals.grenades.filter((g) => g.alive);
       const g = live[live.length - 1];
       if (!g) return false;

@@ -96,8 +96,9 @@ for (const [id, w] of Object.entries(WEAPONS)) {
       missing.push(`${id}: the real detonation landed ${result.hits} hits, the damage model expects ${model}`);
     } else {
       row.ttkBodyMs = round(result.killedAt * 1000, 3);
-      row.ttkHeadMs = row.ttkBodyMs;
-      row.ttkNote = 'blast detonated above the target; the head row is the same because a blast has no crit';
+      row.ttkHeadMs = null;
+      row.ttkNote =
+        'armed at the target by the rig, so the fuse is excluded; no head row because a blast has no crit';
     }
   } else if (TIMED.has(kind) && perHitBody > 0) {
     for (const head of [false, true]) {
