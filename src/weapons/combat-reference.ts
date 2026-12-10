@@ -9,8 +9,10 @@
 // weapon's falloff start (2.5 m for melee); rigDistance records that range. A
 // hit is one bullet, pellet, bolt or swing; TTK runs from
 // the first trigger to the killing hit, with reloads and burst spacing
-// included. Throwables, support gear and movement gear have no trigger TTK
-// (their effect depends on the fuse or the placement), so those stay null.
+// included. The four damaging throwables are measured by throwing the real
+// item and detonating it over the target, so the blast code decides the
+// number. Support gear, movement gear, the flashbang, the smoke and the
+// Warpstone have no damage, so their TTK is null and ttkNote says why.
 //
 // Unverifiable without a RIVALS source: whether these numbers match RIVALS.
 // The weapon table itself is the wiki-synced data in data.ts.
@@ -42,6 +44,8 @@ export interface CombatReferenceEntry {
   hitsToKillHead: number | null;
   ttkBodyMs: number | null;
   ttkHeadMs: number | null;
+  /** Why the row has no TTK, or how the TTK was measured. Never empty. */
+  ttkNote: string;
 }
 export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
   "assault": {
@@ -59,6 +63,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 7,
     ttkBodyMs: 820.313,
     ttkHeadMs: 617.188,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "sniper": {
     id: "sniper", name: "Sniper", slot: "primary",
@@ -75,6 +80,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 1,
     ttkBodyMs: 1507.813,
     ttkHeadMs: 7.813,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "shotgun": {
     id: "shotgun", name: "Shotgun", slot: "primary",
@@ -91,6 +97,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 9,
     ttkBodyMs: 710.938,
     ttkHeadMs: 7.813,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "burst": {
     id: "burst", name: "Burst Rifle", slot: "primary",
@@ -107,6 +114,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 4,
     ttkBodyMs: 890.625,
     ttkHeadMs: 750,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "handgun": {
     id: "handgun", name: "Handgun", slot: "secondary",
@@ -123,6 +131,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 7,
     ttkBodyMs: 1070.313,
     ttkHeadMs: 804.688,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "revolver": {
     id: "revolver", name: "Revolver", slot: "secondary",
@@ -139,6 +148,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 3,
     ttkBodyMs: 1226.563,
     ttkHeadMs: 820.313,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "energy": {
     id: "energy", name: "Energy Pistols", slot: "secondary",
@@ -155,6 +165,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 7,
     ttkBodyMs: 945.313,
     ttkHeadMs: 710.938,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "fists": {
     id: "fists", name: "Fists", slot: "melee",
@@ -171,6 +182,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 3,
     ttkBodyMs: 1062.5,
     ttkHeadMs: 710.938,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "knife": {
     id: "knife", name: "Knife", slot: "melee",
@@ -187,6 +199,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 3,
     ttkBodyMs: 1210.938,
     ttkHeadMs: 1210.938,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "grenade": {
     id: "grenade", name: "Grenade", slot: "utility",
@@ -201,8 +214,9 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     maxSingleHit: 95, unclampedMaxSingleHit: 95,
     hitsToKillBody: 2,
     hitsToKillHead: 2,
-    ttkBodyMs: null,
-    ttkHeadMs: null,
+    ttkBodyMs: 867.188,
+    ttkHeadMs: 867.188,
+    ttkNote: "blast detonated above the target; the head row is the same because a blast has no crit",
   },
   "uzi": {
     id: "uzi", name: "Uzi", slot: "secondary",
@@ -219,6 +233,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 10,
     ttkBodyMs: 945.313,
     ttkHeadMs: 710.938,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "energyRifle": {
     id: "energyRifle", name: "Energy Rifle", slot: "primary",
@@ -235,6 +250,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 6,
     ttkBodyMs: 992.188,
     ttkHeadMs: 710.938,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "minigun": {
     id: "minigun", name: "Minigun", slot: "primary",
@@ -251,6 +267,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 12,
     ttkBodyMs: 882.813,
     ttkHeadMs: 695.313,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "flamethrower": {
     id: "flamethrower", name: "Flamethrower", slot: "primary",
@@ -267,6 +284,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 7,
     ttkBodyMs: 570.313,
     ttkHeadMs: 570.313,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "bow": {
     id: "bow", name: "Bow", slot: "primary",
@@ -283,6 +301,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 1,
     ttkBodyMs: 2023.438,
     ttkHeadMs: 62.5,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "paintball": {
     id: "paintball", name: "Paintball Gun", slot: "primary",
@@ -299,6 +318,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 15,
     ttkBodyMs: 1023.438,
     ttkHeadMs: 906.25,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "crossbow": {
     id: "crossbow", name: "Crossbow", slot: "primary",
@@ -315,6 +335,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 2,
     ttkBodyMs: 5453.125,
     ttkHeadMs: 2750,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "exogun": {
     id: "exogun", name: "Exogun", slot: "secondary",
@@ -331,6 +352,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 4,
     ttkBodyMs: 1132.813,
     ttkHeadMs: 851.563,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "freezeRay": {
     id: "freezeRay", name: "Freeze Ray", slot: "utility",
@@ -347,6 +369,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 4,
     ttkBodyMs: 1226.563,
     ttkHeadMs: 1226.563,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "flareGun": {
     id: "flareGun", name: "Flare Gun", slot: "secondary",
@@ -363,6 +386,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 3,
     ttkBodyMs: 7617.188,
     ttkHeadMs: 5109.375,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "distortion": {
     id: "distortion", name: "Distortion", slot: "primary",
@@ -379,6 +403,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 6,
     ttkBodyMs: 1562.5,
     ttkHeadMs: 914.063,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "katana": {
     id: "katana", name: "Katana", slot: "melee",
@@ -395,6 +420,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 3,
     ttkBodyMs: 1007.813,
     ttkHeadMs: 1007.813,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "battleAxe": {
     id: "battleAxe", name: "Battle Axe", slot: "melee",
@@ -411,6 +437,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 1,
     ttkBodyMs: 1062.5,
     ttkHeadMs: 7.813,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "chainsaw": {
     id: "chainsaw", name: "Chainsaw", slot: "melee",
@@ -427,6 +454,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 4,
     ttkBodyMs: 687.5,
     ttkHeadMs: 687.5,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "spear": {
     id: "spear", name: "Spear", slot: "melee",
@@ -443,6 +471,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 2,
     ttkBodyMs: 789.063,
     ttkHeadMs: 789.063,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "scythe": {
     id: "scythe", name: "Scythe", slot: "melee",
@@ -459,6 +488,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 2,
     ttkBodyMs: 929.688,
     ttkHeadMs: 929.688,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "flashbang": {
     id: "flashbang", name: "Flashbang", slot: "utility",
@@ -475,6 +505,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
+    ttkNote: "no damage to time: the flash and shake have no health effect",
   },
   "molotov": {
     id: "molotov", name: "Molotov", slot: "utility",
@@ -489,8 +520,9 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     maxSingleHit: 62, unclampedMaxSingleHit: 62,
     hitsToKillBody: 2,
     hitsToKillHead: 2,
-    ttkBodyMs: null,
-    ttkHeadMs: null,
+    ttkBodyMs: 921.875,
+    ttkHeadMs: 921.875,
+    ttkNote: "blast detonated above the target; the head row is the same because a blast has no crit",
   },
   "smoke": {
     id: "smoke", name: "Smoke Grenade", slot: "utility",
@@ -507,6 +539,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
+    ttkNote: "no damage to time: the cloud only blocks sight",
   },
   "medkit": {
     id: "medkit", name: "Medkit", slot: "utility",
@@ -523,6 +556,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
+    ttkNote: "no damage to time: it only heals the player",
   },
   "jumpPad": {
     id: "jumpPad", name: "Jump Pad", slot: "utility",
@@ -539,6 +573,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
+    ttkNote: "no damage to time: movement only",
   },
   "slingshot": {
     id: "slingshot", name: "Slingshot", slot: "secondary",
@@ -555,6 +590,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 2,
     ttkBodyMs: 921.875,
     ttkHeadMs: 500,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "wildcat": {
     id: "wildcat", name: "Wildcat", slot: "primary",
@@ -571,6 +607,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 10,
     ttkBodyMs: 945.313,
     ttkHeadMs: 710.938,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "rpg": {
     id: "rpg", name: "RPG", slot: "primary",
@@ -587,6 +624,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 2,
     ttkBodyMs: 4437.5,
     ttkHeadMs: 4437.5,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "shorty": {
     id: "shorty", name: "Shorty", slot: "secondary",
@@ -603,6 +641,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 12,
     ttkBodyMs: 3148.438,
     ttkHeadMs: 828.125,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "permafrost": {
     id: "permafrost", name: "Permafrost", slot: "primary",
@@ -619,6 +658,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 10,
     ttkBodyMs: 1039.063,
     ttkHeadMs: 851.563,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "daggers": {
     id: "daggers", name: "Daggers", slot: "secondary",
@@ -635,6 +675,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 3,
     ttkBodyMs: 2375,
     ttkHeadMs: 835.938,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "maul": {
     id: "maul", name: "Maul", slot: "melee",
@@ -651,6 +692,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 1,
     ttkBodyMs: 1257.813,
     ttkHeadMs: 7.813,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "gunblade": {
     id: "gunblade", name: "Gunblade", slot: "primary",
@@ -667,6 +709,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 2,
     ttkBodyMs: 1117.188,
     ttkHeadMs: 562.5,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "trowel": {
     id: "trowel", name: "Trowel", slot: "melee",
@@ -683,6 +726,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 6,
     ttkBodyMs: 1726.563,
     ttkHeadMs: 1726.563,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "grappler": {
     id: "grappler", name: "Grappler", slot: "utility",
@@ -699,6 +743,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
+    ttkNote: "no damage to time: movement only",
   },
   "warper": {
     id: "warper", name: "Warper", slot: "utility",
@@ -715,6 +760,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
+    ttkNote: "no damage to time: movement only",
   },
   "warpstone": {
     id: "warpstone", name: "Warpstone", slot: "utility",
@@ -731,6 +777,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
+    ttkNote: "no damage to time: it teleports the thrower onto the stone",
   },
   "satchel": {
     id: "satchel", name: "Satchel", slot: "utility",
@@ -745,8 +792,9 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     maxSingleHit: 96, unclampedMaxSingleHit: 96,
     hitsToKillBody: 2,
     hitsToKillHead: 2,
-    ttkBodyMs: null,
-    ttkHeadMs: null,
+    ttkBodyMs: 1015.625,
+    ttkHeadMs: 1015.625,
+    ttkNote: "blast detonated above the target; the head row is the same because a blast has no crit",
   },
   "tripmine": {
     id: "tripmine", name: "Subspace Tripmine", slot: "utility",
@@ -761,8 +809,9 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     maxSingleHit: 105, unclampedMaxSingleHit: 105,
     hitsToKillBody: 1,
     hitsToKillHead: 1,
-    ttkBodyMs: null,
-    ttkHeadMs: null,
+    ttkBodyMs: 15.625,
+    ttkHeadMs: 15.625,
+    ttkNote: "blast detonated above the target; the head row is the same because a blast has no crit",
   },
   "riotShield": {
     id: "riotShield", name: "Riot Shield", slot: "melee",
@@ -779,6 +828,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 3,
     ttkBodyMs: 1617.188,
     ttkHeadMs: 1617.188,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "warHorn": {
     id: "warHorn", name: "War Horn", slot: "utility",
@@ -795,6 +845,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
+    ttkNote: "no damage to time: it heals the player and refills both guns",
   },
   "spray": {
     id: "spray", name: "Spray", slot: "secondary",
@@ -811,6 +862,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 11,
     ttkBodyMs: 617.188,
     ttkHeadMs: 515.625,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
   "grenadeLauncher": {
     id: "grenadeLauncher", name: "Grenade Launcher", slot: "primary",
@@ -827,5 +879,6 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: 2,
     ttkBodyMs: 1015.625,
     ttkHeadMs: 1015.625,
+    ttkNote: "measured from the first trigger to the killing hit",
   },
 };

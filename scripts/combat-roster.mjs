@@ -27,7 +27,9 @@ const stamp = Date.now();
 const { TUNING } = await import(`/tmp/cr-tune.mjs?v=${stamp}`);
 const { WEAPONS } = await import(`/tmp/cr-data.mjs?v=${stamp}`);
 const combat = await import(`/tmp/cr-combat.mjs?v=${stamp}`);
-const { createCombatRig, measureKill } = await import(`/tmp/cr-rig.mjs?v=${stamp}`);
+const { createCombatRig, measureKill, measureThrowKill } = await import(
+  `/tmp/cr-rig.mjs?v=${stamp}`
+);
 const { COMBAT_REFERENCE, COMBAT_CAP } = await import(`/tmp/cr-ref.mjs?v=${stamp}`);
 
 const dt = TUNING.fixedStep;
@@ -123,6 +125,28 @@ ok('damage cap', `every unclamped single hit is at or below ${COMBAT_CAP}`);
 /* -------------------------------------------------------------------------- */
 
 for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
+  if (ref.kind === 'throwable' && ref.perTriggerBody > 0) {
+    // Throw the real item, then detonate it over the target and read the
+    // damage the real blast code applied.
+    const rig = createCombatRig(id, { distance: 4, hp: 5000, playerHealth: 50 });
+    const before = rig.system.snapshot().ammo;
+    rig.step(dt);
+    const thrown = rig.system.snapshot().ammo < before;
+    const placed = rig.detonateAt(rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z, 0);
+    for (let i = 0; i < 4; i++) rig.step(dt, { fire: false, firePressed: false });
+    const dealt = 5000 - rig.bot.hp;
+    if (!thrown) bad(`${id}: throw`, 'the throw spent no charge');
+    else if (!placed) bad(`${id}: throw`, 'no live item to detonate');
+    // The item falls for one frame before the fuse fires, so the blast reads a
+    // hair under the core value; 0.5% covers that without hiding a real change.
+    else if (!near(dealt, ref.perTriggerBody, Math.max(0.05, ref.perTriggerBody * 0.005))) {
+      bad(`${id}: blast damage`, `real code dealt ${r4(dealt)}, reference ${ref.perTriggerBody}`);
+    } else {
+      ok(`${id}: blast`, `${r4(dealt)} at the target`);
+    }
+    continue;
+  }
+
   if (!timed.has(ref.kind) || ref.perTriggerBody <= 0) {
     // Support, movement gear and throwables: the real use path must spend a
     // charge or change the player, not dry-fire into nothing.
@@ -253,11 +277,36 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   }
 }
 
+// The Warpstone must actually move the player, not just spend its charge.
+{
+  const rig = createCombatRig('warpstone', { distance: 4, hp: 5000, playerHealth: 50 });
+  const start = rig.player.pos.clone();
+  rig.step(dt);
+  const placed = rig.detonateAt(2.5, 0.2, -3.5, 0);
+  for (let i = 0; i < 4; i++) rig.step(dt, { fire: false, firePressed: false });
+  const moved = rig.player.pos.distanceTo(start);
+  const offStone = Math.hypot(rig.player.pos.x - 2.5, rig.player.pos.z + 3.5);
+  if (!placed) bad('warpstone: teleport', 'the stone never reached the rig');
+  else if (moved < 2) bad('warpstone: teleport', `the player moved only ${r4(moved)} m`);
+  else if (offStone > 0.6) bad('warpstone: teleport', `the player landed ${r4(offStone)} m from the stone`);
+  else ok('warpstone: teleport', `moved ${r4(moved)} m onto the stone`);
+}
+
 /* -------------------------------------------------------------------------- */
 /* 7. Time-to-kill measured from the real firing code                         */
 /* -------------------------------------------------------------------------- */
 
 for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
+  if (ref.kind === 'throwable' && ref.perTriggerBody > 0) {
+    const result = measureThrowKill(id);
+    const got = result.killedAt === null ? null : Number((result.killedAt * 1000).toFixed(3));
+    if (got !== ref.ttkBodyMs) bad(`${id}: body TTK`, `${got} ms, reference ${ref.ttkBodyMs} ms`);
+    if (result.hits !== ref.hitsToKillBody) {
+      bad(`${id}: body hits to kill`, `real detonation ${result.hits}, model ${ref.hitsToKillBody}`);
+    }
+    ok(`${id}: TTK`, `${ref.ttkBodyMs} ms, ${ref.hitsToKillBody} hits`);
+    continue;
+  }
   if (!timed.has(ref.kind) || ref.perHitBody <= 0) continue;
   for (const head of [false, true]) {
     const result = measureKill(id, head);
@@ -273,6 +322,25 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   }
   ok(`${id}: TTK`, `body ${ref.ttkBodyMs} ms, head ${ref.ttkHeadMs} ms`);
 }
+
+/* -------------------------------------------------------------------------- */
+/* 8. No silent gaps: every damaging weapon has a measured TTK, and every    */
+/*    empty row says why.                                                    */
+/* -------------------------------------------------------------------------- */
+
+for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
+  if (!ref.ttkNote || ref.ttkNote.length < 8) {
+    bad(`${id}: ttk note`, 'no reason recorded for the TTK row');
+  }
+  const damaging = ref.perTriggerBody > 0 && (timed.has(ref.kind) || ref.kind === 'throwable');
+  if (damaging && ref.ttkBodyMs === null) {
+    bad(`${id}: TTK`, 'a damaging weapon has no measured TTK');
+  }
+  if (!damaging && ref.ttkBodyMs !== null) {
+    bad(`${id}: TTK`, 'a TTK is frozen for a weapon with no damaging trigger');
+  }
+}
+ok('TTK coverage', 'every damaging weapon is measured; every empty row names its reason');
 
 /* -------------------------------------------------------------------------- */
 

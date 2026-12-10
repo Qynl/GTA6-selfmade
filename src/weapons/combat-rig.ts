@@ -67,6 +67,19 @@ export interface CombatRig {
   step(dt: number, extra?: Partial<InputSnapshot>): void;
   fireFor(seconds: number): void;
   fireUntilDead(maxSeconds: number): { hits: number; killedAt: number | null };
+  /**
+   * Put the newest live thrown item at a controlled point and arm it, so the
+   * real detonation code resolves a blast at a known distance. Returns false
+   * when nothing is in the air.
+   */
+  detonateAt(x: number, y: number, z: number, fuse?: number): boolean;
+}
+
+interface RigGrenadeInternal {
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  fuse: number;
+  alive: boolean;
 }
 
 const neutral = (): InputSnapshot => ({
@@ -100,6 +113,25 @@ export function rigDistanceFor(w: WeaponId): number {
   const weapon = WEAPONS[w];
   if (combatKind(weapon) === 'melee') return 2.5;
   return Math.min(4, Math.max(1.2, weapon.falloffStart - 0.5));
+}
+
+/**
+ * Time a thrown item's real detonation to a kill. The stone is placed at the
+ * target's chest so the blast distance, not the throw arc, decides the number.
+ */
+export function measureThrowKill(
+  id: WeaponId,
+  hp: number = TUNING.maxHealth,
+): { hits: number; killedAt: number | null } {
+  const rig = createCombatRig(id, { distance: 4, hp, playerHealth: 50 });
+  while (rig.bot.alive && rig.time < 20) {
+    const before = rig.system.snapshot().ammo;
+    rig.step(TUNING.fixedStep);
+    if (rig.system.snapshot().ammo < before) {
+      rig.detonateAt(rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z, 0);
+    }
+  }
+  return { hits: rig.bot.hits, killedAt: rig.bot.alive ? null : rig.time };
 }
 
 /** One measured kill from the real firing code, shared by both scripts. */
@@ -239,6 +271,16 @@ export function createCombatRig(id: WeaponId, opts: RigOptions = {}): CombatRig 
       const start = time;
       while (bot.alive && time - start < maxSeconds) rig.step(dt);
       return { hits: bot.hits, killedAt: bot.alive ? null : time - start };
+    },
+    detonateAt(x: number, y: number, z: number, fuse = 0): boolean {
+      const internals = system as unknown as { grenades: RigGrenadeInternal[] };
+      const live = internals.grenades.filter((g) => g.alive);
+      const g = live[live.length - 1];
+      if (!g) return false;
+      g.pos.set(x, y, z);
+      g.vel.set(0, 0, 0);
+      g.fuse = fuse;
+      return true;
     },
   };
 
