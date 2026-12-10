@@ -18,6 +18,19 @@ if (!existsSync('/tmp/rivals-published.json')) {
 }
 const published = JSON.parse(readFileSync('/tmp/rivals-published.json', 'utf8'));
 const byName = new Map(published.entries.map((e) => [e.skin.toLowerCase(), e]));
+const fetches = new Map();
+for (const line of readFileSync('/tmp/skin-api-results.jsonl', 'utf8').trim().split('\n')) {
+  const r = JSON.parse(line);
+  if (!fetches.has(r.id)) fetches.set(r.id, []);
+  fetches.get(r.id).push(r);
+}
+const pageEvidence = (s) => {
+  const list = fetches.get(s.id) ?? [];
+  const text = list
+    .map((f) => `${f.variant}: ${f.exists ? 'article ' + f.pageid : 'no article (missing)'}`)
+    .join('; ');
+  return `Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/${s.name.replace(/ /g, '_')}: ${text}.`;
+};
 const PAGE = 'https://robloxrivals.fandom.com/wiki/Skins';
 const RIVALS_TIERS = ['Common', 'Rare', 'Legendary', 'Mythical', 'Special', 'Glorious', 'Unobtainable', 'Genuine'];
 const q = (s) => JSON.stringify(s);
@@ -28,6 +41,7 @@ const rows = ALL_SKINS.map((s) => {
   if (!p) {
     return {
       id: s.id, name: s.name, page: PAGE, ownPage: false, listed: false,
+      articleCheck: pageEvidence(s),
       divergence:
         `${base} The published list has ${published.entries.length} rows; this exact name is absent, so the finish is this repo\u2019s own ` +
         `(${s.rarity} tier, ${s.collection} collection). The repo layer is not presented as RIVALS content.`,
@@ -46,6 +60,7 @@ const rows = ALL_SKINS.map((s) => {
   return {
     id: s.id, name: s.name, page: PAGE, ownPage: false, listed: true,
     publishedTier: p.tier, publishedWeapon: p.weapon, publishedObtainment: p.obtain, publishedEffects: p.effects,
+    articleCheck: pageEvidence(s),
     divergence: `${base} ${tierNote}${effectNote}${obtainNote}`,
     unpublished: 'art, drop rates, case odds, per-skin stat modifiers: the page publishes no numbers for this finish',
   };
@@ -57,6 +72,7 @@ const body = rows
       `  ${q(r.id)}: {`,
       `    id: ${q(r.id)}, name: ${q(r.name)},`,
       `    page: ${q(r.page)}, ownPage: false, listed: ${r.listed},`,
+      `    articleCheck: ${q(r.articleCheck)},`,
       ...(r.listed
         ? [
             `    publishedTier: ${q(r.publishedTier)}, publishedWeapon: ${q(r.publishedWeapon)},`,
@@ -89,6 +105,8 @@ export interface RivalsSkinRow {
   ownPage: boolean;
   /** True when the exact name appears in the published skin tables. */
   listed: boolean;
+  /** What each individual title fetch returned for this skin. */
+  articleCheck: string;
   publishedTier?: string;
   publishedWeapon?: string;
   publishedObtainment?: string;

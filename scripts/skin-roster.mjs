@@ -35,7 +35,7 @@ const fails = [];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 for (const [id, s] of shipped) {
   const ref = SKIN_REFERENCE[id];
-  if (!ref) { fails.push(`${id}: shipped skin has no reference entry`); continue; }
+  if (!ref) { fails.push(`${id}.row: shipped skin ${JSON.stringify(s.name)} present, published RIVALS row missing (https://robloxrivals.fandom.com/wiki/Skins)`); continue; }
   for (const field of fields) {
     if (!same(s[field], ref[field])) {
       fails.push(`${id}.${field}: expected ${JSON.stringify(ref[field])} actual ${JSON.stringify(s[field])}`);
@@ -49,12 +49,16 @@ for (const id of Object.keys(SKIN_REFERENCE)) {
 // RIVALS parity layer: one sourced row per shipped skin.
 const rivalsCount = Object.keys(RIVALS_SKINS).length;
 if (rivalsCount !== shipped.size) {
-  fails.push(`RIVALS skin reference has ${rivalsCount} rows, expected ${shipped.size}`);
+  fails.push(
+    `RIVALS_SKIN_ROWS: shipped ${shipped.size} skins, published/joined ${rivalsCount} (https://robloxrivals.fandom.com/wiki/Skins)`,
+  );
 }
 for (const [id, s] of shipped) {
   const row = RIVALS_SKINS[id];
   if (!row) {
-    fails.push(`${id}: shipped skin has no RIVALS reference row`);
+    fails.push(
+      `${id}.row: shipped skin ${JSON.stringify(s.name)} present, published RIVALS row missing (https://robloxrivals.fandom.com/wiki/Skins)`,
+    );
     continue;
   }
   if (row.name !== s.name) {
@@ -64,7 +68,14 @@ for (const [id, s] of shipped) {
     fails.push(`${id}.page: no source page URL`);
   }
   if (!row.divergence || row.divergence.length < 40 || !/no individual article/i.test(row.divergence)) {
-    fails.push(`${id}.divergence: must carry the per-skin article evidence`);
+    fails.push(`${id}.divergence: must carry the per-skin article evidence (${row.page})`);
+  }
+  if (!row.articleCheck || (row.articleCheck.match(/no article \(missing\)/g) ?? []).length < 2) {
+    fails.push(`${id}.articleCheck: stored per-skin fetch evidence is incomplete (${row.page})`);
+  } else if (row.ownPage !== /article \d/.test(row.articleCheck)) {
+    fails.push(
+      `${id}.ownPage: shipped ${row.ownPage}, published ${/article \d/.test(row.articleCheck)} (${row.page})`,
+    );
   }
   if (!row.unpublished || row.unpublished.length < 10) {
     fails.push(`${id}.unpublished: must name the unpublished fields`);

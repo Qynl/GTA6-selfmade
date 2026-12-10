@@ -15,6 +15,8 @@ export interface RivalsSkinRow {
   ownPage: boolean;
   /** True when the exact name appears in the published skin tables. */
   listed: boolean;
+  /** What each individual title fetch returned for this skin. */
+  articleCheck: string;
   publishedTier?: string;
   publishedWeapon?: string;
   publishedObtainment?: string;
@@ -38,90 +40,105 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "standard": {
     id: "standard", name: "Standard Issue",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Standard_Issue: Standard_Issue: no article (missing); Standard_Issue_(skin): no article (missing); standard_Issue: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Standard tier, Arena I collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "ion": {
     id: "ion", name: "Ion Prime",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Ion_Prime: Ion_Prime: no article (missing); Ion_Prime_(skin): no article (missing); ion_Prime: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Epic tier, Cloudbreak collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "toxic": {
     id: "toxic", name: "Toxic Wave",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Toxic_Wave: Toxic_Wave: no article (missing); Toxic_Wave_(skin): no article (missing); toxic_Wave: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Epic tier, Cloudbreak collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "aurora": {
     id: "aurora", name: "Aurora Shift",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Aurora_Shift: Aurora_Shift: no article (missing); Aurora_Shift_(skin): no article (missing); aurora_Shift: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Legendary tier, Cloudbreak collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "obsidian": {
     id: "obsidian", name: "Obsidian Prime",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Obsidian_Prime: Obsidian_Prime: no article (missing); Obsidian_Prime_(skin): no article (missing); obsidian_Prime: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Legendary tier, Cloudbreak collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "crimson": {
     id: "crimson", name: "Crimson Protocol",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Crimson_Protocol: Crimson_Protocol: no article (missing); Crimson_Protocol_(skin): no article (missing); crimson_Protocol: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Epic tier, Redline collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "void": {
     id: "void", name: "Voidlight",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Voidlight: Voidlight: no article (missing); Voidlight_(skin): no article (missing); voidlight: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Legendary tier, Redline collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "frost": {
     id: "frost", name: "Frostline",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Frostline: Frostline: no article (missing); Frostline_(skin): no article (missing); frostline: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Rare tier, Northwind collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "chrome": {
     id: "chrome", name: "Chromeheart",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Chromeheart: Chromeheart: no article (missing); Chromeheart_(skin): no article (missing); chromeheart: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Epic tier, Northwind collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "molten": {
     id: "molten", name: "Molten Core",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Molten_Core: Molten_Core: no article (missing); Molten_Core_(skin): no article (missing); molten_Core: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Legendary tier, Forgeline collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "midnight": {
     id: "midnight", name: "Midnight Ops",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Midnight_Ops: Midnight_Ops: no article (missing); Midnight_Ops_(skin): no article (missing); midnight_Ops: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Rare tier, Nightfall collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "ronin": {
     id: "ronin", name: "Neon Ronin",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Neon_Ronin: Neon_Ronin: no article (missing); Neon_Ronin_(skin): no article (missing); neon_Ronin: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Epic tier, Nightfall collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "starfall": {
     id: "starfall", name: "Starfall",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Starfall: Starfall: no article (missing); Starfall_(skin): no article (missing); starfall: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Epic tier, Nightfall collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "cloud": {
     id: "cloud", name: "Cloudbreaker",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Cloudbreaker: Cloudbreaker: no article (missing); Cloudbreaker_(skin): no article (missing); cloudbreaker: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Rare tier, Arena I collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "ak47": {
     id: "ak47", name: "AK-47",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/AK-47: AK-47: no article (missing); AK-47_(skin): no article (missing); aK-47: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Assault Rifle",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -130,6 +147,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "aug": {
     id: "aug", name: "Augmented Rifle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Augmented_Rifle: Augmented_Rifle: no article (missing); Augmented_Rifle_(skin): no article (missing); augmented_Rifle: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Assault Rifle",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Reload Animation, Unique Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Reload Animation, Unique Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -138,6 +156,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "drumgun": {
     id: "drumgun", name: "Drum Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Drum_Gun: Drum_Gun: no article (missing); Drum_Gun_(skin): no article (missing); drum_Gun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Assault Rifle",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Reload Animation, Unique Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Reload Animation, Unique Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -146,6 +165,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hypersniper": {
     id: "hypersniper", name: "Hyper Sniper",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hyper_Sniper: Hyper_Sniper: no article (missing); Hyper_Sniper_(skin): no article (missing); hyper_Sniper: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Sniper",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -154,6 +174,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "pixelsniper": {
     id: "pixelsniper", name: "Pixel Sniper",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Pixel_Sniper: Pixel_Sniper: no article (missing); Pixel_Sniper_(skin): no article (missing); pixel_Sniper: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Sniper",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -162,6 +183,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "eventhorizon": {
     id: "eventhorizon", name: "Event Horizon",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Event_Horizon: Event_Horizon: no article (missing); Event_Horizon_(skin): no article (missing); event_Horizon: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Sniper",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Animation, Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animation, Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -170,6 +192,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "balloonshotgun": {
     id: "balloonshotgun", name: "Balloon Shotgun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Balloon_Shotgun: Balloon_Shotgun: no article (missing); Balloon_Shotgun_(skin): no article (missing); balloon_Shotgun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Shotgun",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -178,6 +201,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hypershotgun": {
     id: "hypershotgun", name: "Hyper Shotgun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hyper_Shotgun: Hyper_Shotgun: no article (missing); Hyper_Shotgun_(skin): no article (missing); hyper_Shotgun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Shotgun",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -186,6 +210,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "cactus": {
     id: "cactus", name: "Cactus Shotgun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Cactus_Shotgun: Cactus_Shotgun: no article (missing); Cactus_Shotgun_(skin): no article (missing); cactus_Shotgun: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Shotgun",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -194,12 +219,14 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "electroburst": {
     id: "electroburst", name: "Electro Burst",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Electro_Burst: Electro_Burst: no article (missing); Electro_Burst_(skin): no article (missing); electro_Burst: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Legendary tier, Skin Case collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "aquaburst": {
     id: "aquaburst", name: "Aqua Burst",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Aqua_Burst: Aqua_Burst: no article (missing); Aqua_Burst_(skin): no article (missing); aqua_Burst: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Burst Rifle",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -208,6 +235,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "bullpupburst": {
     id: "bullpupburst", name: "Bullpup Burst",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Bullpup_Burst: Bullpup_Burst: no article (missing); Bullpup_Burst_(skin): no article (missing); bullpup_Burst: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Burst Rifle",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -216,6 +244,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "blaster": {
     id: "blaster", name: "Blaster",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Blaster: Blaster: no article (missing); Blaster_(skin): no article (missing); blaster: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Handgun",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -224,6 +253,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "gumball": {
     id: "gumball", name: "Gumball Handgun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Gumball_Handgun: Gumball_Handgun: no article (missing); Gumball_Handgun_(skin): no article (missing); gumball_Handgun: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Handgun",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -232,6 +262,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "moneygun": {
     id: "moneygun", name: "Money Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Money_Gun: Money_Gun: no article (missing); Money_Gun_(skin): no article (missing); money_Gun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Uzi",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -240,6 +271,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "deserteagle": {
     id: "deserteagle", name: "Desert Eagle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Desert_Eagle: Desert_Eagle: no article (missing); Desert_Eagle_(skin): no article (missing); desert_Eagle: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Revolver",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Animations, Unique Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Animations, Unique Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -248,6 +280,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "peppergun": {
     id: "peppergun", name: "Peppergun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Peppergun: Peppergun: no article (missing); Peppergun_(skin): no article (missing); peppergun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Revolver",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -256,6 +289,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "sheriff": {
     id: "sheriff", name: "Sheriff",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Sheriff: Sheriff: no article (missing); Sheriff_(skin): no article (missing); sheriff: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Revolver",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sound, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -264,6 +298,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hackerpistols": {
     id: "hackerpistols", name: "Hacker Pistols",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hacker_Pistols: Hacker_Pistols: no article (missing); Hacker_Pistols_(skin): no article (missing); hacker_Pistols: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Energy Pistols",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -272,6 +307,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "electrouzi": {
     id: "electrouzi", name: "Electro Uzi",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Electro_Uzi: Electro_Uzi: no article (missing); Electro_Uzi_(skin): no article (missing); electro_Uzi: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Uzi",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sound, Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -280,6 +316,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "voidpistols": {
     id: "voidpistols", name: "Void Pistols",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Void_Pistols: Void_Pistols: no article (missing); Void_Pistols_(skin): no article (missing); void_Pistols: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Energy Pistols",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sound, Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -288,6 +325,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "singularity": {
     id: "singularity", name: "Singularity",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Singularity: Singularity: no article (missing); Singularity_(skin): no article (missing); singularity: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Exogun",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -296,6 +334,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "boxinggloves": {
     id: "boxinggloves", name: "Boxing Gloves",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Boxing_Gloves: Boxing_Gloves: no article (missing); Boxing_Gloves_(skin): no article (missing); boxing_Gloves: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Fists",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -304,6 +343,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "brassknuckles": {
     id: "brassknuckles", name: "Brass Knuckles",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Brass_Knuckles: Brass_Knuckles: no article (missing); Brass_Knuckles_(skin): no article (missing); brass_Knuckles: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Fists",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -312,6 +352,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "fistsofhurt": {
     id: "fistsofhurt", name: "Fists Of Hurt",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Fists_Of_Hurt: Fists_Of_Hurt: no article (missing); Fists_Of_Hurt_(skin): no article (missing); fists_Of_Hurt: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Fists",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds, Unique Animation",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds, Unique Animation”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -320,6 +361,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "chancla": {
     id: "chancla", name: "Chancla",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Chancla: Chancla: no article (missing); Chancla_(skin): no article (missing); chancla: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Knife",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -328,6 +370,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "aces": {
     id: "aces", name: "Aces",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Aces: Aces: no article (missing); Aces_(skin): no article (missing); aces: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Daggers",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -336,6 +379,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "balisong": {
     id: "balisong", name: "Balisong",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Balisong: Balisong: no article (missing); Balisong_(skin): no article (missing); balisong: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Knife",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -344,6 +388,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "karambit": {
     id: "karambit", name: "Karambit",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Karambit: Karambit: no article (missing); Karambit_(skin): no article (missing); karambit: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Knife",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "No Equip Sound, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “No Equip Sound, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -352,6 +397,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "saber": {
     id: "saber", name: "Saber",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Saber: Saber: no article (missing); Saber_(skin): no article (missing); saber: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Katana",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Flashy Effect, Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Flashy Effect, Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -360,6 +406,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "whoopee": {
     id: "whoopee", name: "Whoopee Cushion",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Whoopee_Cushion: Whoopee_Cushion: no article (missing); Whoopee_Cushion_(skin): no article (missing); whoopee_Cushion: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Grenade",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds, Unique Explosion",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Explosion”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -368,6 +415,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "discoball": {
     id: "discoball", name: "Disco Ball",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Disco_Ball: Disco_Ball: no article (missing); Disco_Ball_(skin): no article (missing); disco_Ball: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Flashbang",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Explosion, Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Explosion, Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -376,6 +424,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "fireworkgun": {
     id: "fireworkgun", name: "Firework Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Firework_Gun: Firework_Gun: no article (missing); Firework_Gun_(skin): no article (missing); firework_Gun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Flare Gun",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Fire",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Fire”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -384,6 +433,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "lightbulb": {
     id: "lightbulb", name: "Lightbulb",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Lightbulb: Lightbulb: no article (missing); Lightbulb_(skin): no article (missing); lightbulb: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Flashbang",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -392,6 +442,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "camera": {
     id: "camera", name: "Camera",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Camera: Camera: no article (missing); Camera_(skin): no article (missing); camera: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Flashbang",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Explosion, Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Explosion, Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -400,6 +451,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "theshred": {
     id: "theshred", name: "The Shred",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/The_Shred: The_Shred: no article (missing); The_Shred_(skin): no article (missing); the_Shred: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Battle Axe",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Animation",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animation”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -408,6 +460,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "compoundbow": {
     id: "compoundbow", name: "Compound Bow",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Compound_Bow: Compound_Bow: no article (missing); Compound_Bow_(skin): no article (missing); compound_Bow: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Bow",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -416,6 +469,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "blobsaw": {
     id: "blobsaw", name: "Blobsaw",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Blobsaw: Blobsaw: no article (missing); Blobsaw_(skin): no article (missing); blobsaw: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Chainsaw",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Pink Light when using ability",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Pink Light when using ability”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -424,6 +478,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "pixelcrossbow": {
     id: "pixelcrossbow", name: "Pixel Crossbow",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Pixel_Crossbow: Pixel_Crossbow: no article (missing); Pixel_Crossbow_(skin): no article (missing); pixel_Crossbow: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Crossbow",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -432,6 +487,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "plasmadistortion": {
     id: "plasmadistortion", name: "Plasma Distortion",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Plasma_Distortion: Plasma_Distortion: no article (missing); Plasma_Distortion_(skin): no article (missing); plasma_Distortion: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Distortion",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Projectile",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Projectile”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -440,6 +496,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hackerrifle": {
     id: "hackerrifle", name: "Hacker Rifle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hacker_Rifle: Hacker_Rifle: no article (missing); Hacker_Rifle_(skin): no article (missing); hacker_Rifle: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Energy Rifle",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Laser Beam",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Laser Beam”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -448,6 +505,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "pixelflamethrower": {
     id: "pixelflamethrower", name: "Pixel Flamethrower",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Pixel_Flamethrower: Pixel_Flamethrower: no article (missing); Pixel_Flamethrower_(skin): no article (missing); pixel_Flamethrower: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Flamethrower",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Projectile, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Projectile, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -456,6 +514,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "temporalray": {
     id: "temporalray", name: "Temporal Ray",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Temporal_Ray: Temporal_Ray: no article (missing); Temporal_Ray_(skin): no article (missing); temporal_Ray: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Freeze Ray",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds, Unique Splash, Unique Freeze",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Splash, Unique Freeze”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -464,6 +523,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "arcadeclaw": {
     id: "arcadeclaw", name: "Arcade Claw",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Arcade_Claw: Arcade_Claw: no article (missing); Arcade_Claw_(skin): no article (missing); arcade_Claw: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Grappler",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Projectile, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Projectile, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -472,6 +532,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "swashbuckler": {
     id: "swashbuckler", name: "Swashbuckler",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Swashbuckler: Swashbuckler: no article (missing); Swashbuckler_(skin): no article (missing); swashbuckler: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Grenade Launcher",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -480,6 +541,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hypergunblade": {
     id: "hypergunblade", name: "Hyper Gunblade",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hyper_Gunblade: Hyper_Gunblade: no article (missing); Hyper_Gunblade_(skin): no article (missing); hyper_Gunblade: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Gunblade",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -488,6 +550,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "trampoline": {
     id: "trampoline", name: "Trampoline",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Trampoline: Trampoline: no article (missing); Trampoline_(skin): no article (missing); trampoline: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Jump Pad",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -496,6 +559,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "starforgemaul": {
     id: "starforgemaul", name: "Starforge Maul",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Starforge_Maul: Starforge_Maul: no article (missing); Starforge_Maul_(skin): no article (missing); starforge_Maul: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Maul",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -504,6 +568,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "sandwich": {
     id: "sandwich", name: "Sandwich",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Sandwich: Sandwich: no article (missing); Sandwich_(skin): no article (missing); sandwich: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Medkit",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds, Unique Heal, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Heal, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -512,6 +577,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "lasergun3000": {
     id: "lasergun3000", name: "Lasergun 3000",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Lasergun_3000: Lasergun_3000: no article (missing); Lasergun_3000_(skin): no article (missing); lasergun_3000: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Minigun",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -520,6 +586,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "coffee": {
     id: "coffee", name: "Coffee",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Coffee: Coffee: no article (missing); Coffee_(skin): no article (missing); coffee: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Molotov",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Inspect Animations, Unique Fire",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Inspect Animations, Unique Fire”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -528,6 +595,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "slimegun": {
     id: "slimegun", name: "Slime Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Slime_Gun: Slime_Gun: no article (missing); Slime_Gun_(skin): no article (missing); slime_Gun: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Paintball Gun",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Particles, Unique Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Particles, Unique Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -536,6 +604,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "starforgepermafrost": {
     id: "starforgepermafrost", name: "Starforge Permafrost",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Starforge_Permafrost: Starforge_Permafrost: no article (missing); Starforge_Permafrost_(skin): no article (missing); starforge_Permafrost: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Permafrost",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -544,6 +613,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "nukelauncher": {
     id: "nukelauncher", name: "Nuke Launcher",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Nuke_Launcher: Nuke_Launcher: no article (missing); Nuke_Launcher_(skin): no article (missing); nuke_Launcher: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "RPG",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sound, Unique Explosion",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Explosion”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -552,6 +622,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "door": {
     id: "door", name: "Door",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Door: Door: no article (missing); Door_(skin): no article (missing); door: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Riot Shield",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -560,6 +631,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "advancedsatchel": {
     id: "advancedsatchel", name: "Advanced Satchel",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Advanced_Satchel: Advanced_Satchel: no article (missing); Advanced_Satchel_(skin): no article (missing); advanced_Satchel: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Satchel",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds, Unique Explosion",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds, Unique Explosion”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -568,6 +640,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "scytheofdeath": {
     id: "scytheofdeath", name: "Scythe of Death",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Scythe_of_Death: Scythe_of_Death: no article (missing); Scythe_of_Death_(skin): no article (missing); scythe_of_Death: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Scythe",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -576,6 +649,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "notsoshorty": {
     id: "notsoshorty", name: "Not So Shorty",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Not_So_Shorty: Not_So_Shorty: no article (missing); Not_So_Shorty_(skin): no article (missing); not_So_Shorty: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Shorty",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -584,6 +658,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "stick": {
     id: "stick", name: "Stick",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Stick: Stick: no article (missing); Stick_(skin): no article (missing); stick: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Slingshot",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -592,6 +667,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "emojicloud": {
     id: "emojicloud", name: "Emoji Cloud",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Emoji_Cloud: Emoji_Cloud: no article (missing); Emoji_Cloud_(skin): no article (missing); emoji_Cloud: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Smoke Grenade",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Explosion, Unique Smoke Texture, every single smoke randomly uses one of the 6 different emojis (😝, 🙄, 😉, 😉, 😩, 😎) you throw.",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Explosion, Unique Smoke Texture, every single smoke randomly uses one of the 6 different emojis (😝, 🙄, 😉, 😉, 😩, 😎) you throw.”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -600,6 +676,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "thunderpike": {
     id: "thunderpike", name: "Thunderpike",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Thunderpike: Thunderpike: no article (missing); Thunderpike_(skin): no article (missing); thunderpike: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Spear",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -608,6 +685,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "lovelyspray": {
     id: "lovelyspray", name: "Lovely Spray",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Lovely_Spray: Lovely_Spray: no article (missing); Lovely_Spray_(skin): no article (missing); lovely_Spray: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Spray",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -616,6 +694,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "dontpress": {
     id: "dontpress", name: "Don't Press",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Don't_Press: Don't_Press: no article (missing); Don't_Press_(skin): no article (missing); don't_Press: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Subspace Tripmine",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds, Unique Explosion",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Explosion”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -624,6 +703,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "plasticshovel": {
     id: "plasticshovel", name: "Plastic Shovel",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Plastic_Shovel: Plastic_Shovel: no article (missing); Plastic_Shovel_(skin): no article (missing); plastic_Shovel: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Trowel",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Bricks",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Bricks”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -632,6 +712,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "wateruzi": {
     id: "wateruzi", name: "Water Uzi",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Water_Uzi: Water_Uzi: no article (missing); Water_Uzi_(skin): no article (missing); water_Uzi: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Uzi",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -640,6 +721,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "trumpet": {
     id: "trumpet", name: "Trumpet",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Trumpet: Trumpet: no article (missing); Trumpet_(skin): no article (missing); trumpet: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "War Horn",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Custom Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Custom Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -648,6 +730,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glitterwarper": {
     id: "glitterwarper", name: "Glitter Warper",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glitter_Warper: Glitter_Warper: no article (missing); Glitter_Warper_(skin): no article (missing); glitter_Warper: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Warper",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "Unique Portal",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Portal”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -656,6 +739,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "cyberwarpstone": {
     id: "cyberwarpstone", name: "Cyber Warpstone",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Cyber_Warpstone: Cyber_Warpstone: no article (missing); Cyber_Warpstone_(skin): no article (missing); cyber_Warpstone: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Warpstone",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -664,6 +748,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "plasmawildcat": {
     id: "plasmawildcat", name: "Plasma Wildcat",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Plasma_Wildcat: Plasma_Wildcat: no article (missing); Plasma_Wildcat_(skin): no article (missing); plasma_Wildcat: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Wildcat",
     publishedObtainment: "Unboxed from the Skin Case", publishedEffects: "",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -672,6 +757,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "banaxe": {
     id: "banaxe", name: "Ban Axe",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Ban_Axe: Ban_Axe: no article (missing); Ban_Axe_(skin): no article (missing); ban_Axe: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Battle Axe",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Custom Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Custom Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -680,6 +766,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "ravenbow": {
     id: "ravenbow", name: "Raven Bow",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Raven_Bow: Raven_Bow: no article (missing); Raven_Bow_(skin): no article (missing); raven_Bow: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Bow",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Equip Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Equip Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -688,6 +775,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "handsaws": {
     id: "handsaws", name: "Handsaws",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Handsaws: Handsaws: no article (missing); Handsaws_(skin): no article (missing); handsaws: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Chainsaw",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -696,6 +784,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "harpooncrossbow": {
     id: "harpooncrossbow", name: "Harpoon Crossbow",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Harpoon_Crossbow: Harpoon_Crossbow: no article (missing); Harpoon_Crossbow_(skin): no article (missing); harpoon_Crossbow: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Crossbow",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -704,6 +793,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "paperplanes": {
     id: "paperplanes", name: "Paper Planes",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Paper_Planes: Paper_Planes: no article (missing); Paper_Planes_(skin): no article (missing); paper_Planes: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Daggers",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -712,6 +802,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "magmadistortion": {
     id: "magmadistortion", name: "Magma Distortion",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Magma_Distortion: Magma_Distortion: no article (missing); Magma_Distortion_(skin): no article (missing); magma_Distortion: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Distortion",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Projectile",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Projectile”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -720,6 +811,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hydrorifle": {
     id: "hydrorifle", name: "Hydro Rifle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hydro_Rifle: Hydro_Rifle: no article (missing); Hydro_Rifle_(skin): no article (missing); hydro_Rifle: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Energy Rifle",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Laser Beam, Unique Sounds, Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Laser Beam, Unique Sounds, Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -728,12 +820,14 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "raygun": {
     id: "raygun", name: "Raygun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Raygun: Raygun: no article (missing); Raygun_(skin): no article (missing); raygun: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Rare tier, Skin Case 2 collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "dynamitegun": {
     id: "dynamitegun", name: "Dynamite Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Dynamite_Gun: Dynamite_Gun: no article (missing); Dynamite_Gun_(skin): no article (missing); dynamite_Gun: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Flare Gun",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, Unique Fire",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds, Unique Fire”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -742,6 +836,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "lamethrower": {
     id: "lamethrower", name: "Lamethrower",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Lamethrower: Lamethrower: no article (missing); Lamethrower_(skin): no article (missing); lamethrower: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Flamethrower",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -750,6 +845,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "bubbleray": {
     id: "bubbleray", name: "Bubble Ray",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Bubble_Ray: Bubble_Ray: no article (missing); Bubble_Ray_(skin): no article (missing); bubble_Ray: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Freeze Ray",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, Unique Splash, Unique Freeze",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds, Unique Splash, Unique Freeze”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -758,6 +854,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "fishingrod": {
     id: "fishingrod", name: "Fishing Rod",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Fishing_Rod: Fishing_Rod: no article (missing); Fishing_Rod_(skin): no article (missing); fishing_Rod: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Grappler",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sound, Unique Projectile, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Projectile, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -766,6 +863,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "waterballoon": {
     id: "waterballoon", name: "Water Balloon",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Water_Balloon: Water_Balloon: no article (missing); Water_Balloon_(skin): no article (missing); water_Balloon: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Grenade",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, Unique Explosion, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds, Unique Explosion, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -774,6 +872,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "uraniumlauncher": {
     id: "uraniumlauncher", name: "Uranium Launcher",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Uranium_Launcher: Uranium_Launcher: no article (missing); Uranium_Launcher_(skin): no article (missing); uranium_Launcher: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Grenade Launcher",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -782,6 +881,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "crudegunblade": {
     id: "crudegunblade", name: "Crude Gunblade",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Crude_Gunblade: Crude_Gunblade: no article (missing); Crude_Gunblade_(skin): no article (missing); crude_Gunblade: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Gunblade",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -790,6 +890,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "handgun": {
     id: "handgun", name: "Hand Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hand_Gun: Hand_Gun: no article (missing); Hand_Gun_(skin): no article (missing); hand_Gun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Handgun",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, (Reload and Shooting) Unique Shooting, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, (Reload and Shooting) Unique Shooting, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -798,6 +899,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "bouncehouse": {
     id: "bouncehouse", name: "Bounce House",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Bounce_House: Bounce_House: no article (missing); Bounce_House_(skin): no article (missing); bounce_House: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Jump Pad",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -806,6 +908,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "lightningbolt": {
     id: "lightningbolt", name: "Lightning Bolt",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Lightning_Bolt: Lightning_Bolt: no article (missing); Lightning_Bolt_(skin): no article (missing); lightning_Bolt: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Katana",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -814,6 +917,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "clownhammer": {
     id: "clownhammer", name: "Clown Hammer",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Clown_Hammer: Clown_Hammer: no article (missing); Clown_Hammer_(skin): no article (missing); clown_Hammer: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Maul",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -822,6 +926,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "laptop": {
     id: "laptop", name: "Laptop",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Laptop: Laptop: no article (missing); Laptop_(skin): no article (missing); laptop: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Medkit",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, Unique Heal, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Heal, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -830,6 +935,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "pixelminigun": {
     id: "pixelminigun", name: "Pixel Minigun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Pixel_Minigun: Pixel_Minigun: no article (missing); Pixel_Minigun_(skin): no article (missing); pixel_Minigun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Minigun",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -838,6 +944,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "torch": {
     id: "torch", name: "Torch",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Torch: Torch: no article (missing); Torch_(skin): no article (missing); torch: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Molotov",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -846,6 +953,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "bobagun": {
     id: "bobagun", name: "Boba Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Boba_Gun: Boba_Gun: no article (missing); Boba_Gun_(skin): no article (missing); boba_Gun: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Paintball Gun",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Particles, Unique Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Particles, Unique Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -854,6 +962,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "temporalpermafrost": {
     id: "temporalpermafrost", name: "Temporal Permafrost",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Temporal_Permafrost: Temporal_Permafrost: no article (missing); Temporal_Permafrost_(skin): no article (missing); temporal_Permafrost: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Permafrost",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sound, Unique Freeze",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Freeze”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -862,6 +971,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "energyshield": {
     id: "energyshield", name: "Energy Shield",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Energy_Shield: Energy_Shield: no article (missing); Energy_Shield_(skin): no article (missing); energy_Shield: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Riot Shield",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -870,6 +980,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "spaceshiplauncher": {
     id: "spaceshiplauncher", name: "Spaceship Launcher",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Spaceship_Launcher: Spaceship_Launcher: no article (missing); Spaceship_Launcher_(skin): no article (missing); spaceship_Launcher: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "RPG",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sound, Unique Explosion",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Explosion”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -878,6 +989,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "notebooksatchel": {
     id: "notebooksatchel", name: "Notebook Satchel",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Notebook_Satchel: Notebook_Satchel: no article (missing); Notebook_Satchel_(skin): no article (missing); notebook_Satchel: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Satchel",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Explode Sound, Unique Explosion Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Explode Sound, Unique Explosion Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -886,6 +998,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "anchor": {
     id: "anchor", name: "Anchor",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Anchor: Anchor: no article (missing); Anchor_(skin): no article (missing); anchor: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Scythe",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -894,6 +1007,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "lovelyshorty": {
     id: "lovelyshorty", name: "Lovely Shorty",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Lovely_Shorty: Lovely_Shorty: no article (missing); Lovely_Shorty_(skin): no article (missing); lovely_Shorty: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Shorty",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -902,12 +1016,14 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "goalpost": {
     id: "goalpost", name: "Goal Post",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: false,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Goal_Post: Goal_Post: no article (missing); Goal_Post_(skin): no article (missing); goal_Post: no article (missing).",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and neither the articles nor the Skins page lists it. The published list has 475 rows; this exact name is absent, so the finish is this repo’s own (Common tier, Skin Case 2 collection). The repo layer is not presented as RIVALS content.",
     unpublished: "art, drop rates, case contents, effects: the wiki publishes nothing for this finish because it does not list it",
   },
   "balance": {
     id: "balance", name: "Balance",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Balance: Balance: no article (missing); Balance_(skin): no article (missing); balance: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Smoke Grenade",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Smoke",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Smoke”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -916,6 +1032,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "fork": {
     id: "fork", name: "Fork",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Fork: Fork: no article (missing); Fork_(skin): no article (missing); fork: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Spear",
     publishedObtainment: "Unboxed from Skin Case 2", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -924,6 +1041,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "nailgun": {
     id: "nailgun", name: "Nail Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Nail_Gun: Nail_Gun: no article (missing); Nail_Gun_(skin): no article (missing); nail_Gun: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Spray",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -932,6 +1050,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "spring": {
     id: "spring", name: "Spring",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Spring: Spring: no article (missing); Spring_(skin): no article (missing); spring: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Subspace Tripmine",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, Unique Explosion",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds, Unique Explosion”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -940,6 +1059,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "gardenshovel": {
     id: "gardenshovel", name: "Garden Shovel",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Garden_Shovel: Garden_Shovel: no article (missing); Garden_Shovel_(skin): no article (missing); garden_Shovel: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Trowel",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Bricks",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Bricks”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -948,6 +1068,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "megaphone": {
     id: "megaphone", name: "Megaphone",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Megaphone: Megaphone: no article (missing); Megaphone_(skin): no article (missing); megaphone: no article (missing).",
     publishedTier: "Common", publishedWeapon: "War Horn",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -956,6 +1077,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "arcanewarper": {
     id: "arcanewarper", name: "Arcane Warper",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Arcane_Warper: Arcane_Warper: no article (missing); Arcane_Warper_(skin): no article (missing); arcane_Warper: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Warper",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Sounds, Unique Portal",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Portal”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -964,6 +1086,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "teleportdisc": {
     id: "teleportdisc", name: "Teleport Disc",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Teleport_Disc: Teleport_Disc: no article (missing); Teleport_Disc_(skin): no article (missing); teleport_Disc: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Warpstone",
     publishedObtainment: "Unboxed from the Skin Case 2", publishedEffects: "Unique Animations, Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Animations, Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 2”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -972,6 +1095,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "ceruleanaxe": {
     id: "ceruleanaxe", name: "Cerulean Axe",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Cerulean_Axe: Cerulean_Axe: no article (missing); Cerulean_Axe_(skin): no article (missing); cerulean_Axe: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Battle Axe",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Flashing & Glowing Effects",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sound, Flashing & Glowing Effects”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -980,6 +1104,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "dreambow": {
     id: "dreambow", name: "Dream Bow",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Dream_Bow: Dream_Bow: no article (missing); Dream_Bow_(skin): no article (missing); dream_Bow: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Bow",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Equip and Shooting Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Equip and Shooting Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -988,6 +1113,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "megadrill": {
     id: "megadrill", name: "Mega Drill",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Mega_Drill: Mega_Drill: no article (missing); Mega_Drill_(skin): no article (missing); mega_Drill: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Chainsaw",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -996,6 +1122,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "violincrossbow": {
     id: "violincrossbow", name: "Violin Crossbow",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Violin_Crossbow: Violin_Crossbow: no article (missing); Violin_Crossbow_(skin): no article (missing); violin_Crossbow: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Crossbow",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sound, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1004,6 +1131,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "shurikens": {
     id: "shurikens", name: "Shurikens",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Shurikens: Shurikens: no article (missing); Shurikens_(skin): no article (missing); shurikens: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Daggers",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1012,6 +1140,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "cyberdistortion": {
     id: "cyberdistortion", name: "Cyber Distortion",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Cyber_Distortion: Cyber_Distortion: no article (missing); Cyber_Distortion_(skin): no article (missing); cyber_Distortion: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Distortion",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1020,6 +1149,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hydropistols": {
     id: "hydropistols", name: "Hydro Pistols",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hydro_Pistols: Hydro_Pistols: no article (missing); Hydro_Pistols_(skin): no article (missing); hydro_Pistols: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Energy Pistols",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sound, Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1028,6 +1158,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "voidrifle": {
     id: "voidrifle", name: "Void Rifle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Void_Rifle: Void_Rifle: no article (missing); Void_Rifle_(skin): no article (missing); void_Rifle: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Energy Rifle",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds, Unique Laser Beam",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Laser Beam”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1036,6 +1167,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "repulsor": {
     id: "repulsor", name: "Repulsor",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Repulsor: Repulsor: no article (missing); Repulsor_(skin): no article (missing); repulsor: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Exogun",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Animations, Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Animations, Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1044,6 +1176,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "bananaflare": {
     id: "bananaflare", name: "Banana Flare",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Banana_Flare: Banana_Flare: no article (missing); Banana_Flare_(skin): no article (missing); banana_Flare: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Flare Gun",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Fire, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Fire, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1052,6 +1185,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glitterthrower": {
     id: "glitterthrower", name: "Glitterthrower",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glitterthrower: Glitterthrower: no article (missing); Glitterthrower_(skin): no article (missing); glitterthrower: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Flamethrower",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Flame",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sound, Unique Flame”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1060,6 +1194,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "gumray": {
     id: "gumray", name: "Gum Ray",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Gum_Ray: Gum_Ray: no article (missing); Gum_Ray_(skin): no article (missing); gum_Ray: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Freeze Ray",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Splash, Unique Freeze",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sound, Unique Splash, Unique Freeze”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1068,6 +1203,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "genielamp": {
     id: "genielamp", name: "Genie Lamp",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Genie_Lamp: Genie_Lamp: no article (missing); Genie_Lamp_(skin): no article (missing); genie_Lamp: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Grappler",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Projectile, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Projectile, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1076,6 +1212,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "dynamite": {
     id: "dynamite", name: "Dynamite",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Dynamite: Dynamite: no article (missing); Dynamite_(skin): no article (missing); dynamite: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Grenade",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Custom Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Custom Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1084,6 +1221,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "gearnadelauncher": {
     id: "gearnadelauncher", name: "Gearnade Launcher",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Gearnade_Launcher: Gearnade_Launcher: no article (missing); Gearnade_Launcher_(skin): no article (missing); gearnade_Launcher: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Grenade Launcher",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Explosion, Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Explosion, Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1092,6 +1230,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "gunsaw": {
     id: "gunsaw", name: "Gunsaw",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Gunsaw: Gunsaw: no article (missing); Gunsaw_(skin): no article (missing); gunsaw: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Gunblade",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1100,6 +1239,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "shadychickensandwich": {
     id: "shadychickensandwich", name: "Shady Chicken Sandwich",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Shady_Chicken_Sandwich: Shady_Chicken_Sandwich: no article (missing); Shady_Chicken_Sandwich_(skin): no article (missing); shady_Chicken_Sandwich: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Jump Pad",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1108,6 +1248,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "stellarkatana": {
     id: "stellarkatana", name: "Stellar Katana",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Stellar_Katana: Stellar_Katana: no article (missing); Stellar_Katana_(skin): no article (missing); stellar_Katana: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Katana",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Particles",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Particles”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1116,6 +1257,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "excalibur": {
     id: "excalibur", name: "Excalibur",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Excalibur: Excalibur: no article (missing); Excalibur_(skin): no article (missing); excalibur: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Maul",
     publishedObtainment: "Unboxed from Skin Case 3", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1124,6 +1266,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "lavalamp": {
     id: "lavalamp", name: "Lava Lamp",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Lava_Lamp: Lava_Lamp: no article (missing); Lava_Lamp_(skin): no article (missing); lava_Lamp: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Molotov",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Particles, Unique Flames",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Particles, Unique Flames”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1132,6 +1275,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "medkitty": {
     id: "medkitty", name: "Medkitty",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Medkitty: Medkitty: no article (missing); Medkitty_(skin): no article (missing); medkitty: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Medkit",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1140,6 +1284,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "fighterjet": {
     id: "fighterjet", name: "Fighter Jet",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Fighter_Jet: Fighter_Jet: no article (missing); Fighter_Jet_(skin): no article (missing); fighter_Jet: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Minigun",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1148,6 +1293,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "ketchupgun": {
     id: "ketchupgun", name: "Ketchup Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Ketchup_Gun: Ketchup_Gun: no article (missing); Ketchup_Gun_(skin): no article (missing); ketchup_Gun: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Paintball Gun",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Paint Splatter Color",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Paint Splatter Color”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1156,6 +1302,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "permafrostrbxm": {
     id: "permafrostrbxm", name: "Permafrost.rbxm",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Permafrost.rbxm: Permafrost.rbxm: no article (missing); Permafrost.rbxm_(skin): no article (missing); permafrost.rbxm: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Permafrost",
     publishedObtainment: "Unboxed from Skin Case 3", publishedEffects: "TBA",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “TBA”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1164,6 +1311,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "masterpiece": {
     id: "masterpiece", name: "Masterpiece",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Masterpiece: Masterpiece: no article (missing); Masterpiece_(skin): no article (missing); masterpiece: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Riot Shield",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1172,6 +1320,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "squidlauncher": {
     id: "squidlauncher", name: "Squid Launcher",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Squid_Launcher: Squid_Launcher: no article (missing); Squid_Launcher_(skin): no article (missing); squid_Launcher: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "RPG",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Explosion",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sound, Unique Explosion”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1180,6 +1329,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "bagomoney": {
     id: "bagomoney", name: "Bag O' Money",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Bag_O'_Money: Bag_O'_Money: no article (missing); Bag_O'_Money_(skin): no article (missing); bag_O'_Money: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Satchel",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Explosion",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists “Unique Explosion”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1188,6 +1338,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "sakurascythe": {
     id: "sakurascythe", name: "Sakura Scythe",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Sakura_Scythe: Sakura_Scythe: no article (missing); Sakura_Scythe_(skin): no article (missing); sakura_Scythe: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Scythe",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1196,6 +1347,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "balloonshorty": {
     id: "balloonshorty", name: "Balloon Shorty",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Balloon_Shorty: Balloon_Shorty: no article (missing); Balloon_Shorty_(skin): no article (missing); balloon_Shorty: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Shorty",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Custom Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Custom Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1204,6 +1356,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "harp": {
     id: "harp", name: "Harp",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Harp: Harp: no article (missing); Harp_(skin): no article (missing); harp: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Slingshot",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Animations, Unique Projectile, Unique Sound",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Animations, Unique Projectile, Unique Sound”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1212,6 +1365,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hourglass": {
     id: "hourglass", name: "Hourglass",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hourglass: Hourglass: no article (missing); Hourglass_(skin): no article (missing); hourglass: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Smoke Grenade",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Custom Explosion, Custom Animation",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Custom Explosion, Custom Animation”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1220,6 +1374,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "plunger": {
     id: "plunger", name: "Plunger",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Plunger: Plunger: no article (missing); Plunger_(skin): no article (missing); plunger: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Spear",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1228,6 +1383,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "spraybottle": {
     id: "spraybottle", name: "Spray Bottle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Spray_Bottle: Spray_Bottle: no article (missing); Spray_Bottle_(skin): no article (missing); spray_Bottle: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Spray",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sound, Unique Particles, Unique Animations",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sound, Unique Particles, Unique Animations”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1236,6 +1392,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "diytripmine": {
     id: "diytripmine", name: "DIY Tripmine",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/DIY_Tripmine: DIY_Tripmine: no article (missing); DIY_Tripmine_(skin): no article (missing); dIY_Tripmine: no article (missing).",
     publishedTier: "Common", publishedWeapon: "Subspace Tripmine",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Common and this repo also stores Common, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1244,6 +1401,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "paintbrush": {
     id: "paintbrush", name: "Paintbrush",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Paintbrush: Paintbrush: no article (missing); Paintbrush_(skin): no article (missing); paintbrush: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Trowel",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Bricks",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Unique Bricks”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1252,6 +1410,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "airhorn": {
     id: "airhorn", name: "Air Horn",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Air_Horn: Air_Horn: no article (missing); Air_Horn_(skin): no article (missing); air_Horn: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "War Horn",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Custom Sounds",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists “Custom Sounds”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1260,6 +1419,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "hotelbell": {
     id: "hotelbell", name: "Hotel Bell",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Hotel_Bell: Hotel_Bell: no article (missing); Hotel_Bell_(skin): no article (missing); hotel_Bell: no article (missing).",
     publishedTier: "Legendary", publishedWeapon: "Warper",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "Unique Sounds, Unique Portal",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Legendary and this repo also stores Legendary, so the tier matches. Effects: the page lists “Unique Sounds, Unique Portal”; this repo models no per-skin effect, a divergence on the repo side. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1268,6 +1428,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "electropunkwarpstone": {
     id: "electropunkwarpstone", name: "Electropunk Warpstone",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Electropunk_Warpstone: Electropunk_Warpstone: no article (missing); Electropunk_Warpstone_(skin): no article (missing); electropunk_Warpstone: no article (missing).",
     publishedTier: "Rare", publishedWeapon: "Warpstone",
     publishedObtainment: "Unboxed from the Skin Case 3", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Rare and this repo also stores Rare, so the tier matches. Effects: the page lists none. Obtainment: the page says “Unboxed from the Skin Case 3”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1276,6 +1437,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_assault": {
     id: "glorious_assault", name: "Glorious Assault Rifle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Assault_Rifle: Glorious_Assault_Rifle: no article (missing); Glorious_Assault_Rifle_(skin): no article (missing); glorious_Assault_Rifle: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Assault Rifle",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1284,6 +1446,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_sniper": {
     id: "glorious_sniper", name: "Glorious Sniper",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Sniper: Glorious_Sniper: no article (missing); Glorious_Sniper_(skin): no article (missing); glorious_Sniper: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Sniper",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1292,6 +1455,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_shotgun": {
     id: "glorious_shotgun", name: "Glorious Shotgun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Shotgun: Glorious_Shotgun: no article (missing); Glorious_Shotgun_(skin): no article (missing); glorious_Shotgun: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Shotgun",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1300,6 +1464,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_burst": {
     id: "glorious_burst", name: "Glorious Burst Rifle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Burst_Rifle: Glorious_Burst_Rifle: no article (missing); Glorious_Burst_Rifle_(skin): no article (missing); glorious_Burst_Rifle: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Burst Rifle",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1308,6 +1473,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_handgun": {
     id: "glorious_handgun", name: "Glorious Handgun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Handgun: Glorious_Handgun: no article (missing); Glorious_Handgun_(skin): no article (missing); glorious_Handgun: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Handgun",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1316,6 +1482,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_revolver": {
     id: "glorious_revolver", name: "Glorious Revolver",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Revolver: Glorious_Revolver: no article (missing); Glorious_Revolver_(skin): no article (missing); glorious_Revolver: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Revolver",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1324,6 +1491,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_energy": {
     id: "glorious_energy", name: "Glorious Energy Pistols",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Energy_Pistols: Glorious_Energy_Pistols: no article (missing); Glorious_Energy_Pistols_(skin): no article (missing); glorious_Energy_Pistols: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Energy Pistols",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1332,6 +1500,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_fists": {
     id: "glorious_fists", name: "Glorious Fists",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Fists: Glorious_Fists: no article (missing); Glorious_Fists_(skin): no article (missing); glorious_Fists: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Fists",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1340,6 +1509,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_knife": {
     id: "glorious_knife", name: "Glorious Knife",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Knife: Glorious_Knife: no article (missing); Glorious_Knife_(skin): no article (missing); glorious_Knife: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Knife",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1348,6 +1518,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_grenade": {
     id: "glorious_grenade", name: "Glorious Grenade",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Grenade: Glorious_Grenade: no article (missing); Glorious_Grenade_(skin): no article (missing); glorious_Grenade: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Grenade",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1356,6 +1527,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_uzi": {
     id: "glorious_uzi", name: "Glorious Uzi",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Uzi: Glorious_Uzi: no article (missing); Glorious_Uzi_(skin): no article (missing); glorious_Uzi: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Uzi",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1364,6 +1536,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_energyRifle": {
     id: "glorious_energyRifle", name: "Glorious Energy Rifle",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Energy_Rifle: Glorious_Energy_Rifle: no article (missing); Glorious_Energy_Rifle_(skin): no article (missing); glorious_Energy_Rifle: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Energy Rifle",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1372,6 +1545,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_minigun": {
     id: "glorious_minigun", name: "Glorious Minigun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Minigun: Glorious_Minigun: no article (missing); Glorious_Minigun_(skin): no article (missing); glorious_Minigun: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Minigun",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1380,6 +1554,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_flamethrower": {
     id: "glorious_flamethrower", name: "Glorious Flamethrower",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Flamethrower: Glorious_Flamethrower: no article (missing); Glorious_Flamethrower_(skin): no article (missing); glorious_Flamethrower: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Flamethrower",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1388,6 +1563,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_bow": {
     id: "glorious_bow", name: "Glorious Bow",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Bow: Glorious_Bow: no article (missing); Glorious_Bow_(skin): no article (missing); glorious_Bow: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Bow",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1396,6 +1572,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_paintball": {
     id: "glorious_paintball", name: "Glorious Paintball Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Paintball_Gun: Glorious_Paintball_Gun: no article (missing); Glorious_Paintball_Gun_(skin): no article (missing); glorious_Paintball_Gun: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Paintball Gun",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1404,6 +1581,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_crossbow": {
     id: "glorious_crossbow", name: "Glorious Crossbow",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Crossbow: Glorious_Crossbow: no article (missing); Glorious_Crossbow_(skin): no article (missing); glorious_Crossbow: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Crossbow",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1412,6 +1590,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_exogun": {
     id: "glorious_exogun", name: "Glorious Exogun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Exogun: Glorious_Exogun: no article (missing); Glorious_Exogun_(skin): no article (missing); glorious_Exogun: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Exogun",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1420,6 +1599,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_freezeRay": {
     id: "glorious_freezeRay", name: "Glorious Freeze Ray",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Freeze_Ray: Glorious_Freeze_Ray: no article (missing); Glorious_Freeze_Ray_(skin): no article (missing); glorious_Freeze_Ray: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Freeze Ray",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1428,6 +1608,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_flareGun": {
     id: "glorious_flareGun", name: "Glorious Flare Gun",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Flare_Gun: Glorious_Flare_Gun: no article (missing); Glorious_Flare_Gun_(skin): no article (missing); glorious_Flare_Gun: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Flare Gun",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1436,6 +1617,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_distortion": {
     id: "glorious_distortion", name: "Glorious Distortion",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Distortion: Glorious_Distortion: no article (missing); Glorious_Distortion_(skin): no article (missing); glorious_Distortion: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Distortion",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1444,6 +1626,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_katana": {
     id: "glorious_katana", name: "Glorious Katana",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Katana: Glorious_Katana: no article (missing); Glorious_Katana_(skin): no article (missing); glorious_Katana: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Katana",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1452,6 +1635,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_battleAxe": {
     id: "glorious_battleAxe", name: "Glorious Battle Axe",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Battle_Axe: Glorious_Battle_Axe: no article (missing); Glorious_Battle_Axe_(skin): no article (missing); glorious_Battle_Axe: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Battle Axe",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1460,6 +1644,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_chainsaw": {
     id: "glorious_chainsaw", name: "Glorious Chainsaw",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Chainsaw: Glorious_Chainsaw: no article (missing); Glorious_Chainsaw_(skin): no article (missing); glorious_Chainsaw: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Chainsaw",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1468,6 +1653,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_spear": {
     id: "glorious_spear", name: "Glorious Spear",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Spear: Glorious_Spear: no article (missing); Glorious_Spear_(skin): no article (missing); glorious_Spear: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Spear",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1476,6 +1662,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_scythe": {
     id: "glorious_scythe", name: "Glorious Scythe",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Scythe: Glorious_Scythe: no article (missing); Glorious_Scythe_(skin): no article (missing); glorious_Scythe: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Scythe",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1484,6 +1671,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_flashbang": {
     id: "glorious_flashbang", name: "Glorious Flashbang",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Flashbang: Glorious_Flashbang: no article (missing); Glorious_Flashbang_(skin): no article (missing); glorious_Flashbang: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Flashbang",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1492,6 +1680,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_molotov": {
     id: "glorious_molotov", name: "Glorious Molotov",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Molotov: Glorious_Molotov: no article (missing); Glorious_Molotov_(skin): no article (missing); glorious_Molotov: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Molotov",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1500,6 +1689,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_smoke": {
     id: "glorious_smoke", name: "Glorious Smoke Grenade",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Smoke_Grenade: Glorious_Smoke_Grenade: no article (missing); Glorious_Smoke_Grenade_(skin): no article (missing); glorious_Smoke_Grenade: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Smoke Grenade",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1508,6 +1698,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_medkit": {
     id: "glorious_medkit", name: "Glorious Medkit",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Medkit: Glorious_Medkit: no article (missing); Glorious_Medkit_(skin): no article (missing); glorious_Medkit: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Medkit",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1516,6 +1707,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_jumpPad": {
     id: "glorious_jumpPad", name: "Glorious Jump Pad",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Jump_Pad: Glorious_Jump_Pad: no article (missing); Glorious_Jump_Pad_(skin): no article (missing); glorious_Jump_Pad: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Jump Pad",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1524,6 +1716,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_slingshot": {
     id: "glorious_slingshot", name: "Glorious Slingshot",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Slingshot: Glorious_Slingshot: no article (missing); Glorious_Slingshot_(skin): no article (missing); glorious_Slingshot: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Slingshot",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1532,6 +1725,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_wildcat": {
     id: "glorious_wildcat", name: "Glorious Wildcat",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Wildcat: Glorious_Wildcat: no article (missing); Glorious_Wildcat_(skin): no article (missing); glorious_Wildcat: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Wildcat",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1540,6 +1734,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_rpg": {
     id: "glorious_rpg", name: "Glorious RPG",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_RPG: Glorious_RPG: no article (missing); Glorious_RPG_(skin): no article (missing); glorious_RPG: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "RPG",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1548,6 +1743,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_shorty": {
     id: "glorious_shorty", name: "Glorious Shorty",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Shorty: Glorious_Shorty: no article (missing); Glorious_Shorty_(skin): no article (missing); glorious_Shorty: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Shorty",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1556,6 +1752,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_permafrost": {
     id: "glorious_permafrost", name: "Glorious Permafrost",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Permafrost: Glorious_Permafrost: no article (missing); Glorious_Permafrost_(skin): no article (missing); glorious_Permafrost: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Permafrost",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1564,6 +1761,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_daggers": {
     id: "glorious_daggers", name: "Glorious Daggers",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Daggers: Glorious_Daggers: no article (missing); Glorious_Daggers_(skin): no article (missing); glorious_Daggers: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Daggers",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1572,6 +1770,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_maul": {
     id: "glorious_maul", name: "Glorious Maul",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Maul: Glorious_Maul: no article (missing); Glorious_Maul_(skin): no article (missing); glorious_Maul: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Maul",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1580,6 +1779,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_gunblade": {
     id: "glorious_gunblade", name: "Glorious Gunblade",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Gunblade: Glorious_Gunblade: no article (missing); Glorious_Gunblade_(skin): no article (missing); glorious_Gunblade: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Gunblade",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1588,6 +1788,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_trowel": {
     id: "glorious_trowel", name: "Glorious Trowel",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Trowel: Glorious_Trowel: no article (missing); Glorious_Trowel_(skin): no article (missing); glorious_Trowel: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Trowel",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1596,6 +1797,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_grappler": {
     id: "glorious_grappler", name: "Glorious Grappler",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Grappler: Glorious_Grappler: no article (missing); Glorious_Grappler_(skin): no article (missing); glorious_Grappler: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Grappler",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1604,6 +1806,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_warper": {
     id: "glorious_warper", name: "Glorious Warper",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Warper: Glorious_Warper: no article (missing); Glorious_Warper_(skin): no article (missing); glorious_Warper: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Warper",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1612,6 +1815,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_warpstone": {
     id: "glorious_warpstone", name: "Glorious Warpstone",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Warpstone: Glorious_Warpstone: no article (missing); Glorious_Warpstone_(skin): no article (missing); glorious_Warpstone: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Warpstone",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1620,6 +1824,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_satchel": {
     id: "glorious_satchel", name: "Glorious Satchel",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Satchel: Glorious_Satchel: no article (missing); Glorious_Satchel_(skin): no article (missing); glorious_Satchel: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Satchel",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1628,6 +1833,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_tripmine": {
     id: "glorious_tripmine", name: "Glorious Subspace Tripmine",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Subspace_Tripmine: Glorious_Subspace_Tripmine: no article (missing); Glorious_Subspace_Tripmine_(skin): no article (missing); glorious_Subspace_Tripmine: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Subspace Tripmine",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1636,6 +1842,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_riotShield": {
     id: "glorious_riotShield", name: "Glorious Riot Shield",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Riot_Shield: Glorious_Riot_Shield: no article (missing); Glorious_Riot_Shield_(skin): no article (missing); glorious_Riot_Shield: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Riot Shield",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1644,6 +1851,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_warHorn": {
     id: "glorious_warHorn", name: "Glorious War Horn",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_War_Horn: Glorious_War_Horn: no article (missing); Glorious_War_Horn_(skin): no article (missing); glorious_War_Horn: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "War Horn",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1652,6 +1860,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_spray": {
     id: "glorious_spray", name: "Glorious Spray",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Spray: Glorious_Spray: no article (missing); Glorious_Spray_(skin): no article (missing); glorious_Spray: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Spray",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
@@ -1660,6 +1869,7 @@ export const RIVALS_SKINS: Record<string, RivalsSkinRow> = {
   "glorious_grenadeLauncher": {
     id: "glorious_grenadeLauncher", name: "Glorious Grenade Launcher",
     page: "https://robloxrivals.fandom.com/wiki/Skins", ownPage: false, listed: true,
+    articleCheck: "Per-skin page fetches through the wiki API on 2026-12-10, https://robloxrivals.fandom.com/wiki/Glorious_Grenade_Launcher: Glorious_Grenade_Launcher: no article (missing); Glorious_Grenade_Launcher_(skin): no article (missing); glorious_Grenade_Launcher: no article (missing).",
     publishedTier: "Glorious", publishedWeapon: "Grenade Launcher",
     publishedObtainment: "Purchased from the Shop|Ranked Shop", publishedEffects: "N/A",
     divergence: "No individual article: the name was checked against all 265 article titles on the wiki, and the Skins page lists the finish. Tier: the page publishes Glorious, while this repo stores Legendary in its own tier model. The difference is on the repo side. Effects: the page lists none. Obtainment: the page says “Purchased from the Shop|Ranked Shop”; this repo grants it through its own shop or pass (0 tickets), a divergence on the repo side.",
