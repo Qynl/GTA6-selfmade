@@ -130,6 +130,10 @@ export interface WeaponStats {
   healLongTime?: number;
   /** War Horn style use also tops up both guns. */
   refillGunsOnUse?: boolean;
+  /** War Horn: movement multiplier granted on use (page +25% = 1.25). */
+  speedBoost?: number;
+  /** War Horn: seconds the speed boost lasts (page 6.00 s). */
+  speedBoostTime?: number;
   keys: number;
   tier: 'Standard' | 'Prime' | 'Contraband';
   /** Close-range per-bullet (or per-pellet) body damage. */

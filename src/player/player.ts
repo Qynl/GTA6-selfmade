@@ -87,6 +87,9 @@ export class Player {
   /** Freeze Ray chill: seconds left and the movement multiplier. */
   slowT = 0;
   slowFactor = 1;
+  /** War Horn: seconds left and the speed multiplier. */
+  speedBoostT = 0;
+  speedBoostFactor = 1;
   /** Grappler pull: target, speed and time left. It ignores the speed cap. */
   private pullTarget = new THREE.Vector3();
   private pullSpeed = 0;
@@ -216,10 +219,19 @@ export class Player {
     this.slowFactor = Math.min(this.slowFactor, Math.max(0.2, factor));
   }
 
+  /** War Horn: run faster for a fixed time. A refresh keeps the stronger factor. */
+  applySpeedBoost(seconds: number, factor = 1.25): void {
+    if (!this.alive) return;
+    this.speedBoostT = Math.max(this.speedBoostT, Math.max(0, seconds));
+    this.speedBoostFactor = Math.max(this.speedBoostFactor, factor);
+  }
+
   clearStatus(): void {
     this.slowT = 0;
     this.slowFactor = 1;
     this.pullT = 0;
+    this.speedBoostT = 0;
+    this.speedBoostFactor = 1;
     this.blocking = false;
   }
 
@@ -237,7 +249,11 @@ export class Player {
     if (!this.alive) return;
     this.slowT = Math.max(0, this.slowT - dt);
     if (this.slowT <= 0) this.slowFactor = 1;
-    const chill = this.slowFactor;
+    if (this.speedBoostT > 0) {
+      this.speedBoostT = Math.max(0, this.speedBoostT - dt);
+      if (this.speedBoostT <= 0) this.speedBoostFactor = 1;
+    }
+    const pace = this.slowFactor * this.speedBoostFactor;
 
     this.slideCooldown = Math.max(0, this.slideCooldown - dt);
     this.sinceJump += dt;
@@ -394,14 +410,17 @@ export class Player {
         // walkSpeed until Shift is held. It used to be read nowhere, so the
         // toggle in Settings did nothing.
         const runSpeed = mods.autoSprint || input.sprint ? TUNING.sprintSpeed : TUNING.walkSpeed;
-        const target = (this.crouching ? TUNING.walkSpeed : runSpeed) * mods.moveMult * wishScale * chill;
-        this.accelerate(wx, wz, target, TUNING.groundAccel, dt);
+        const target = (this.crouching ? TUNING.walkSpeed : runSpeed) * mods.moveMult * wishScale * pace;
+        // A War Horn boost must raise the ground terminal speed, not only the
+        // target: friction caps the run at groundAccel/groundFriction, so the
+        // acceleration scales with the boost.
+        this.accelerate(wx, wz, target, TUNING.groundAccel * this.speedBoostFactor, dt);
       }
     } else if (this.sliding) {
       // Slide: one fixed burst on entry, then a linear drain back to run speed
       // over the slide. No ramp assist and no steering-only speed gain, so a
       // slide can never build up from the previous one.
-      const runTarget = TUNING.sprintSpeed * mods.moveMult * chill;
+      const runTarget = TUNING.sprintSpeed * mods.moveMult * pace;
       const drain = (this.slideEntrySpeed - runTarget) / Math.max(0.01, TUNING.slideDuration);
       const newSpeed = Math.max(0, this.speed - drain * dt);
       if (this.speed > 0.001) {
@@ -436,7 +455,7 @@ export class Player {
       const tuck = this.airCrouching;
       if (hasWish) {
         const cap = tuck ? TUNING.airCrouchWishCap : TUNING.airWishCap;
-        const wishSpeed = Math.min(cap, TUNING.sprintSpeed * mods.moveMult * chill);
+        const wishSpeed = Math.min(cap, TUNING.sprintSpeed * mods.moveMult * pace);
         const current = this.vel.x * wx + this.vel.z * wz;
         const add = wishSpeed - current;
         if (add > 0) {

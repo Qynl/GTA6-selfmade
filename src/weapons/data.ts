@@ -721,8 +721,8 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   warHorn: utility({
     id: 'warHorn', name: 'War Horn', slot: 'utility', keys: 30, tier: 'Standard',
-    damage: 0, damageFar: 0, fireDelay: 45, magSize: 1,
-    description: 'A rallying blast: 20 health and a full top-up for both guns.',
+    damage: 0, damageFar: 0, fireDelay: 45, magSize: 1, equipTime: 0.4,
+    description: 'A rallying blast: +25% run speed for you and your team for 6 s.',
   }),
   spray: ranged({
     id: 'spray', name: 'Spray', slot: 'secondary', keys: 5, tier: 'Standard',
@@ -814,6 +814,5 @@ WEAPONS.freezeRay.slowFactor = 0.45;
 WEAPONS.medkit.healAmount = 25;
 WEAPONS.medkit.healLong = 70;
 WEAPONS.medkit.healLongTime = 5.25;
-WEAPONS.warHorn.healAmount = 20;
-WEAPONS.warHorn.refillGunsOnUse = true;
-WEAPONS.warHorn.heal = true;
+WEAPONS.warHorn.speedBoost = 1.25;
+WEAPONS.warHorn.speedBoostTime = 6;

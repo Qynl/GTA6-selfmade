@@ -39,9 +39,10 @@ const TIMED = new Set(['hitscan', 'burn', 'projectile', 'melee', 'freeze']);
 
 /** Why a row has no trigger TTK: every empty row must say so. */
 function reasonFor(w, kind) {
+  if (w.speedBoost) return 'no damage to time: it grants a speed boost to the player';
   if (w.heal) {
     return w.id === 'warHorn'
-      ? 'no damage to time: it heals the player and refills both guns'
+      ? 'no damage to time: it grants a speed boost to the player'
       : 'no damage to time: it only heals the player';
   }
   if (w.id === 'flashbang') return 'no damage to time: the flash and shake have no health effect';

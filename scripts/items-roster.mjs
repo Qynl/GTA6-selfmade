@@ -154,6 +154,15 @@ for (const w of shipped) {
   if (row.publishedSatchelKnockback !== null && row.publishedSatchelKnockback !== w.satchelKnockback) {
     fails.push(`${w.id}.satchelKnockback: shipped ${w.satchelKnockback}, published ${row.publishedSatchelKnockback} (${row.page})`);
   }
+  if (row.publishedSpeedBoostPercent !== null && (w.speedBoost === undefined || Math.abs(w.speedBoost - (1 + row.publishedSpeedBoostPercent / 100)) > 1e-9)) {
+    fails.push(`${w.id}.speedBoost: shipped ${w.speedBoost}, published ${1 + row.publishedSpeedBoostPercent / 100} (speed_boost +${row.publishedSpeedBoostPercent}%) (${row.page})`);
+  }
+  if (row.publishedSpeedBoostPercent !== null && !/speed boost/i.test(row.fieldNote)) {
+    fails.push(`${w.id}.speedBoost: shipped ${w.speedBoost}, published +${row.publishedSpeedBoostPercent}%, source text missing from the row (${row.page})`);
+  }
+  if (row.publishedSpeedBoostTime !== null && row.publishedSpeedBoostTime !== w.speedBoostTime) {
+    fails.push(`${w.id}.speedBoostTime: shipped ${w.speedBoostTime} s, published ${row.publishedSpeedBoostTime} s (${row.page})`);
+  }
   if (row.publishedCooldown !== null && Number.isFinite(row.publishedCooldown) && row.publishedCooldown !== w.fireDelay) {
     fails.push(`${w.id}.cooldown: shipped ${w.fireDelay} s, published ${row.publishedCooldown} s, ${/cooldown/.test(row.fieldNote) ? 'note present' : 'no note'} (${row.page})`);
   }

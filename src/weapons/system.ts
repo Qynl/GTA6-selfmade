@@ -353,7 +353,7 @@ export class WeaponSystem {
     const util = WEAPONS[utilId];
     // The quick-use key must respect the charge count too: it used to be a
     // second, free path around the finite-utility fix.
-    const healOnly = utilId === 'medkit' || utilId === 'warHorn';
+    const healOnly = utilId === 'medkit';
     if (this.getAmmo(utilId).ammo <= 0 || (healOnly && this.deps.player.health >= TUNING.maxHealth)) {
       this.deps.audio.dryFire();
       return;
@@ -427,9 +427,18 @@ export class WeaponSystem {
       this.onAction?.('grenade');
       return true;
     }
+    if (w.speedBoost) {
+      // War Horn: the page's global run buff. The sim has no teammates, so the
+      // player's whole team is the local player; enemies are never boosted.
+      this.deps.player.applySpeedBoost(w.speedBoostTime ?? 6, w.speedBoost ?? 1.25);
+      charge.ammo -= 1;
+      this.cooldown = w.fireDelay;
+      this.deps.audio.reloadDone(w.id);
+      this.onAction?.('grenade');
+      return true;
+    }
     if (w.heal) {
-      // Support gear is used in place instead of thrown. The war horn heals
-      // and tops up both guns.
+      // Support gear is used in place instead of thrown. The medkit heals.
       const before = this.deps.player.health;
       const amount = w.healAmount ?? 0;
       this.deps.player.heal(amount);

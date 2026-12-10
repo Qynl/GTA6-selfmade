@@ -940,7 +940,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
   },
   "warHorn": {
     id: "warHorn", name: "War Horn", slot: "utility",
-    kind: "support", rigDistance: 4,
+    kind: "gear", rigDistance: 4,
     damage: 0, damageFar: 0,
     falloffStart: 14, falloffEnd: 50, critMult: 1,
     fireDelay: 45, reloadTime: 0,
@@ -955,7 +955,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     hitsToKillHead: null,
     ttkBodyMs: null,
     ttkHeadMs: null,
-    ttkNote: "no damage to time: it heals the player and refills both guns",
+    ttkNote: "no damage to time: it grants a 25% speed boost to the player for 6 s",
   },
   "spray": {
     id: "spray", name: "Spray", slot: "secondary",
