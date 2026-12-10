@@ -1124,6 +1124,8 @@ export class WeaponSystem {
     this.deps.audio.explosion();
     this.onShake?.(0.9);
     const center = pos.clone();
+    // An external blast inside a charge's radius triggers it (page ability).
+    this.triggerSatchels(center, radius);
     for (const bot of this.deps.bots.bots) {
       if (!bot.alive) continue;
       const to = _v1.set(bot.pos.x, bot.pos.y + 1.0, bot.pos.z).sub(center);
@@ -1394,10 +1396,15 @@ export class WeaponSystem {
         if (remote && g.fuse > 0 && remote.distanceToSquared(g.pos) < 2.6 * 2.6) g.fuse = 0;
       }
       if (g.fuse <= 0) {
-        this.detonate(g);
-        g.alive = false;
-        this.deps.scene.remove(g.mesh);
-        (g.mesh.material as THREE.Material).dispose();
+        if (g.weapon.id === 'satchel') {
+          // A lifetime end is a normal detonation, so it chains neighbours too.
+          this.detonateSatchels(g);
+        } else {
+          this.detonate(g);
+          g.alive = false;
+          this.deps.scene.remove(g.mesh);
+          (g.mesh.material as THREE.Material).dispose();
+        }
       }
     }
     this.grenades = this.grenades.filter((g) => g.alive);
@@ -1462,6 +1469,14 @@ export class WeaponSystem {
       bestT = t;
     }
     return best;
+  }
+
+  /** Any external blast inside a charge's radius triggers that charge. */
+  private triggerSatchels(center: THREE.Vector3, radius: number): void {
+    const hit = this.grenades.filter(
+      (g) => g.alive && g.weapon.id === 'satchel' && g.pos.distanceTo(center) <= radius,
+    );
+    for (const g of hit) this.detonateSatchels(g);
   }
 
   /**

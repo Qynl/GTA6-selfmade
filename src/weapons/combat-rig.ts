@@ -72,7 +72,7 @@ export interface CombatRig {
    * real detonation code resolves a blast at a known distance. Returns false
    * when nothing is in the air.
    */
-  detonateAt(x: number, y: number, z: number, fuse?: number): boolean;
+  detonateAt(x: number, y: number, z: number, fuse?: number, stuck?: boolean): boolean;
   portalCount(): number;
   setPortals(points: Array<[number, number, number]>): void;
   placePlayer(x: number, y: number, z: number): void;
@@ -83,6 +83,7 @@ interface RigGrenadeInternal {
   vel: THREE.Vector3;
   fuse: number;
   alive: boolean;
+  stuck?: boolean;
 }
 
 const neutral = (): InputSnapshot => ({
@@ -130,11 +131,12 @@ export function throwAndDetonate(
   y: number,
   z: number,
   fuse = 0,
+  stuck = false,
 ): boolean {
   const before = rig.system.snapshot().ammo;
   rig.step(TUNING.fixedStep);
   if (!(rig.system.snapshot().ammo < before)) return false;
-  return rig.detonateAt(x, y, z, fuse);
+  return rig.detonateAt(x, y, z, fuse, stuck);
 }
 
 /**
@@ -143,10 +145,10 @@ export function throwAndDetonate(
  * moves the blast sideways from the chest, so the distance curve is measured
  * too, not only the point-blank core.
  */
-export function measureThrowHit(id: WeaponId, offset = 0): number | null {
+export function measureThrowHit(id: WeaponId, offset = 0, stuck = false): number | null {
   const rig = createCombatRig(id, { distance: rigDistanceFor(id), hp: 5000, playerHealth: 50 });
   const point = [rig.bot.pos.x - offset, rig.bot.pos.y + 1.0, rig.bot.pos.z];
-  if (!throwAndDetonate(rig, point[0], point[1], point[2])) return null;
+  if (!throwAndDetonate(rig, point[0], point[1], point[2], 0, stuck)) return null;
   for (let i = 0; i < 4; i++) rig.step(TUNING.fixedStep, { fire: false, firePressed: false });
   const dealt = 5000 - rig.bot.hp;
   return dealt > 0 ? Number(dealt.toFixed(4)) : null;
@@ -159,10 +161,11 @@ export function measureThrowHit(id: WeaponId, offset = 0): number | null {
 export function measureThrowKill(
   id: WeaponId,
   hp: number = TUNING.maxHealth,
+  stuck = false,
 ): { hits: number; killedAt: number | null } {
   const rig = createCombatRig(id, { distance: rigDistanceFor(id), hp, playerHealth: 50 });
   while (rig.bot.alive && rig.time < 200) {
-    throwAndDetonate(rig, rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z);
+    throwAndDetonate(rig, rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z, 0, stuck);
   }
   return { hits: rig.bot.hits, killedAt: rig.bot.alive ? null : rig.time };
 }
@@ -305,7 +308,7 @@ export function createCombatRig(id: WeaponId, opts: RigOptions = {}): CombatRig 
       while (bot.alive && time - start < maxSeconds) rig.step(dt);
       return { hits: bot.hits, killedAt: bot.alive ? null : time - start };
     },
-    detonateAt(x: number, y: number, z: number, fuse = 0): boolean {
+    detonateAt(x: number, y: number, z: number, fuse = 0, stuck = false): boolean {
       const internals = system as unknown as { grenades?: RigGrenadeInternal[] };
       if (!Array.isArray(internals.grenades)) {
         throw new Error('rig: the WeaponSystem grenade list moved or changed shape');
@@ -316,6 +319,7 @@ export function createCombatRig(id: WeaponId, opts: RigOptions = {}): CombatRig 
       g.pos.set(x, y, z);
       g.vel.set(0, 0, 0);
       g.fuse = fuse;
+      g.stuck = stuck;
       return true;
     },
     portalCount(): number {

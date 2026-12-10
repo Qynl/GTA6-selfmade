@@ -47,6 +47,10 @@ export interface CombatReferenceEntry {
   blastHit: number | null;
   /** The same blast 1 m from the chest, freezing the distance curve. */
   blastHit1m: number | null;
+  /** Satchel only: the surface-bound critical blast and its measured kill. */
+  blastHitStuck?: number | null;
+  stuckHitsToKill?: number | null;
+  ttkStuckMs?: number | null;
   maxSingleHit: number;
   unclampedMaxSingleHit: number;
   hitsToKillBody: number | null;
@@ -886,6 +890,9 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
     perTriggerBody: 25, perTriggerHead: null,
     blastHit: 24.9949,
     blastHit1m: 20.1637,
+    blastHitStuck: 49.9898,
+    stuckHitsToKill: 3,
+    ttkStuckMs: 1015.625,
     maxSingleHit: 25, unclampedMaxSingleHit: 25,
     hitsToKillBody: 4,
     hitsToKillHead: null,

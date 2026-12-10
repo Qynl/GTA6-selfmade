@@ -362,6 +362,25 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   ok(`${id}: TTK`, `body ${ref.ttkBodyMs} ms, head ${ref.ttkHeadMs} ms`);
 }
 
+/* 7b. Satchel critical charge: the surface-bound blast is measured too.      */
+{
+  const ref = COMBAT_REFERENCE.satchel;
+  const hit = measureThrowHit('satchel', 0, true);
+  const kill = measureThrowKill('satchel', HP, true);
+  const ms = kill.killedAt === null ? null : Number((kill.killedAt * 1000).toFixed(3));
+  if (hit === null || typeof ref.blastHitStuck !== 'number' || !near(hit, ref.blastHitStuck, 1e-3)) {
+    bad('satchel: stuck blast', `real code dealt ${hit}, reference ${ref.blastHitStuck}`);
+  } else if (!(hit > (ref.blastHit ?? 0))) {
+    bad('satchel: stuck blast', `stuck ${hit} is not above the airborne ${ref.blastHit}`);
+  } else if (kill.hits !== ref.stuckHitsToKill) {
+    bad('satchel: stuck hits to kill', `real detonation ${kill.hits}, model ${ref.stuckHitsToKill}`);
+  } else if (ms !== ref.ttkStuckMs) {
+    bad('satchel: stuck TTK', `${ms} ms, reference ${ref.ttkStuckMs} ms`);
+  } else {
+    ok('satchel: stuck crit', `${hit} at the chest, ${kill.hits} hits, ${ms} ms`);
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* 8. No silent gaps: every damaging weapon has a measured TTK, and every    */
 /*    empty row says why.                                                    */

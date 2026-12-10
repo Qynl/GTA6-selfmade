@@ -254,7 +254,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
   "satchel": {
     id: "satchel", name: "Satchel",
     page: "https://robloxrivals.fandom.com/wiki/Satchel", ownArticle: true,
-    articleCheck: "article: Satchel (5303 bytes of wikitext)",
+    articleCheck: "article: Satchel (5327 bytes of wikitext)",
     queries: ["exact title read: Satchel"],
     publishedCost: "35 {{Key", publishedKeys: 35, shippedKeys: 35, currency: "keys",
     publishedDamage: 25,
@@ -271,7 +271,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     publishedMoveMult: 1, publishedDoubleJump: false,
     publishedSatchelRadiusStuds: 12, publishedSatchelCritDamage: 50, publishedSatchelLife: 90, publishedSatchelKnockback: 1.5,
     publishedCooldown: 0.5, publishedAmmo: 3, fieldNote: "Explosion 25, critical damage 50 on a surface-bound charge, radius 12 studs, ammo 3, cooldown 0.50 s, equip 0.00 s, move speed Normal, thrown lifetime 90 s (1 min 30 s). Update 10: launch damage 50 -> 20, no sticking to unshielded teammates, wall charges crit, knockback 125% -> 150%. Update 11: damage 20 -> 25, crit 40 -> 50. Manual detonation is bound to right-click; a bullet or another blast also triggers a charge (repo key choice).",
-    divergence: "Cost matches the page's infobox: 35 {{Key (no other price is documented). Explosion damage and radius, critical damage, ammo, cooldown, equip time, move speed, lifetime and knockback are adopted. The page publishes no fuse: a satchel arms on the surface it sticks to and waits for manual detonation, a bullet, another blast, or its 90 s lifetime. Riot Shield sticking is not modelled because bots carry no shield.",
+    divergence: "Cost matches the page's infobox: 35 {{Key (no other price is documented). Explosion damage and radius, critical damage, ammo, cooldown, equip time, move speed, lifetime and knockback are adopted; the 150% knockback scales the thrower's own launch because this repo applies no shove to targets. The page publishes no fuse: a satchel arms on the surface it sticks to and waits for manual detonation, a bullet, another blast, or its 90 s lifetime. Riot Shield sticking is not modelled because bots carry no shield.",
   },
   "tripmine": {
     id: "tripmine", name: "Subspace Tripmine",
