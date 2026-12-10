@@ -30,6 +30,12 @@ for (const w of shipped) {
     fails.push(`${w.id}.cost: shipped ${w.keys} keys, published ${row.publishedKeys} keys, divergence not stated (${row.page})`);
   }
   if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
+  if (row.publishedCooldown !== null && Number.isFinite(row.publishedCooldown) && row.publishedCooldown !== w.fireDelay) {
+    fails.push(`${w.id}.cooldown: shipped ${w.fireDelay} s, published ${row.publishedCooldown} s, ${/cooldown/.test(row.fieldNote) ? 'note present' : 'no note'} (${row.page})`);
+  }
+  if (row.publishedAmmo !== null && Number.isFinite(row.publishedAmmo) && row.publishedAmmo !== w.magSize) {
+    fails.push(`${w.id}.ammo: shipped ${w.magSize}, published ${row.publishedAmmo}, ${/ammo|charges/.test(row.fieldNote) ? 'note present' : 'no note'} (${row.page})`);
+  }
 }
 if (fails.length) { console.error(`ITEMS FAIL (${fails.length})`); for (const f of fails) console.error(' - ' + f); process.exit(1); }
 console.log(`ITEMS OK: ${shipped.length} shipped utility items joined to ${Object.keys(RIVALS_ITEMS).length} RIVALS rows, each with a page URL, a fetch result and a cost reconciliation`);

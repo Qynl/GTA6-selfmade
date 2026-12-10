@@ -517,7 +517,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   freezeRay: ranged({
     id: 'freezeRay', name: 'Freeze Ray', slot: 'utility', keys: 45, tier: 'Standard',
     damage: 0, damageFar: 0, falloffStart: 12, falloffEnd: 40,
-    critMult: 1.2, fireDelay: 0.085, auto: true,
+    critMult: 1.2, fireDelay: 0.5, auto: true,
     magSize: 1, reserve: 0, reloadTime: 0,
     spread: 0.02, adsSpread: 0.005, adsFov: 74, moveMult: 1,
     recoil: 0.2, recovery: 11.5,
@@ -590,7 +590,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   smoke: utility({
     id: 'smoke', name: 'Smoke Grenade', slot: 'utility', keys: 10, tier: 'Standard',
-    damage: 0, damageFar: 0, fireDelay: 0.9, magSize: 2,
+    damage: 0, damageFar: 0, fireDelay: 0.5, magSize: 3,
     description: 'A thick cloud that cuts every sightline through the lane.',
   }),
   medkit: utility({

@@ -14,6 +14,9 @@ export interface RivalsItemRow {
   publishedKeys: number | null;
   shippedKeys: number;
   currency: string;
+  publishedCooldown: number | null;
+  publishedAmmo: number | null;
+  fieldNote: string;
   divergence: string;
 }
 
@@ -24,6 +27,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Grenade (5260 bytes of wikitext)",
     queries: ["exact title read: Grenade"],
     publishedCost: "Free (0 {{Key", publishedKeys: 0, shippedKeys: 0, currency: "keys",
+    publishedCooldown: null, publishedAmmo: null, fieldNote: "explosion 75, equip 0.50 s",
     divergence: "Cost matches the page's infobox: Free (0 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "freezeRay": {
@@ -32,6 +36,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Freeze Ray (5834 bytes of wikitext)",
     queries: ["exact title read: Freeze Ray"],
     publishedCost: "45 {{Key", publishedKeys: 45, shippedKeys: 45, currency: "keys",
+    publishedCooldown: 0.5, publishedAmmo: 1, fieldNote: "shoot cooldown newest 0.5 s (0.25 -> 0.5), max ammo newest 1 (2 -> 1)",
     divergence: "Cost matches the page's infobox: 45 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "flashbang": {
@@ -40,6 +45,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Flashbang (6281 bytes of wikitext)",
     queries: ["exact title read: Flashbang"],
     publishedCost: "15 {{Key", publishedKeys: 15, shippedKeys: 15, currency: "keys",
+    publishedCooldown: 0.5, publishedAmmo: 2, fieldNote: "cooldown 0.50 s, ammo 2, blind 3 s",
     divergence: "Cost matches the page's infobox: 15 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "molotov": {
@@ -48,6 +54,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Molotov (5215 bytes of wikitext)",
     queries: ["exact title read: Molotov"],
     publishedCost: "25 {{Key", publishedKeys: 25, shippedKeys: 25, currency: "keys",
+    publishedCooldown: null, publishedAmmo: null, fieldNote: "fire 7 s, 25 damage per second",
     divergence: "Cost matches the page's infobox: 25 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "smoke": {
@@ -56,6 +63,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Smoke Grenade (6475 bytes of wikitext)",
     queries: ["exact title read: Smoke Grenade"],
     publishedCost: "10 {{Key", publishedKeys: 10, shippedKeys: 10, currency: "keys",
+    publishedCooldown: 0.5, publishedAmmo: 3, fieldNote: "cooldown 0.50 s, newest max charges 3, cloud 15 s",
     divergence: "Cost matches the page's infobox: 10 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "medkit": {
@@ -64,6 +72,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Medkit (5625 bytes of wikitext)",
     queries: ["exact title read: Medkit"],
     publishedCost: "300 {{Key", publishedKeys: 300, shippedKeys: 300, currency: "keys",
+    publishedCooldown: 90, publishedAmmo: 1, fieldNote: "cooldown 90 s, quick heal newest 25, long heal 70",
     divergence: "Cost matches the page's infobox: 300 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "jumpPad": {
@@ -72,6 +81,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Jump Pad (3712 bytes of wikitext)",
     queries: ["exact title read: Jump Pad"],
     publishedCost: "9 {{Jump_Shards", publishedKeys: 9, shippedKeys: 30, currency: "jump shards",
+    publishedCooldown: 0.5, publishedAmmo: 3, fieldNote: "cooldown 0.50 s, ammo 3, lifetime 90 s",
     divergence: "Currency mismatch: the page's infobox prices it at 9 {{Jump_Shards, not keys; this repo charges 30 keys. Documented as a currency mismatch, not forced to equal. Other fields are this repo's tuning.",
   },
   "grappler": {
@@ -80,6 +90,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Grappler (4226 bytes of wikitext)",
     queries: ["exact title read: Grappler"],
     publishedCost: "575{{Key", publishedKeys: 575, shippedKeys: 575, currency: "keys",
+    publishedCooldown: 8, publishedAmmo: null, fieldNote: "cooldown 8 s, miss 1 s",
     divergence: "Cost matches the page's infobox: 575{{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "warpstone": {
@@ -88,6 +99,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Warpstone (4482 bytes of wikitext)",
     queries: ["exact title read: Warpstone"],
     publishedCost: "400 {{Key", publishedKeys: 400, shippedKeys: 400, currency: "keys",
+    publishedCooldown: 30, publishedAmmo: null, fieldNote: "cooldown 30 s",
     divergence: "Cost matches the page's infobox: 400 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "satchel": {
@@ -96,6 +108,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Satchel (5303 bytes of wikitext)",
     queries: ["exact title read: Satchel"],
     publishedCost: "35 {{Key", publishedKeys: 35, shippedKeys: 35, currency: "keys",
+    publishedCooldown: null, publishedAmmo: null, fieldNote: "explosion 25, radius 12",
     divergence: "Cost matches the page's infobox: 35 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "tripmine": {
@@ -104,6 +117,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: Subspace Tripmine (5827 bytes of wikitext)",
     queries: ["exact title read: Subspace Tripmine"],
     publishedCost: "250 {{Key", publishedKeys: 250, shippedKeys: 250, currency: "keys",
+    publishedCooldown: 0.5, publishedAmmo: 2, fieldNote: "cooldown 0.50 s, ammo 2, explosion 150, lifetime 60 s",
     divergence: "Cost matches the page's infobox: 250 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "warHorn": {
@@ -112,6 +126,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     articleCheck: "article: War Horn (4236 bytes of wikitext)",
     queries: ["exact title read: War Horn"],
     publishedCost: "30 {{Key", publishedKeys: 30, shippedKeys: 30, currency: "keys",
+    publishedCooldown: null, publishedAmmo: null, fieldNote: "",
     divergence: "Cost matches the page's infobox: 30 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
 };
