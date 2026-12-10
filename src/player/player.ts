@@ -488,19 +488,31 @@ export class Player {
     const wantedLen = Math.hypot(wantedX, wantedZ);
     const movedLen = Math.hypot(movedX, movedZ);
     if (this.onGround && wantedLen > 0.001 && movedLen < wantedLen - 0.0015) {
+      // The capsule stops a radius short of a ledge, so a probe under its own
+      // centre never sees the step. Lift, then look just past the front edge
+      // first, and only then at this frame's own advance.
+      const dirX = wantedX / wantedLen;
+      const dirZ = wantedZ / wantedLen;
       const stepPos = _step.copy(this.pos);
       stepPos.y += TUNING.stepHeight;
-      if (!this.world.overlaps(stepPos, height, radius)) {
-        stepPos.x = prevX + wantedX;
-        stepPos.z = prevZ + wantedZ;
-        if (!this.world.overlaps(stepPos, height, radius)) {
-          // Drop back down onto the step surface.
-          const ground = this.world.groundHit(stepPos, radius, TUNING.stepHeight + 0.12);
-          if (ground && ground.normal.y > 0.5) {
-            stepPos.y = ground.point.y + 0.002;
-            this.pos.copy(stepPos);
-          }
-        }
+      const maxStepUp = this.pos.y + TUNING.stepHeight + 0.03;
+      const probes: Array<[number, number, boolean]> = [
+        [this.pos.x + dirX * radius, this.pos.z + dirZ * radius, true],
+        [prevX + wantedX, prevZ + wantedZ, false],
+      ];
+      for (const [tx, tz, requireRise] of probes) {
+        stepPos.x = tx;
+        stepPos.z = tz;
+        if (this.world.overlaps(stepPos, height, radius)) continue;
+        // Drop back down onto the step surface.
+        const ground = this.world.groundHit(stepPos, radius, TUNING.stepHeight + 0.12);
+        if (!ground || ground.normal.y <= 0.5 || ground.point.y > maxStepUp) continue;
+        // The front-edge probe only moves the capsule when it really climbs;
+        // otherwise the old one-frame advance is the fallback.
+        if (requireRise && ground.point.y <= this.pos.y + 0.02) continue;
+        stepPos.y = ground.point.y + 0.002;
+        this.pos.copy(stepPos);
+        break;
       }
     }
 
