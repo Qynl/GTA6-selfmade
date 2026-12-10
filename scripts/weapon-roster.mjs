@@ -83,6 +83,20 @@ for (const id of ids) {
 const { RIVALS_WEAPONS, STUDS_TO_METRES } = await import('/tmp/rivals-ref.mjs');
 let compared = 0;
 let unpublished = 0;
+// Every weapon must have one row, and every melee row must carry its ability
+// numbers or the stated divergence: nothing may be silently missing.
+const referenceRows = Object.keys(RIVALS_WEAPONS).length;
+if (referenceRows !== ids.length) {
+  fails.push(`RIVALS reference has ${referenceRows} rows, expected ${ids.length}: every weapon needs one`);
+}
+for (const id of ids) {
+  if (!(id in RIVALS_WEAPONS)) fails.push(`weapon ${id} has no RIVALS reference row`);
+}
+for (const [id, row] of Object.entries(RIVALS_WEAPONS)) {
+  if (row.slot === 'melee' && (!row.abilities || row.abilities.length < 20)) {
+    fails.push(`${id}: a melee row must record its published ability numbers or their divergence`);
+  }
+}
 for (const [id, row] of Object.entries(RIVALS_WEAPONS)) {
   const w = W[id];
   if (!w) {
