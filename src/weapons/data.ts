@@ -596,7 +596,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   medkit: utility({
     id: 'medkit', name: 'Medkit', slot: 'utility', keys: 300, tier: 'Prime',
     damage: 0, damageFar: 0, fireDelay: 90, magSize: 1,
-    description: 'Instant 25 health. One per life — use it behind cover.',
+    description: 'Instant 25 health, then 70 over 5.25 s. One per life.',
   }),
   jumpPad: utility({
     id: 'jumpPad', name: 'Jump Pad', slot: 'utility', keys: 30, tier: 'Standard',
@@ -793,6 +793,8 @@ for (const id of THROWERS) WEAPONS[id].throw = true;
 WEAPONS.freezeRay.slowTime = 2;
 WEAPONS.freezeRay.slowFactor = 0.45;
 WEAPONS.medkit.healAmount = 25;
+WEAPONS.medkit.healLong = 70;
+WEAPONS.medkit.healLongTime = 5.25;
 WEAPONS.warHorn.healAmount = 20;
 WEAPONS.warHorn.refillGunsOnUse = true;
 WEAPONS.warHorn.heal = true;

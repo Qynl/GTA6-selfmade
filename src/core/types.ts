@@ -79,6 +79,9 @@ export interface WeaponStats {
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;
+  /** Long heal applied over time (Medkit). */
+  healLong?: number;
+  healLongTime?: number;
   /** War Horn style use also tops up both guns. */
   refillGunsOnUse?: boolean;
   keys: number;

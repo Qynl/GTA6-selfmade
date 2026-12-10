@@ -386,6 +386,10 @@ export class WeaponSystem {
       const before = this.deps.player.health;
       const amount = w.healAmount ?? 0;
       this.deps.player.heal(amount);
+      if (w.healLong && w.healLongTime) {
+        this.healPool += w.healLong;
+        this.healPoolRate = w.healLong / w.healLongTime;
+      }
       const gunsTopUp = !!w.refillGunsOnUse && !this.gunsFull();
       if (gunsTopUp) this.refillGuns();
       if (this.deps.player.health > before || gunsTopUp) {
@@ -562,6 +566,7 @@ export class WeaponSystem {
     this.updateProjectiles(dt);
     this.updateFlames(dt);
     this.updateBurns();
+    this.updateHealPool(dt);
     this.checkPortals();
     this.updatePuffs(dt);
 
@@ -1405,6 +1410,16 @@ export class WeaponSystem {
       return;
     }
     this.burns.set(bot.id, { until: this.elapsed + 2, next: this.elapsed + 0.5, weapon: w });
+  }
+
+  /** Medkit long heal: 70 health over 5.25 s, applied in real time. */
+  private healPool = 0;
+  private healPoolRate = 0;
+  private updateHealPool(dt: number): void {
+    if (this.healPool <= 0) return;
+    const step = Math.min(this.healPool, this.healPoolRate * dt);
+    this.healPool -= step;
+    this.deps.player.heal(step);
   }
 
   private updateBurns(): void {
