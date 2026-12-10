@@ -97,7 +97,7 @@ export const MOVEMENT_WEAPON_REFERENCE: Record<string, MovementWeaponEntry> = {
   "maul": { moveMult: 1, doubleJump: false, airDash: false },
   "gunblade": { moveMult: 1.04, doubleJump: false, airDash: false },
   "trowel": { moveMult: 1.12, doubleJump: false, airDash: false },
-  "grappler": { moveMult: 1, doubleJump: false, airDash: false },
+  "grappler": { moveMult: 0.9, doubleJump: true, airDash: false },
   "warper": { moveMult: 1, doubleJump: false, airDash: false },
   "warpstone": { moveMult: 1, doubleJump: false, airDash: false },
   "satchel": { moveMult: 1, doubleJump: false, airDash: false },

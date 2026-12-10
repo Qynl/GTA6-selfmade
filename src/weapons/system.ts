@@ -81,6 +81,15 @@ interface Grenade {
   weapon: WeaponStats;
 }
 
+/** A Grappler hook in flight: it arrives, then pulls the wall point or enemy. */
+interface GrappleHook {
+  /** Elapsed time when the hook reaches its target. */
+  at: number;
+  point: THREE.Vector3;
+  bot: BotEntity | null;
+  weapon: WeaponStats;
+}
+
 /** A slow round that actually travels: arrows, bolts, paint, rockets, flares. */
 interface Projectile {
   mesh: THREE.Mesh;
@@ -123,6 +132,8 @@ export class WeaponSystem {
   private grenades: Grenade[] = [];
   /** Placed Jump Pads: launch zone for any player, until the page lifetime. */
   private pads: { pos: THREE.Vector3; until: number; next: number }[] = [];
+  /** Grappler hooks that have not reached their target yet. */
+  private grapples: GrappleHook[] = [];
   private projectiles: Projectile[] = [];
   private projectileGeo = new Map<string, THREE.BufferGeometry>();
   private projectileMats = new Map<string, THREE.MeshStandardMaterial>();
@@ -301,7 +312,7 @@ export class WeaponSystem {
       this.equipped = w.id;
       // Melee is intentionally snappy so quick-melee combos still work.
       // Heavier guns (lower moveMult) take longer to raise.
-      this.equipT = w.slot === 'melee' ? 0.22 : 0.46 + (1 - w.moveMult) * 0.9;
+      this.equipT = w.equipTime ?? (w.slot === 'melee' ? 0.22 : 0.46 + (1 - w.moveMult) * 0.9);
       this.adsT = 0;
       this.scoped = false;
       this.deps.viewmodel.setWeapon(w.id);
@@ -369,12 +380,37 @@ export class WeaponSystem {
       this.cooldown = 0.35;
       return false;
     }
-    if (w.id === 'jumpPad' || w.id === 'grappler' || w.id === 'warper') {
+    if (w.id === 'grappler') {
+      // The Grappler fires a real hook. It travels at the page's hook speed,
+      // then yanks the player to the wall or drags a hooked enemy in.
+      const player = this.deps.player;
+      const eye = player.eye(_v1);
+      const dir = player.aimDirection(_v2);
+      const range = w.grappleRange ?? 28;
+      const wall = this.deps.world.raycast(eye, dir, range);
+      const botHit = this.deps.bots.raycast(eye, dir, wall ? wall.dist : range);
+      if (!wall && !botHit) {
+        // The page gives a miss its own short cooldown. A miss spends no charge.
+        this.cooldown = w.grappleMissCooldown ?? 1;
+        this.deps.audio.dryFire();
+        return false;
+      }
+      const point = (botHit ? botHit.point : wall!.point).clone();
+      const flight = point.distanceTo(eye) / Math.max(1, w.grappleSpeed ?? 35.84);
+      this.grapples.push({ at: this.elapsed + flight, point, bot: botHit ? botHit.bot : null, weapon: w });
+      this.deps.effects.tracer(eye, point, 0x67e8f9, 0.035);
+      charge.ammo -= 1;
+      this.cooldown = w.fireDelay;
+      this.deps.audio.jump();
+      this.onAction?.('grenade');
+      return true;
+    }
+    if (w.id === 'jumpPad' || w.id === 'warper') {
       // Movement gear: an instant shove toward wherever you aim. The jump pad
-      // goes up, the grappler pulls hard, the warper is a short flat blink.
+      // goes up, the warper is a short flat blink.
       const dir = this.deps.player.aimDirection(_v2);
-      const forward = w.id === 'jumpPad' ? 6.4 : w.id === 'grappler' ? 9.5 : 8.0;
-      const up = w.id === 'jumpPad' ? 13.2 : w.id === 'grappler' ? 10.5 : 4.2;
+      const forward = w.id === 'jumpPad' ? 6.4 : 8.0;
+      const up = w.id === 'jumpPad' ? 13.2 : 4.2;
       if (w.id === 'jumpPad') {
         this.pads.push({
           pos: this.deps.player.pos.clone(),
@@ -582,6 +618,7 @@ export class WeaponSystem {
     this.checkPortals();
     this.updatePuffs(dt);
     this.updatePads();
+    this.updateGrapples();
 
     // --- viewmodel --------------------------------------------------------
     this.deps.viewmodel.update(dt, this.viewstate());
@@ -1336,6 +1373,32 @@ export class WeaponSystem {
       }
     }
     this.grenades = this.grenades.filter((g) => g.alive);
+  }
+
+  /** Resolve Grappler hooks that have reached their target. */
+  private updateGrapples(): void {
+    if (this.grapples.length === 0) return;
+    const due = this.grapples.filter((g) => this.elapsed >= g.at);
+    this.grapples = this.grapples.filter((g) => this.elapsed < g.at);
+    for (const hook of due) {
+      const w = hook.weapon;
+      if (hook.bot) {
+        if (!hook.bot.alive) continue;
+        // Drag the enemy to the player at the page's enemy pull speed, then
+        // hold it for the page's stun. The pull stops short of the player.
+        this.deps.bots.applyPull(hook.bot, this.deps.player.pos, w.grappleEnemyPull ?? 28, 1.4);
+        this.deps.bots.applySlow(hook.bot, w.grappleStun ?? 0.8, 0);
+        continue;
+      }
+      const eye = this.deps.player.eye(_v1);
+      const dir = _v2.copy(hook.point).sub(eye);
+      const dist = dir.length();
+      if (dist < 0.01) continue;
+      dir.multiplyScalar((w.grapplePull ?? 28) / dist);
+      this.deps.player.addImpulse(dir);
+      this.deps.audio.jump();
+      this.onAction?.('grenade');
+    }
   }
 
   /** Placed Jump Pads launch anyone who steps on them for their lifetime. */

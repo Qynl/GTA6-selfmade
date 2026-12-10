@@ -100,6 +100,20 @@ export interface WeaponStats {
   fireTick?: number;
   /** Jump Pad lifetime in seconds (page infobox). */
   padLifetime?: number;
+  /** Grappler hook range in metres (page hook_range in studs, x0.28). */
+  grappleRange?: number;
+  /** Grappler hook travel speed in metres/second (page hook_speed, x0.28). */
+  grappleSpeed?: number;
+  /** Grappler wall pull speed in metres/second (page pull_speed, x0.28). */
+  grapplePull?: number;
+  /** Grappler enemy pull speed in metres/second (page enemy_pull_speed, x0.28). */
+  grappleEnemyPull?: number;
+  /** Grappler stun applied to a hooked enemy, in seconds. */
+  grappleStun?: number;
+  /** Grappler cooldown after a hook that hits nothing, in seconds. */
+  grappleMissCooldown?: number;
+  /** Per-weapon equip time in seconds; absent uses the move-speed formula. */
+  equipTime?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;
@@ -370,6 +384,8 @@ export interface BotManagerAPI {
   damage(bot: BotEntity, amount: number, head: boolean): boolean;
   /** Freeze Ray chill: slow the bot's movement for a short time. */
   applySlow(bot: BotEntity, seconds: number, factor: number): void;
+  /** Grappler yank: drag a hooked bot toward a point at a fixed speed. */
+  applyPull(bot: BotEntity, from: THREE.Vector3, speed: number, stopDist?: number): void;
   reset(): void;
   setEnabled(on: boolean): void;
   setDifficulty(level: number): void;

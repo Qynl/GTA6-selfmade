@@ -293,6 +293,11 @@ interface Unit {
   /** Freeze Ray chill time left, in seconds. */
   slowT?: number;
   slowFactor?: number;
+  /** Grappler drag anchor, speed, stop distance and time left. */
+  pullFrom: THREE.Vector3;
+  pullSpeed: number;
+  pullStop: number;
+  pullT: number;
   respawnT: number;
   phase: number;
   squash: number;
@@ -581,6 +586,10 @@ export class BotManager implements BotManagerAPI {
       canSee: false,
       seenAgo: 99,
       hurtT: 0,
+      pullFrom: new THREE.Vector3(),
+      pullSpeed: 0,
+      pullStop: 1.4,
+      pullT: 0,
       respawnT: 0,
       phase: Math.random() * Math.PI * 2,
       squash: 0,
@@ -619,9 +628,10 @@ export class BotManager implements BotManagerAPI {
     unit.e.deadT = 0;
     unit.e.hitFlash = 0;
     unit.e.aggro = false;
-    // A respawn must not inherit a chill from the life before it.
+    // A respawn must not inherit a chill or a drag from the life before it.
     unit.slowT = 0;
     unit.slowFactor = 1;
+    unit.pullT = 0;
     unit.group.visible = this.enabled;
     unit.faceYaw = spawn.x > 0 ? -Math.PI / 2 : Math.PI / 2;
     unit.e.faceYaw = unit.faceYaw;
@@ -901,6 +911,36 @@ export class BotManager implements BotManagerAPI {
     u.slowFactor = factor;
   }
 
+  /** Grappler: drag a hooked bot toward an anchor at a fixed speed. */
+  applyPull(bot: BotEntity, from: THREE.Vector3, speed: number, stopDist = 1.4): void {
+    const u = this.byId.get(bot.id);
+    if (!u || !u.e.alive) return;
+    u.pullFrom.copy(from);
+    u.pullSpeed = Math.max(1, speed);
+    u.pullStop = Math.max(0.5, stopDist);
+    const d = Math.hypot(from.x - u.e.pos.x, from.z - u.e.pos.z);
+    // Enough time to cover the gap, plus a short tail so a moving target lands.
+    u.pullT = d / u.pullSpeed + 0.5;
+  }
+
+  /** Move the hooked bot toward the anchor after its own movement step. */
+  private updatePull(u: Unit, dt: number): void {
+    if (u.pullT <= 0) return;
+    u.pullT = Math.max(0, u.pullT - dt);
+    const e = u.e;
+    const dx = u.pullFrom.x - e.pos.x;
+    const dz = u.pullFrom.z - e.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d <= u.pullStop) {
+      u.pullT = 0;
+      return;
+    }
+    const step = Math.min(d - u.pullStop, u.pullSpeed * dt);
+    e.pos.x += (dx / d) * step;
+    e.pos.z += (dz / d) * step;
+    u.group.position.copy(e.pos);
+  }
+
   damage(bot: BotEntity, amount: number, head: boolean): boolean {
     const u = this.byId.get(bot.id);
     if (!u || !u.e.alive) return false;
@@ -993,6 +1033,7 @@ export class BotManager implements BotManagerAPI {
       this.updateCombat(u, step, playerPos, playerAlive, targetHeight);
       this.updateAim(u, step, playerPos, targetHeight);
       this.updateMovement(u, step, playerPos);
+      this.updatePull(u, step);
       this.updateAnimation(u, step, playerPos);
     }
   }

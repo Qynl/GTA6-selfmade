@@ -686,7 +686,9 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   grappler: utility({
     id: 'grappler', name: 'Grappler', slot: 'utility', keys: 575, tier: 'Contraband',
-    damage: 0, damageFar: 0, fireDelay: 8, magSize: 2,
+    damage: 0, damageFar: 0, fireDelay: 8, magSize: 2, moveMult: 0.9, doubleJump: true,
+    grappleRange: 28, grappleSpeed: 35.84, grapplePull: 28, grappleEnemyPull: 28,
+    grappleStun: 0.8, grappleMissCooldown: 1, equipTime: 0.5,
     description: 'A hook that yanks you toward your aim. Cross the gap for free.',
   }),
   warper: utility({

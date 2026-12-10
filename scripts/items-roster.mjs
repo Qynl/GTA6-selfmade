@@ -112,6 +112,33 @@ for (const w of shipped) {
   if (row.publishedDamage !== null && row.publishedDamage !== w.damage) {
     fails.push(`${w.id}.damage: shipped ${w.damage}, published ${row.publishedDamage} (${row.page})`);
   }
+  if (row.publishedGrappleRangeStuds !== null && (w.grappleRange === undefined || Math.abs(w.grappleRange - row.publishedGrappleRangeStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.grappleRange: shipped ${w.grappleRange} m, published ${(row.publishedGrappleRangeStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedGrappleRangeStuds} studs x 0.28) (${row.page})`);
+  }
+  if (row.publishedGrappleRangeStuds !== null && !/hook/i.test(row.fieldNote)) {
+    fails.push(`${w.id}.grappleRange: shipped ${w.grappleRange} m, published ${(row.publishedGrappleRangeStuds * STUDS_TO_METRES).toFixed(2)} m, source text missing from the row (${row.page})`);
+  }
+  if (row.publishedGrappleStun !== null && row.publishedGrappleStun !== w.grappleStun) {
+    fails.push(`${w.id}.grappleStun: shipped ${w.grappleStun} s, published ${row.publishedGrappleStun} s (${row.page})`);
+  }
+  if (row.publishedGrappleMissCooldown !== null && row.publishedGrappleMissCooldown !== w.grappleMissCooldown) {
+    fails.push(`${w.id}.grappleMissCooldown: shipped ${w.grappleMissCooldown} s, published ${row.publishedGrappleMissCooldown} s (${row.page})`);
+  }
+  if (row.publishedGrapplePullStuds !== null && (w.grapplePull === undefined || Math.abs(w.grapplePull - row.publishedGrapplePullStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.grapplePull: shipped ${w.grapplePull} m/s, published ${(row.publishedGrapplePullStuds * STUDS_TO_METRES).toFixed(2)} m/s (${row.publishedGrapplePullStuds} studs x 0.28) (${row.page})`);
+  }
+  if (row.publishedGrappleEnemyPullStuds !== null && (w.grappleEnemyPull === undefined || Math.abs(w.grappleEnemyPull - row.publishedGrappleEnemyPullStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.grappleEnemyPull: shipped ${w.grappleEnemyPull} m/s, published ${(row.publishedGrappleEnemyPullStuds * STUDS_TO_METRES).toFixed(2)} m/s (${row.publishedGrappleEnemyPullStuds} studs x 0.28) (${row.page})`);
+  }
+  if (row.publishedEquipTime !== null && row.publishedEquipTime !== w.equipTime) {
+    fails.push(`${w.id}.equipTime: shipped ${w.equipTime} s, published ${row.publishedEquipTime} s (${row.page})`);
+  }
+  if (row.publishedMoveMult !== null && row.publishedMoveMult !== w.moveMult) {
+    fails.push(`${w.id}.moveMult: shipped ${w.moveMult}, published ${row.publishedMoveMult} (move_speed ${Math.round((row.publishedMoveMult - 1) * 100)}%) (${row.page})`);
+  }
+  if (row.publishedDoubleJump !== null && row.publishedDoubleJump !== (w.doubleJump === true)) {
+    fails.push(`${w.id}.doubleJump: shipped ${w.doubleJump === true}, published ${row.publishedDoubleJump} (double_jumps 1) (${row.page})`);
+  }
   if (row.publishedCooldown !== null && Number.isFinite(row.publishedCooldown) && row.publishedCooldown !== w.fireDelay) {
     fails.push(`${w.id}.cooldown: shipped ${w.fireDelay} s, published ${row.publishedCooldown} s, ${/cooldown/.test(row.fieldNote) ? 'note present' : 'no note'} (${row.page})`);
   }
