@@ -76,7 +76,7 @@ for (const m of shipped) {
   if (!ref) { fails.push(`${m.id}: shipped map has no reference entry`); continue; }
   for (const field of Object.keys(ref)) {
     if (!same(m[field], ref[field])) {
-      fails.push(`${m.id}.${field}: shipped ${JSON.stringify(m[field])}, published reference ${JSON.stringify(ref[field])}`);
+      fails.push(`${m.id}.${field}: shipped ${JSON.stringify(m[field])}, frozen repo reference ${JSON.stringify(ref[field])}`);
     }
   }
 }
@@ -383,7 +383,7 @@ const arenaArea = arena.ARENA_AREAS;
 const arenaBoxes = arenaBuilt.layout;
 const arenaTag = (landmark, part) => `arena:${landmark}:${part}`;
 const arenaPieceAt = (landmark, part) => arenaBoxes.find((b) => b.tag === arenaTag(landmark, part));
-const near = (a, b) => Math.abs(a - b) < 1e-6;
+const near = (a, b, tol = 1e-6) => Math.abs(a - b) < tol;
 const sameVec = (a, b) => a.length === b.length && a.every((v, i) => near(v, b[i]));
 const sameNested = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -719,6 +719,12 @@ if (!rangeBuilt) {
   if (!near(rangeBuilt.spawnYaw, rangeArea.spawns.player.yaw) || !near(rangeBuilt.opponentYaw, rangeArea.spawns.opponent.yaw)) {
     fails.push(`range.spawnYaw: shipped ${rangeBuilt.spawnYaw}/${rangeBuilt.opponentYaw}, published page gives no facing; expected RANGE_AREAS model ${rangeArea.spawns.player.yaw}/${rangeArea.spawns.opponent.yaw}`);
   }
+  if (rangeArea.spawns.player.z >= 0 || rangeArea.spawns.opponent.z <= 0) {
+    fails.push(`range.spawnSides: shipped player z=${rangeArea.spawns.player.z}, opponent z=${rangeArea.spawns.opponent.z}; expected the two published team ends at negative/positive z`);
+  }
+  if (rangeBuilt.spawn[2] >= 0 || rangeBuilt.opponentSpawn[2] <= 0) {
+    fails.push(`range.duelSpawnSides: shipped player z=${rangeBuilt.spawn[2]}, opponent z=${rangeBuilt.opponentSpawn[2]}; expected negative/positive z`);
+  }
   if (!sameNested(rangeBuilt.map.botSpawns, rangeArea.botSpawns)) {
     fails.push(`range.botSpawns: shipped ${JSON.stringify(rangeBuilt.map.botSpawns)}, expected RANGE_AREAS model ${JSON.stringify(rangeArea.botSpawns)}`);
   }
@@ -844,8 +850,42 @@ if (!rangeBuilt) {
   }
 
   const rpm = rangeRow.rangeModelProportions;
-  if (!rangeRow.rangeModelBasis?.includes('not pixel measurements')) {
-    fails.push(`range.modelBasis: shipped ${JSON.stringify(rangeRow.rangeModelBasis)}, expected the repo-fraction basis (not pixel measurements)`);
+  const rm = rangeRow.rangeMeasured;
+  if (!rm) {
+    fails.push('range.measured: no raw pixel readings from the published side image');
+  } else {
+    if (rm.image !== 'evidence/range-side.webp' || rm.imageSize[0] !== 1000 || rm.imageSize[1] !== 519) {
+      fails.push(`range.measured.image: shipped ${JSON.stringify([rm.image, rm.imageSize])}, expected the 1000 x 519 published side image`);
+    }
+    if (rm.floorVisibleSpanPx !== 820 || rm.floorSpanTolerancePx !== 20) {
+      fails.push(`range.measured.floorSpan: shipped ${rm.floorVisibleSpanPx} px +/- ${rm.floorSpanTolerancePx}, measured 820 px +/- 20 on the cropped visible front edge`);
+    }
+    const measuredFraction = (px) => px / rm.floorVisibleSpanPx;
+    const measuredTol = rm.pixelTolerancePx / rm.floorVisibleSpanPx;
+    const checkMeasured = (label, built, measuredPx, namedDeviation = false) => {
+      const measured = measuredFraction(measuredPx);
+      if (!namedDeviation && !near(built, measured, measuredTol + 0.002)) {
+        fails.push(`range.measured.${label}: built ${built}, measured ${measured} from ${measuredPx} px / ${rm.floorVisibleSpanPx} px (+/- ${rm.pixelTolerancePx} px)`);
+      }
+    };
+    checkMeasured('centralTowerWidth', rpm?.centralTowerWidth ?? 0, rm.centralTowerWidthPx);
+    const measuredCentralHeight = measuredFraction(rm.centralTowerHeightPx);
+    if (!near(rpm?.centralTowerHeight ?? 0, measuredCentralHeight, measuredTol + 0.002) && !rangeRow.rangeMeasurementNotes?.includes('capped at 19.8')) {
+      fails.push(`range.measured.centralTowerHeight: built ${rpm?.centralTowerHeight}, measured ${measuredCentralHeight} from ${rm.centralTowerHeightPx} px / ${rm.floorVisibleSpanPx} px (+/- ${rm.pixelTolerancePx} px), and no named ceiling deviation`);
+    }
+    checkMeasured('cornerTowerWidth', rpm?.cornerTowerWidth ?? 0, rm.cornerTowerWidthPx);
+    checkMeasured('cornerTowerHeight', rpm?.cornerTowerHeight ?? 0, rm.cornerTowerHeightPx);
+    checkMeasured('platformLevel', rpm?.platformLevel ?? 0, rm.platformLevelPx);
+    checkMeasured('bridgeLevel', rpm?.bridgeLevel ?? 0, rm.bridgeLevelPx);
+    if (!near(rpm?.barRotation ?? 0, rm.barAngleRad, rm.barAngleToleranceRad)) {
+      fails.push(`range.measured.barRotation: built ${rpm?.barRotation}, measured ${rm.barAngleRad} rad from the foreground bar edge (+/- ${rm.barAngleToleranceRad})`);
+    }
+    if (!rangeRow.rangeMeasurementNotes?.includes('capped at 19.8')) {
+      fails.push(`range.measured.centralHeight: shipped ${JSON.stringify(rangeRow.rangeMeasurementNotes)}, expected the named 22.5 m -> 19.8 m ceiling deviation`);
+    }
+  }
+  if (!rangeRow.rangeModelBasis?.includes('measured pixels') || !rangeRow.rangeModelBasis?.includes('visible 820 px floor span')) {
+    fails.push(`range.modelBasis: shipped ${JSON.stringify(rangeRow.rangeModelBasis)}, expected the measured-pixel basis with the visible 820 px floor span`);
   }
   if (!rpm) {
     fails.push('range.modelProportions: no chosen side-view fractions in the row');
@@ -882,6 +922,19 @@ if (!rangeBuilt) {
     if (wedge) {
       checkRangeProp('wedgeLength', wedge.size[0] / fw, rpm.wedgeLength);
       checkRangeProp('wedgeRotation', wedge.rot?.[1] ?? 0, rpm.wedgeRotation);
+    }
+    for (const [tag, label, expected] of [
+      ['barNW', 'barRotation', rpm.barRotation],
+      ['barSE', 'barRotation', rpm.barRotation + Math.PI],
+      ['wedgeNE', 'wedgeRotation', rpm.wedgeRotation],
+      ['wedgeSW', 'wedgeRotation', rpm.wedgeRotation + Math.PI],
+    ]) {
+      const piece = rangePieceAt(tag, tag.startsWith('bar') ? 'bar' : 'wedge');
+      if (!piece) {
+        fails.push(`range.model.${tag}: missing from built Range`);
+      } else if (!near(piece.rot?.[1] ?? 0, expected, 1e-6)) {
+        fails.push(`range.model.${tag}.${label}: shipped ${piece.rot?.[1] ?? 0}, expected RANGE_AREAS model ${expected}`);
+      }
     }
     checkRangeProp('wallHeight', rangeArea.wall.height / fw, rpm.wallHeight);
     checkRangeProp('spawnOffset', Math.abs(rangeArea.spawns.player.z) / fw, rpm.spawnOffset);

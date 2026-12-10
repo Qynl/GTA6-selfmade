@@ -1,32 +1,43 @@
+=== measured (exit 1) ===
+MAP ROSTER FAIL (1)
+ - range.measured.centralTowerWidth: built 0.0853658537, measured 0.07317073170731707 from 60 px / 820 px (+/- 8 px)
+CMP_measured_map=0
+CMP_measured_maps=0
+CMP_measured_ref=0
 === creator (exit 1) ===
 MAP ROSTER FAIL (1)
  - range.creator: shipped "@NotNosniy", published @Nosniy (https://robloxrivals.fandom.com/wiki/Shooting_Range)
 CMP_creator_map=0
+CMP_creator_maps=0
 CMP_creator_ref=0
-=== spawn (exit 1) ===
+=== opponent (exit 1) ===
 MAP ROSTER FAIL (3)
- - range.spawn: shipped [0,0.02,-27], published reference [0,0.02,-28]
+ - range.opponentSpawn: shipped [0,0.02,27], frozen repo reference [0,0.02,28]
  - range.spawnsOpposite: shipped false, published true (https://robloxrivals.fandom.com/wiki/Shooting_Range)
- - range.spawn: shipped [0,0.02,-27], published page gives no spawn coordinate; expected RANGE_AREAS model [0,0.02,-28]
-CMP_spawn_maps=0
+ - range.opponentSpawn: shipped [0,0.02,27], published page gives no spawn coordinate; expected RANGE_AREAS model [0,0.02,28]
+CMP_opponent_map=0
+CMP_opponent_maps=0
+CMP_opponent_ref=0
 === coversize (exit 1) ===
 MAP ROSTER FAIL (1)
  - range.model.barLength: shipped 0.10606060606060606, model from published side view is 0.1212121212
 CMP_coversize_map=0
+CMP_coversize_maps=0
 CMP_coversize_ref=0
 === rotation (exit 1) ===
 MAP ROSTER FAIL (1)
- - range.model.barRotation: shipped 0.5, model from published side view is 0.6
+ - range.model.barRotation: shipped -0.1, model from published side view is -0.32
 CMP_rotation_map=0
+CMP_rotation_maps=0
 CMP_rotation_ref=0
-=== update (exit 1) ===
+=== published (exit 1) ===
 MAP ROSTER FAIL (1)
- - range.updates.numbers: shipped [1], published page has no Update section or Range update number
-CMP_update_map=0
-CMP_update_ref=0
+ - range.difficulty: shipped "Hard", published Easy (https://robloxrivals.fandom.com/wiki/Shooting_Range)
+CMP_published_ref=0
 === floor (exit 1) ===
 MAP ROSTER FAIL (2)
  - range.floorMesh: shipped no visible Range Floor mesh, but the published Range shows a white grid floor
  - range.duelFloorMesh: shipped no visible Range Floor mesh in the duel map
 CMP_floor_map=0
+CMP_floor_maps=0
 CMP_floor_ref=0

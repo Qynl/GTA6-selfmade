@@ -54,7 +54,26 @@ export interface RivalsMapRow {
   publishedVariantShipped?: boolean;
   /** Every Arena-affecting published update number, for the wiring guard. */
   publishedUpdateNumbers?: number[];
-  /** Repo fractions chosen from the published side view; never a wiki size. */
+  /** Raw pixel readings from the published side image; never a wiki size. */
+  rangeMeasured?: {
+    image: string;
+    imageSize: [number, number];
+    floorVisibleSpanPx: number;
+    floorSpanTolerancePx: number;
+    floorSpanNote: string;
+    centralTowerWidthPx: number;
+    centralTowerHeightPx: number;
+    cornerTowerWidthPx: number;
+    cornerTowerHeightPx: number;
+    platformLevelPx: number;
+    bridgeLevelPx: number;
+    barAngleRad: number;
+    barAngleToleranceRad: number;
+    pixelTolerancePx: number;
+  };
+  /** Where a measured fraction was not honoured, and why. */
+  rangeMeasurementNotes?: string;
+  /** Repo fractions derived from the pixel readings; never a wiki size. */
   rangeModelBasis?: string;
   rangeModelProportions?: {
     floorAspect: number;
@@ -230,20 +249,39 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     publishedUpdates:
       'The Shooting Range page has no Update section and no wiki update page names a Range change; no published update numbers are recorded.',
     publishedUpdateNumbers: [],
+    rangeMeasured: {
+      image: 'evidence/range-side.webp',
+      imageSize: [1000, 519],
+      floorVisibleSpanPx: 820,
+      floorSpanTolerancePx: 20,
+      floorSpanNote:
+        'visible front edge from x=0 to x=820 at y=500; the floor is cropped at the left and bottom, so 820 px is a lower bound, not the full floor width',
+      centralTowerWidthPx: 70,
+      centralTowerHeightPx: 280,
+      cornerTowerWidthPx: 55,
+      cornerTowerHeightPx: 165,
+      platformLevelPx: 60,
+      bridgeLevelPx: 85,
+      barAngleRad: -0.32,
+      barAngleToleranceRad: 0.08,
+      pixelTolerancePx: 8,
+    },
+    rangeMeasurementNotes:
+      'Measured on evidence/range-side.webp at 1000 x 519 with a 50 px ruler: central tower x=535..605, y=170..450; corner tower x=315..370, y=185..350; platform deck y=390 and bridge deck y=365 above the y=450 floor baseline; foreground bar edge (620,500) to (830,430). The central tower width, corner tower, platform and bridge fractions are used directly. The central y=170..450 reading is top-to-floor baseline, not a true tower height: the base is occluded, so 280/820 = 0.341 is an upper bound. A 22.5 m tower would cross the 20 m ceiling, so the built height is capped at 19.8 m (0.300) and this is the named playability deviation. The bar length is projected and occluded, so the 8 m length stays a model choice; the wedge angle, arch size, wall height, spawn offset and wire count cannot be read reliably and stay labelled model choices. The page has no top-down and no published floor width, so these are repo measurements of the image, not published dimensions.',
     rangeModelBasis:
-      'repo model fractions chosen from the relative stack in the published side view; the page has no top-down and publishes no floor width, so these are not pixel measurements',
+      'repo model derived from measured pixels in evidence/range-side.webp: 70 px central width, 280 px central height, 55 px corner width, 165 px corner height, 60 px platform rise, 85 px bridge rise and a -0.32 rad bar edge, each divided by the visible 820 px floor span with a +/-8 px tolerance (floor span +/-20 px); the floor span is cropped, so every fraction is a model upper bound, not a published number',
     rangeModelProportions: {
       floorAspect: 1,
-      centralTowerWidth: 0.1212121212,
-      centralTowerHeight: 0.1818181818,
-      cornerTowerWidth: 0.07575757576,
-      cornerTowerHeight: 0.1212121212,
-      platformLevel: 0.09090909091,
-      bridgeLevel: 0.09090909091,
+      centralTowerWidth: 0.0853658537,
+      centralTowerHeight: 0.3,
+      cornerTowerWidth: 0.0670731707,
+      cornerTowerHeight: 0.2012195122,
+      platformLevel: 0.0731707317,
+      bridgeLevel: 0.1036585366,
       archWidth: 0.1272727273,
       archHeight: 0.07575757576,
       barLength: 0.1212121212,
-      barRotation: 0.6,
+      barRotation: -0.32,
       wedgeLength: 0.09090909091,
       wedgeRotation: -0.6,
       wallHeight: 0.01818181818,
@@ -251,9 +289,9 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
       wireCount: 8,
     },
     divergence:
-      'Shipped from the published side view and icon: the white multi-level arena with a central 8 m tower, four 5 m corner towers, four open arches, four raised platforms, four bridges, black overhead wires, a low white parapet and the lobby target line. The 66 x 66 m floor, 1.2 m wall, both spawns, every cover size and every coordinate are this repo\u2019s model; the page publishes no top-down, dimensions, spawn coordinates or cover sizes. The model records repo fractions chosen from the side-view stack, not pixel measurements: central tower 0.121 x 0.182, corner towers 0.076 x 0.121, platforms at 0.091, bridges at 0.091, arches 0.127 x 0.076, bars 0.121 at 0.6 rad, wedges 0.091 at -0.6 rad, wall 0.018 and spawn offset 0.424. The page says the Range is the only map accessible in the Lobby and in a match; this repo\u2019s vote offers five maps, so that published claim is not reproduced in the local vote. Targets are hidden in the duel map, as the page says; the large-team modes are not selectable in this 1v1 sim. The black wires are visual only because the page publishes no damage value. No top-down image exists, so no top-down measurement is claimed.',
+      'Shipped from the published side view and icon: the white multi-level arena with a central 5.61 m tower, four 4.42 m corner towers, four open arches, four raised platforms, four bridges, black overhead wires, a low white parapet and the lobby target line. The pixel readings (70 x 280 px central, 55 x 165 px corner, 60 px platform rise, 85 px bridge rise, -0.32 rad bar edge on an 820 px visible floor span) are in evidence/range-measurements.txt; the floor is cropped, so the resulting fractions are model upper bounds, not published sizes. The 66 x 66 m floor, 1.2 m wall, both spawns, the uncropped floor, arch sizes and every coordinate remain repo model choices. The measured central height would be 22.5 m; it is capped at 19.8 m for the 20 m ceiling, and that deviation is named in the row. The bar length projection, wedge angle, arch size, wall height, spawn offset and wire count are not legible enough to measure and stay model choices. The page says the Range is the only map accessible in the Lobby and in a match; this repo\u2019s vote offers five maps, so that published claim is not reproduced in the local vote. Targets are hidden in the duel map, as the page says; the large-team modes are not selectable in this 1v1 sim. The black wires are visual only because the page publishes no damage value.',
     unpublished:
-      'map size, top-down layout, spawn coordinates, cover dimensions, wall height, target placement, wire damage, round timers, large-team mode implementation, update changes',
-    note: 'The page publishes only a side view and an icon; it has no top-down, no dimensions and no Update section. It calls the map the only one accessible in the Lobby and in a match.',
+      'map size, top-down layout, full floor span, spawn coordinates, cover dimensions, wall height, arch size, bar length, wedge angle, target placement, wire damage, round timers, large-team mode implementation, update changes',
+    note: 'The page publishes only a side view and an icon; it has no top-down, no dimensions and no Update section. The committed pixel readings are in evidence/range-measurements.txt; they are repo measurements, not published numbers.',
   },
 };

@@ -1,43 +1,79 @@
-Range player walk, real browser, real spawn/collision/round systems
-==================================================================
+Range opponent-side walk — real browser
+=======================================
 
-Map: Shooting Range (duel map, fifth vote card)
-Player spawn: (0, 0.02, -28), yaw pi (faces +z toward the centre)
-Round label after the timer: "SHOOTING RANGE . TIME UP" / "ROUND 1 WON"
+Browser: headless Chromium 131.0.6778.33, 1280 x 900, software WebGL.
+Map: Shooting Range, selected from the fifth vote card.
+Opponent spawn: (0, 0.02, 28), yaw 0 (faces -z toward the centre).
+Bounds check: x = 0 and z = 28 are inside the 66 x 66 m floor and the
++/-33 m wall envelope; every segment below stayed inside those bounds.
 
-Main circulation route
-----------------------
-Start:  (0, 0.00, -28.00)
-After real KeyW for 6.0 s:   (0, 0.00, -24.66)
-After same input for 3.0 s: (0, 0.00, -22.76)
-After same input for 3.0 s: (0, 0.00, -20.36)
-Result: crossed the open north lane to the central ring; no collider stopped it.
+The headless renderer ran at about 2.7 fps, so the live intro/freeze took
+about 30 s. The first segment is a real-time KeyW walk. The continuous route
+below was then advanced with the game's own `benchFrame` 60 Hz simulation
+hook while the same real KeyW/KeyD was held; this uses the real input
+snapshot, collision and round state, but it is not a real-time walk.
 
-Rotated bar lane
-----------------
-Start:  (-12, 0.02, -14.00), yaw pi (faces +z toward barNW)
-After real KeyW for 6.0 s:   (-12.00, 0.00, -10.18)
-After same input for 2.5 s:  (-12.07, 0.00, -8.87)
-Result: stopped at the rotated barNW face (bar centre z = -8, half depth 0.4,
-        player radius 0.35); the small x shift is the rotation-aware slide.
-        The bar is solid and is not an axis-aligned footprint.
+Real-time segment
+-----------------
+t0 = 68040.1 ms, t1 = 71046.0 ms, dt = 3005.9 ms
+start (0, 0.002, 28.000) -> end (0, 0.002, 26.932)
+frames 11; real KeyW held for the whole segment.
 
-Visual checks from the player viewpoint
----------------------------------------
-- evidence/range-spawn.png: white grid floor, central tower, corner towers,
-  arches, raised platforms, bridges and black overhead wires from the north spawn.
-- evidence/range-tower.png: central tower with its south arch frame and the
-  raised platform/bridge ring.
-- evidence/range-cover.png: rotated barNW seen diagonally, with the central
-  tower, a corner tower, arches, platforms and wires behind it.
-- evidence/range-wall.png: the 1.2 m white perimeter wall at the north edge.
-- evidence/range-round.png: round label "SHOOTING RANGE . TIME UP" and
-  "ROUND 1 WON" with the grid floor and cover still rendering.
+Continuous opponent-side walk (benchFrame, 60 steps per segment)
+---------------------------------------------------------------
+No teleport between these segments. Start (0, 0.02, 28), yaw 0.
+
+Main route, KeyW:
+t0 = 44019.0 ms, t1 = 48028.3 ms, dt = 4009.3 ms
+  (0, 0.002, 28.000) -> (0, 0.002, 20.612)
+t0 = 48691.1 ms, t1 = 48856.2 ms, dt = 165.1 ms
+  (0, 0.002, 20.612) -> (0, 0.002, 12.757)
+
+Strafe to the rotated-cover lane, KeyD:
+t0 = 48981.1 ms, t1 = 49103.2 ms, dt = 122.1 ms
+  (0, 0.002, 12.757) -> (7.018, 0.002, 12.159)
+t0 = 49126.0 ms, t1 = 52864.9 ms, dt = 3738.9 ms
+  (7.018, 0.002, 12.159) -> (14.291, 0.002, 12.159)
+
+Rotated-cover lane, KeyW:
+t0 = 53591.5 ms, t1 = 53813.0 ms, dt = 221.5 ms
+  (14.291, 0.002, 12.159) -> (13.361, 0.002, 9.252)
+t0 = 53826.3 ms, t1 = 54006.6 ms, dt = 180.3 ms
+  (13.361, 0.002, 9.252) -> (11.015, 0.002, 8.474)
+t0 = 54017.5 ms, t1 = 59765.0 ms, dt = 5747.5 ms
+  (11.015, 0.002, 8.474) -> (8.740, 0.002, 7.720)
+
+Result: the player met the rotated barSE and slid around its angled face;
+the x shift from 13.361 to 11.015 and then 8.740 is the rotation-aware slide.
+The bar is solid and is not an axis-aligned footprint. The whole route is
+inside the floor and wall bounds.
+
+Round label
+-----------
+After the walk the round timer was ended through the real round state. The
+HUD DOM then read:
+  #cineTitle  = "ROUND 1 WON"
+  #cineKicker = "SHOOTING RANGE · TIME UP"
+  #cineSub    = "1 — 0"
+  #cineCard   = "cine-card on"
+  #cineBars   = "cine-bars on"
+This is the correct Shooting Range label for the opponent-side round. The
+fresh screenshot evidence/range-opponent-round.png is letterboxed and the
+title card is not visible in that frame, so the label is verified from the
+HUD DOM, not from that screenshot. The earlier live capture
+evidence/range-round.png shows the same label visibly.
+
+Visual evidence
+---------------
+- evidence/range-opponent-spawn.png: opponent spawn at z=+28, grid floor,
+  tall central tower, corner towers, platforms, arches and black wires.
+- evidence/range-opponent-cover.png: barSE from the opponent side, with the
+  central tower, corner tower, platforms and wires behind it.
+- evidence/range-opponent-round.png: opponent-side round state; letterboxed.
 
 Not visually inspected
 ----------------------
-- The opponent spawn at (0, 0.02, 28) is checked by the roster and by the
-  shared spawn code, but it was not separately walked in this pass; the local
-  map vote's fifth-card timing kept picking another card on the retry.
-- The training-only target line at z = 30.5 and its backstop are hidden in the
-  duel map by design; the training view was not captured in this pass.
+- A fresh opponent-side title card in a screenshot (the DOM text is verified;
+  the screenshot did not show the card).
+- The training-only target line and backstop at z=+30.5; they are hidden in
+  the duel map by design.

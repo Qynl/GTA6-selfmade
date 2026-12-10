@@ -658,9 +658,10 @@ const rangePiece = (
  * The published Shooting Range is a white, multi-level arena: tall square
  * towers, open arches, raised platforms and bridges, black overhead wires,
  * and a lobby practice line of targets. The page publishes only a side view
- * and an icon, no top-down and no dimensions. Every number below is this
- * repo's model, chosen from the relative stack in that side view; it is not a
- * pixel measurement, because the page gives no floor width to scale against.
+ * and an icon, no top-down and no dimensions. The numbers below are this
+ * repo's model derived from pixel readings in the published side view; the
+ * floor is cropped, so the visible 820 px span is a lower bound, not a
+ * published floor width. See evidence/range-measurements.txt.
  */
 export const RANGE_AREAS = {
   floor: { width: 66, depth: 66 },
@@ -678,17 +679,18 @@ export const RANGE_AREAS = {
     size: [1, 5.2, 6] as [number, number, number],
   },
   cover: [
-    /* Central tower: 8 x 8 m, 12 m tall, with a south arch frame. */
-    rangePiece('centralTower', 'body', [0, 6, 0], [8, 12, 8]),
-    rangePiece('centralTower', 'southJambWest', [-2.4, 2, 4.5], [1.2, 4, 1]),
-    rangePiece('centralTower', 'southJambEast', [2.4, 2, 4.5], [1.2, 4, 1]),
-    rangePiece('centralTower', 'southLintel', [0, 4.5, 4.5], [6, 1, 1]),
+    /* Central tower: measured 70 x 280 px on an 820 px visible floor span;
+       its 22.5 m measured height is capped at 19.8 m for the 20 m ceiling. */
+    rangePiece('centralTower', 'body', [0, 9.9, 0], [5.6341463415, 19.8, 5.6341463415]),
+    rangePiece('centralTower', 'southJambWest', [-1.7, 2, 3.3], [1.2, 4, 1]),
+    rangePiece('centralTower', 'southJambEast', [1.7, 2, 3.3], [1.2, 4, 1]),
+    rangePiece('centralTower', 'southLintel', [0, 4.5, 3.3], [4.2, 1, 1]),
 
-    /* Four corner towers, 5 x 5 m and 8 m tall. */
-    rangePiece('cornerTowerNW', 'body', [-22, 4, -22], [5, 8, 5]),
-    rangePiece('cornerTowerNE', 'body', [22, 4, -22], [5, 8, 5]),
-    rangePiece('cornerTowerSW', 'body', [-22, 4, 22], [5, 8, 5]),
-    rangePiece('cornerTowerSE', 'body', [22, 4, 22], [5, 8, 5]),
+    /* Four corner towers: measured 55 x 165 px, i.e. 4.42 x 13.27 m. */
+    rangePiece('cornerTowerNW', 'body', [-22, 6.6402439024, -22], [4.4268292683, 13.2804878049, 4.4268292683]),
+    rangePiece('cornerTowerNE', 'body', [22, 6.6402439024, -22], [4.4268292683, 13.2804878049, 4.4268292683]),
+    rangePiece('cornerTowerSW', 'body', [-22, 6.6402439024, 22], [4.4268292683, 13.2804878049, 4.4268292683]),
+    rangePiece('cornerTowerSE', 'body', [22, 6.6402439024, 22], [4.4268292683, 13.2804878049, 4.4268292683]),
 
     /* Four open arches around the centre. */
     rangePiece('archN', 'westPillar', [-3.6, 2.5, -11], [1.2, 5, 1.2]),
@@ -704,25 +706,25 @@ export const RANGE_AREAS = {
     rangePiece('archW', 'southPillar', [-11, 2.5, 3.6], [1.2, 5, 1.2]),
     rangePiece('archW', 'lintel', [-11, 5.5, 0], [1.2, 1, 8.4]),
 
-    /* Four raised platforms at 3 m, each on two supports. */
-    rangePiece('platformN', 'deck', [0, 6, -18], [10, 0.6, 10]),
-    rangePiece('platformN', 'supportA', [-4, 3, -22], [1, 6, 1]),
-    rangePiece('platformN', 'supportB', [4, 3, -14], [1, 6, 1]),
-    rangePiece('platformS', 'deck', [0, 6, 18], [10, 0.6, 10]),
-    rangePiece('platformS', 'supportA', [-4, 3, 14], [1, 6, 1]),
-    rangePiece('platformS', 'supportB', [4, 3, 22], [1, 6, 1]),
-    rangePiece('platformE', 'deck', [18, 6, 0], [10, 0.6, 10]),
-    rangePiece('platformE', 'supportA', [14, 3, -4], [1, 6, 1]),
-    rangePiece('platformE', 'supportB', [22, 3, 4], [1, 6, 1]),
-    rangePiece('platformW', 'deck', [-18, 6, 0], [10, 0.6, 10]),
-    rangePiece('platformW', 'supportA', [-22, 3, -4], [1, 6, 1]),
-    rangePiece('platformW', 'supportB', [-14, 3, 4], [1, 6, 1]),
+    /* Four raised platforms: measured 60 px above the floor, 4.82 m. */
+    rangePiece('platformN', 'deck', [0, 4.8292682927, -18], [10, 0.6, 10]),
+    rangePiece('platformN', 'supportA', [-4, 2.4146341463, -22], [1, 4.8292682927, 1]),
+    rangePiece('platformN', 'supportB', [4, 2.4146341463, -14], [1, 4.8292682927, 1]),
+    rangePiece('platformS', 'deck', [0, 4.8292682927, 18], [10, 0.6, 10]),
+    rangePiece('platformS', 'supportA', [-4, 2.4146341463, 14], [1, 4.8292682927, 1]),
+    rangePiece('platformS', 'supportB', [4, 2.4146341463, 22], [1, 4.8292682927, 1]),
+    rangePiece('platformE', 'deck', [18, 4.8292682927, 0], [10, 0.6, 10]),
+    rangePiece('platformE', 'supportA', [14, 2.4146341463, -4], [1, 4.8292682927, 1]),
+    rangePiece('platformE', 'supportB', [22, 2.4146341463, 4], [1, 4.8292682927, 1]),
+    rangePiece('platformW', 'deck', [-18, 4.8292682927, 0], [10, 0.6, 10]),
+    rangePiece('platformW', 'supportA', [-22, 2.4146341463, -4], [1, 4.8292682927, 1]),
+    rangePiece('platformW', 'supportB', [-14, 2.4146341463, 4], [1, 4.8292682927, 1]),
 
-    /* Four 6 m-high bridges from the central tower to the platforms. */
-    rangePiece('bridgeN', 'deck', [0, 6, -9], [4, 0.6, 10]),
-    rangePiece('bridgeS', 'deck', [0, 6, 9], [4, 0.6, 10]),
-    rangePiece('bridgeE', 'deck', [9, 6, 0], [10, 0.6, 4]),
-    rangePiece('bridgeW', 'deck', [-9, 6, 0], [10, 0.6, 4]),
+    /* Four bridges: measured 85 px above the floor, 6.84 m. */
+    rangePiece('bridgeN', 'deck', [0, 6.8414634146, -9], [4, 0.6, 10]),
+    rangePiece('bridgeS', 'deck', [0, 6.8414634146, 9], [4, 0.6, 10]),
+    rangePiece('bridgeE', 'deck', [9, 6.8414634146, 0], [10, 0.6, 4]),
+    rangePiece('bridgeW', 'deck', [-9, 6.8414634146, 0], [10, 0.6, 4]),
 
     /* Ground crates. */
     rangePiece('crateNE', 'body', [8, 1, 16], [2, 2, 2]),
@@ -741,8 +743,8 @@ export const RANGE_AREAS = {
     rangePiece('lWallSE', 'short', [26.6, 1.6, -13.6], [0.8, 3.2, 5.6]),
 
     /* Two rotated bars and two rotated wedges. */
-    rangePiece('barNW', 'bar', [-12, 0.7, -8], [8, 1.4, 0.8], [0, 0.6, 0]),
-    rangePiece('barSE', 'bar', [12, 0.7, 8], [8, 1.4, 0.8], [0, 0.6 + Math.PI, 0]),
+    rangePiece('barNW', 'bar', [-12, 0.7, -8], [8, 1.4, 0.8], [0, -0.32, 0]),
+    rangePiece('barSE', 'bar', [12, 0.7, 8], [8, 1.4, 0.8], [0, -0.32 + Math.PI, 0]),
     rangePiece('wedgeNE', 'wedge', [12, 1, -8], [6, 2, 1.6], [0, -0.6, 0]),
     rangePiece('wedgeSW', 'wedge', [-12, 1, 8], [6, 2, 1.6], [0, -0.6 + Math.PI, 0]),
   ] as RangePiece[],
@@ -754,14 +756,14 @@ export const RANGE_AREAS = {
     [18, 1, 30.5],
   ] as [number, number, number][],
   wires: [
-    [[0, 12, 0], [-22, 8, -22]],
-    [[0, 12, 0], [22, 8, -22]],
-    [[0, 12, 0], [-22, 8, 22]],
-    [[0, 12, 0], [22, 8, 22]],
-    [[-22, 8, -22], [22, 8, -22]],
-    [[22, 8, -22], [22, 8, 22]],
-    [[22, 8, 22], [-22, 8, 22]],
-    [[-22, 8, 22], [-22, 8, -22]],
+    [[0, 18, 0], [-22, 13, -22]],
+    [[0, 18, 0], [22, 13, -22]],
+    [[0, 18, 0], [-22, 13, 22]],
+    [[0, 18, 0], [22, 13, 22]],
+    [[-22, 13, -22], [22, 13, -22]],
+    [[22, 13, -22], [22, 13, 22]],
+    [[22, 13, 22], [-22, 13, 22]],
+    [[-22, 13, 22], [-22, 13, -22]],
   ] as Array<[[number, number, number], [number, number, number]]>,
   botSpawns: [
     [0, 0, -24],

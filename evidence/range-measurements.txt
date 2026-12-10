@@ -1,0 +1,60 @@
+Shooting Range — published side-image measurements
+==================================================
+
+Source image: evidence/range-side.webp
+Image size: 1000 x 519 px
+Ruler: 50 px grid; readings taken on the image pixel axes
+Scale: fraction = pixels / 820 visible floor px; metres = fraction * 66 m
+Tolerances: +/- 8 px on structure edges, +/- 20 px on the cropped floor span,
++/- 0.08 rad on the bar edge. The derived fractions inherit the pixel
+tolerance divided by 820.
+
+The floor is cropped at the left and bottom. The 820 px span is only the
+visible front edge (x=0..820 at y=500), not the full floor. Every fraction
+below is therefore a repo model upper bound, not a published floor size.
+The page publishes no top-down and no dimensions.
+
+Readings
+--------
+Field                 Pixel reading                 Pixels   Fraction   Built        Note
+centralTowerWidth     x=535..605 (y=300)             70      0.0854     5.634 m      measured
+centralTowerHeight    y=170..450 (x=570)            280      0.3415     19.8 m       top-to-floor baseline, base occluded; upper bound, capped at 19.8 m for the 20 m ceiling
+cornerTowerWidth      x=315..370 (y=280)             55      0.0671     4.427 m      measured
+cornerTowerHeight     y=185..350 (x=342)            165      0.2012     13.280 m     measured
+platformLevel         y=390 above y=450 baseline     60      0.0732     4.829 m      measured
+bridgeLevel           y=365 above y=450 baseline     85      0.1037     6.841 m      measured
+barAngle              (620,500) -> (830,430)        210 dx  -0.321 rad   -0.32 rad    measured edge, +/- 0.08 rad
+                                                     70 dy
+
+Derived metres
+--------------
+central tower width   = 0.0853658537 * 66 =  5.634146 m
+central top-to-floor  = 0.3414634146 * 66 = 22.536585 m upper bound (base occluded)
+                       0.3000000000 * 66 = 19.800000 m built (ceiling cap)
+corner tower width    = 0.0670731707 * 66 =  4.426829 m
+corner tower height   = 0.2012195122 * 66 = 13.280488 m
+platform level        = 0.0731707317 * 66 =  4.829268 m
+bridge level          = 0.1036585366 * 66 =  6.841463 m
+
+Second image check
+------------------
+evidence/range-icon.png is 960 x 540. The prominent central tower is about
+110 px wide (x=395..505) and runs off the top of the frame, so its full
+height cannot be read there. The width is consistent with the side image;
+the icon is not used for the height fraction. Its floor is also cropped.
+
+Named model choices (not measurement claims)
+--------------------------------------------
+- Central tower height: the image gives a 280 px top-to-floor-baseline
+  reading, not a true tower height; the base is occluded. That is an upper
+  bound of 22.5 m. Built 19.8 m. The 20 m ceiling would collide with a
+  22.5 m tower, so the row names the 2.7 m deviation.
+- Bar length: the 8 m length is a model choice; the image edge is projected
+  and partly occluded, so its length is not used.
+- Wedge angle: not legible in either image; model -0.6 rad.
+- Arch width/height: not cleanly separable from the surrounding masses;
+  model 8.4 x 5 m.
+- Wall height: no perimeter wall is readable; model 1.2 m.
+- Spawn offset: no spawn is readable; model 28 m from the centre.
+- Wire count: the wires overlap and leave the frame; model 8.
+- Floor aspect: the floor is cropped; model 1:1, not a measurement.
