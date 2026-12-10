@@ -515,7 +515,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     description: 'Heavy plasma sidearm. Two clean shots close most duels.',
   }),
   freezeRay: ranged({
-    id: 'freezeRay', name: 'Freeze Ray', slot: 'utility', keys: 30, tier: 'Standard',
+    id: 'freezeRay', name: 'Freeze Ray', slot: 'utility', keys: 45, tier: 'Standard',
     damage: 0, damageFar: 0, falloffStart: 12, falloffEnd: 40,
     critMult: 1.2, fireDelay: 0.085, auto: true,
     magSize: 1, reserve: 0, reloadTime: 0,
@@ -578,23 +578,23 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
 
   /* ---- utility --------------------------------------------------------- */
   flashbang: utility({
-    id: 'flashbang', name: 'Flashbang', slot: 'utility', keys: 20, tier: 'Standard',
+    id: 'flashbang', name: 'Flashbang', slot: 'utility', keys: 15, tier: 'Standard',
     damage: 0, damageFar: 0, fireDelay: 0.5, magSize: 2,
     description: 'Blinding pop. No damage, but the shake and the white-out win duels.',
   }),
   molotov: utility({
-    id: 'molotov', name: 'Molotov', slot: 'utility', keys: 30, tier: 'Standard',
+    id: 'molotov', name: 'Molotov', slot: 'utility', keys: 25, tier: 'Standard',
     damage: 60, damageFar: 15, falloffStart: 1.5, falloffEnd: 5,
     fireDelay: 30, magSize: 2,
     description: 'Fire in a bottle. The flame covers the lane after the throw.',
   }),
   smoke: utility({
-    id: 'smoke', name: 'Smoke Grenade', slot: 'utility', keys: 20, tier: 'Standard',
+    id: 'smoke', name: 'Smoke Grenade', slot: 'utility', keys: 10, tier: 'Standard',
     damage: 0, damageFar: 0, fireDelay: 0.9, magSize: 2,
     description: 'A thick cloud that cuts every sightline through the lane.',
   }),
   medkit: utility({
-    id: 'medkit', name: 'Medkit', slot: 'utility', keys: 25, tier: 'Prime',
+    id: 'medkit', name: 'Medkit', slot: 'utility', keys: 300, tier: 'Prime',
     damage: 0, damageFar: 0, fireDelay: 90, magSize: 1,
     description: 'Instant 35 health. One per life — use it behind cover.',
   }),
@@ -685,7 +685,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     description: 'A builder\'s trowel. Small, fast, and rude about it.',
   }),
   grappler: utility({
-    id: 'grappler', name: 'Grappler', slot: 'utility', keys: 45, tier: 'Contraband',
+    id: 'grappler', name: 'Grappler', slot: 'utility', keys: 575, tier: 'Contraband',
     damage: 0, damageFar: 0, fireDelay: 8, magSize: 2,
     description: 'A hook that yanks you toward your aim. Cross the gap for free.',
   }),
@@ -695,18 +695,18 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     description: 'A short blink in the direction you look. Dodge the angle, take the space.',
   }),
   warpstone: utility({
-    id: 'warpstone', name: 'Warpstone', slot: 'utility', keys: 55, tier: 'Prime',
+    id: 'warpstone', name: 'Warpstone', slot: 'utility', keys: 400, tier: 'Prime',
     damage: 0, damageFar: 0, fireDelay: 30, magSize: 1,
     description: 'Throw the stone, then follow it. One teleport per life.',
   }),
   satchel: utility({
-    id: 'satchel', name: 'Satchel', slot: 'utility', keys: 45, tier: 'Standard',
+    id: 'satchel', name: 'Satchel', slot: 'utility', keys: 35, tier: 'Standard',
     damage: 96, damageFar: 20, falloffStart: 2, falloffEnd: 5.4,
     fireDelay: 0.5, magSize: 3,
     description: 'A timed charge with a wide blast. Put it where they will stand.',
   }),
   tripmine: utility({
-    id: 'tripmine', name: 'Subspace Tripmine', slot: 'utility', keys: 60, tier: 'Prime',
+    id: 'tripmine', name: 'Subspace Tripmine', slot: 'utility', keys: 250, tier: 'Prime',
     damage: 105, damageFar: 20, falloffStart: 2, falloffEnd: 4.6,
     fireDelay: 0.5, magSize: 2,
     description: 'Sticks a mine to the floor. It fires the moment someone walks in.',
@@ -717,7 +717,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
     description: 'A slab of a shield. Bash with it and hold the line.',
   }),
   warHorn: utility({
-    id: 'warHorn', name: 'War Horn', slot: 'utility', keys: 55, tier: 'Standard',
+    id: 'warHorn', name: 'War Horn', slot: 'utility', keys: 30, tier: 'Standard',
     damage: 0, damageFar: 0, fireDelay: 45, magSize: 1,
     description: 'A rallying blast: 20 health and a full top-up for both guns.',
   }),

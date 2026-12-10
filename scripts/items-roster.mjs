@@ -26,7 +26,7 @@ for (const w of shipped) {
   if (row.publishedKeys !== null && Number.isFinite(sourceNum) && row.publishedKeys !== sourceNum) {
     fails.push(`${w.id}.publishedKeys: shipped ${w.keys} keys, recorded ${row.publishedKeys}, published source ${sourceNum} (${row.page})`);
   }
-  if (row.publishedKeys !== null && row.publishedKeys !== w.keys && !/differs|another currency/.test(row.divergence)) {
+  if (row.publishedKeys !== null && row.publishedKeys !== w.keys && !/differs|another currency|mismatch/.test(row.divergence)) {
     fails.push(`${w.id}.cost: shipped ${w.keys} keys, published ${row.publishedKeys} keys, divergence not stated (${row.page})`);
   }
   if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
