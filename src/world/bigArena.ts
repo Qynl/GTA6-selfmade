@@ -45,6 +45,8 @@ const piece = (
   tag: `big-arena:${landmark}:${part}`,
 });
 
+
+
 export const BIGARENA_AREAS = {
   /** 72 x 84 m model floor, scaled from the published front view. */
   floor: { width: 72, depth: 84 },
@@ -84,8 +86,10 @@ export const BIGARENA_AREAS = {
 
     /* Ramps are a model choice: the page names ramps but the image does not
        publish their run, rise or angle. */
-    piece('sideBlockW', 'ramp', [-25.0, 1.4, 20.5], [8, 0.4, 8.6], [0.3367, 0, 0]),
-    piece('sideBlockE', 'ramp', [25.0, 1.4, 20.5], [8, 0.4, 8.6], [0.3367, 0, 0]),
+    piece('sideBlockW', 'ramp', [-25.0, 1.6, 20.7], [8, 0.4, 8.6], [0.4315, 0, 0]),
+    piece('sideBlockE', 'ramp', [25.0, 1.6, 20.7], [8, 0.4, 8.6], [0.4315, 0, 0]),
+    piece('sideBlockW', 'rampTop', [-25.0, 3.2, 16.6], [8, 0.4, 1.2]),
+    piece('sideBlockE', 'rampTop', [25.0, 3.2, 16.6], [8, 0.4, 1.2]),
     piece('backBlockW', 'ramp', [-17.4, 1.4, -30.5], [8, 0.4, 8.6], [-0.3367, 0, 0]),
     piece('backBlockE', 'ramp', [17.4, 1.4, -30.5], [8, 0.4, 8.6], [-0.3367, 0, 0]),
 

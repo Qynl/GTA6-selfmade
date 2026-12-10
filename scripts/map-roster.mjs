@@ -1059,7 +1059,8 @@ if (!bigArenaRow) {
     'centralGate.cap', 'centralGate.westLintel', 'centralGate.eastLintel',
     'sideBlockW.body', 'sideBlockE.body', 'sideBlockW.deck', 'sideBlockE.deck',
     'backBlockW.body', 'backBlockE.body', 'backBlockW.deck', 'backBlockE.deck',
-    'frontWall.body', 'sideBlockW.ramp', 'sideBlockE.ramp', 'backBlockW.ramp',
+    'frontWall.body', 'sideBlockW.ramp', 'sideBlockE.ramp',
+    'sideBlockW.rampTop', 'sideBlockE.rampTop', 'backBlockW.ramp',
     'backBlockE.ramp', 'barNE.bar', 'barSW.bar', 'crateW.body', 'crateE.body',
   ];
   const missingTags = expectedBigParts.filter(

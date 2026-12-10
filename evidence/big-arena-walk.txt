@@ -1,60 +1,73 @@
-Big Arena opponent-side walk — real browser
-============================================
+Big Arena — second-team visible-ramp, deck and bar walk
+========================================================
 
-Browser: headless Chromium 131.0.6778.33, 640 x 360, software WebGL.
-Map: Big Arena, selected from the sixth vote card.
-Opponent spawn: (0, 0.02, 36), yaw 0 (faces -z toward the two-door gate).
-Bounds check: every point is inside the 72 x 84 m floor and the +/-36 x,
-+/-42 z wall envelope.
+Map: bigArena. Date: 2026-12-10. Browser: Chromium headless, 320x180. Input: real KeyW/KeyA/KeyS/KeyD events through the normal player controller.
+No player teleport after spawn, no direct position writes, no forced duel phase, no synthetic simulation ticks.
+The bot was disabled after the natural live start so combat could not end the round before the ramp proof. Spawn, collision, timer and round-end stayed live.
 
-One continuous real-time run. No teleport after the spawn. Real KeyD, KeyW
-and KeyA were held through the real input, collision and round systems.
+Start at the player spawn: t=41887.5 ms, pos=(0.000, 0.002, -36.000), phase=live.
+The route walks to the opponent-spawn pad from behind (z>36), then turns back to the pad. The ramp run starts at the opponent-spawn sample (-0.269, 0.002, 36.553), 0.61 m from the 0,36 centre and inside the 7 m spawn pad.
 
-start              t = 48320.9 ms   (0.000, 0.002, 36.000)
-KeyD right         t = 57832.9 ms   (25.484, 0.002, 36.000)
-KeyW main          t = 65842.9 ms   (26.046, 0.021, 24.915)
-KeyA to centre     t = 75348.8 ms   (0.430, 0.002, 24.928)
-KeyW gate front    t = 81355.9 ms   (-0.133, 0.002, 8.953)
-KeyD to door       t = 83962.5 ms   (5.719, 0.002, 8.354)
-KeyW through gate  t = 92467.9 ms   (6.282, 0.002, -4.640)
-KeyA past crate    t = 95474.8 ms   (2.860, 0.002, -4.676)
-KeyW south lane    t = 98478.3 ms   (2.788, 0.002, -12.737)
-KeyD to bar lane   t = 102982.3 ms  (12.748, 0.002, -13.336)
-KeyW into bar      t = 108487.5 ms  (13.378, 0.002, 0.835)
+Timestamped segments (t is performance.now() at key release; positions are metres)
+--------------------------------------------------------------------------------
+A-to-x4                         42596.6 ms  (  3.054,  0.002, -36.000)  live
+W-to-z20                        52040.5 ms  (  3.617,  0.002,  20.374)  live
+A-to-x20                        55044.8 ms  ( 20.017,  0.002,  20.972)  live
+W-to-z30                        56496.4 ms  ( 20.580,  0.002,  30.215)  live
+D-to-x8                         58844.1 ms  (  7.621,  0.002,  30.813)  live
+W-to-z36                        59799.3 ms  (  7.059,  0.002,  36.039)  live
+D-to-x0                         61016.2 ms  ( -0.126,  0.002,  36.637)  live
+A-to-spawn-x0                   61175.2 ms  (  0.141,  0.002,  36.637)  live
+S-to-opponent-spawn             61334.9 ms  (  0.547,  0.002,  35.848)  live
+W-to-spawn-z36                  61544.3 ms  (  0.584,  0.002,  36.138)  live
+D-to-spawn-x0                   61702.9 ms  ( -0.269,  0.002,  36.553)  live
+opponent-spawn                  61708.9 ms  ( -0.269,  0.002,  36.553)  live
+W-to-z40                        62277.4 ms  ( -0.830,  0.002,  40.179)  live
+A-to-ramp-x25                   66356.0 ms  ( 24.564,  0.002,  40.778)  live
+S-to-ramp-foot                  69388.8 ms  ( 25.126,  0.023,  24.681)  live
+S-up-ramp                       79152.3 ms  ( 25.126,  3.364,  17.426)  live
+deck-top                        79157.2 ms  ( 25.126,  3.364,  17.426)  live
+S-across-deck                   80803.9 ms  ( 25.126,  3.402,   8.424)  live
+deck-edge                       80806.7 ms  ( 25.126,  3.402,   8.424)  live
+S-off-deck                      80964.3 ms  ( 25.126,  3.292,   7.386)  live
+D-to-bar-lane                   83571.8 ms  ( 13.858,  0.002,   4.809)  live
+S-into-bar                      87593.7 ms  ( 12.860,  0.002,   2.378)  live
 
-Result: the player went around the front wall, crossed the centre line,
-passed through the west door of the two-door gate, cleared the inner crate,
-entered the rotated-cover lane and met barNE. The x shift from 12.748 to
-13.378 and the stop at z=0.835 are the rotation-aware slide against the
-angled bar; the bar has a solid rotated footprint. The whole route stayed
-inside the floor and wall bounds.
+Visible ramp and deck proof
+--------------------------------------------------------------------------------
+S-to-ramp-foot     (25.126, 0.023, 24.681)
+S-up-ramp          (25.126, 3.364, 17.426)
+S-across-deck      (25.126, 3.402, 8.424)
+deck-edge          (25.126, 3.402, 8.424)
+S-off-deck         (25.126, 3.292, 7.386)
+D-to-bar-lane      (13.858, 0.002, 4.809)
+S-into-bar         (12.860, 0.002, 2.378)
 
-Round label
------------
-The HUD DOM for Big Arena read:
-  #cineTitle  = "ROUND 1 LOST"
-  #cineKicker = "BIG ARENA · TIME UP"
-  #cineSub    = "0 — 1"
-The map label is Big Arena on the opponent-side round. The title card is
-verified from the HUD DOM; the fresh screenshot evidence/big-arena-round.png
-is letterboxed and does not show the card.
+The visible side ramp is the collidable surface: there are no hidden ramp steps. Its low edge is below the floor, so the capsule walks onto the slope without a vertical lip. The ramp sample climbs from y=0.023 m at z=24.681 m to y=3.364 m at z=17.426 m; the top landing then brings the feet to y=3.402 m, the deck top, at z=8.424 m, inside the z=8..16 m deck. The player crossed the deck from the ramp to the z=8 edge. S-off-deck then steps down to y=3.292 m at z=7.386 m. The final sample is (12.860, 0.002, 2.378), against the barNE lane. barNE is centred at (14,2), is 10 x 0.9 m and 1.6 m high, and is rotated -0.42 rad about Y.
 
-Visual evidence
----------------
-- evidence/big-arena-spawn.png: opponent spawn at z=+36, white grid floor,
-  the two-door gate, side blocks and surrounding walls in the distance.
-- evidence/big-arena-route.png: the central gate and the two capped doorways
-  from the approach.
-- evidence/big-arena-gate.png: the two-door gate close up, central pier,
-  cap and both openings.
-- evidence/big-arena-walk.png: the real-time walk at the rotated bar.
-- evidence/big-arena-round.png: round state; letterboxed.
+Bounds check
+--------------------------------------------------------------------------------
+x range -0.830 .. 25.126 (floor -36 .. 36)
+y range 0.002 .. 3.402 (walkable 0 .. 16)
+z range -36.000 .. 40.778 (floor -42 .. 42)
+All samples are inside the 72 x 84 m floor and the +/-36 / +/-42 m wall envelope.
 
-Not visually inspected
-----------------------
-- The top surfaces of the side and back platform decks.
-- Every one of the four ramps from above; only the gate approach and the
-  bar lane were seen close up.
-- The two inner crates from above.
-- A fresh visible title card in a screenshot; the HUD DOM text is verified,
-  the screenshot is not.
+Round label for this side (one exact string, no alternative)
+--------------------------------------------------------------------------------
+title:  ROUND 1 LOST
+kicker: BIG ARENA · TIME UP
+score:  0 — 1
+phase:  roundEnd
+Read from #cineTitle, #cineKicker and #cineSub after the real round timer reached zero. The text did not render in headless screenshots, so no title-card image is committed.
+
+Rotation captures
+--------------------------------------------------------------------------------
+evidence/big-arena-rotation-barNE.png: single-bar top-down geometry, barNE, with the vertical reference line and angle arc. The filename identifies the bar; evidence/big-arena-rotation.txt gives the exact -0.42 rad value.
+evidence/big-arena-rotation-barSW.png: the same for barSW, 2.7215926536 rad. Both images are geometry diagrams from BIGARENA_AREAS.cover, not game screenshots; no text is claimed because headless Chromium did not render text.
+
+Not visually inspected after this pass
+--------------------------------------------------------------------------------
+- back-block ramps and their deck tops (not walked).
+- the west side-block ramp and its deck top (the east side was walked).
+- the two inner crates from above.
+- a visible title-card screenshot; the label above is DOM-only.

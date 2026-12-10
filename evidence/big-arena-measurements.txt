@@ -54,6 +54,10 @@ Named model choices (not measurement claims)
 - The 5.5 m door opening: the 55 px reading crosses the perspective floor
   edge, so it is not used as a dimension.
 - The four ramps: the page names ramps but publishes no run, rise or angle.
+- The visible side-ramp top landings at z=16.6, top 3.4 m: model landing
+  connecting the tilted ramp to the deck; the page publishes no landing.
+- The side-ramp low edge is below the floor, so the tilted ramp itself is the
+  collision surface; there are no hidden ramp steps.
 - The 3.1 m platform decks and their positions.
 - The two rotated bars, 10 m long at -0.42 rad: the front view shows no
   readable rotated bar, so this is labelled model cover.

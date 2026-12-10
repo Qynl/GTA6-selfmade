@@ -1,0 +1,18 @@
+Big Arena rotated cover — exact geometry
+========================================
+
+barNE.bar
+  centre: (14.000, 0.800, 2.000) m
+  size:   (10.000, 1.600, 0.900) m
+  rot:    (0, -0.420, 0) rad about Y
+  long axis angle in the top-down diagram: -24.06 degrees
+  capture: evidence/big-arena-rotation-barNE.png
+
+barSW.bar
+  centre: (-14.000, 0.800, 2.000) m
+  size:   (10.000, 1.600, 0.900) m
+  rot:    (0, 2.7215926536, 0) rad about Y = -0.420 + pi
+  long axis angle in the top-down diagram: 155.94 degrees
+  capture: evidence/big-arena-rotation-barSW.png
+
+Both bars are model cover: the published front view does not show a readable angle. The captures are generated from these values, not from a game screenshot; they are not a published-angle claim.

@@ -1,3 +1,8 @@
+Big Arena — guard failure captures
+====================================
+
+Every case runs in /tmp/big-perturb3, a throwaway copy of src/, scripts/ and package.json with the current node_modules linked. Each case changes exactly one shipped value, runs node scripts/map-roster.mjs, and exits 1. The source files are restored after every case and compared byte-for-byte.
+
 === dimension (exit 1) ===
 MAP ROSTER FAIL (1)
  - big-arena.model.centralGateWidth: shipped 0.3333333333333333, expected BIGARENA_AREAS model 0.3474576271
@@ -10,13 +15,29 @@ MAP ROSTER FAIL (1)
 MAP ROSTER FAIL (1)
  - big-arena.model.barLength: shipped 0.125, expected BIGARENA_AREAS model 0.1388888889
 
-=== rotation (exit 1) ===
+=== rotationNE (exit 1) ===
 MAP ROSTER FAIL (1)
  - big-arena.model.barRotation: shipped -0.1, expected BIGARENA_AREAS model -0.42
 
-=== published (exit 1) ===
+=== rotationSW (exit 1) ===
+MAP ROSTER FAIL (1)
+ - big-arena.model.barSW.rotation: shipped 2.5, expected 2.721592653589793 for the mirrored bar
+
+=== published-difficulty (exit 1) ===
 MAP ROSTER FAIL (1)
  - big-arena.difficulty: shipped Easy, published Hard (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+
+=== published-mode (exit 1) ===
+MAP ROSTER FAIL (9)
+ - big-arena.gamemodes: shipped "4v4", published includes 3v3 (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+ - big-arena.gamemodes: shipped "4v4", published includes 5v5 (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+ - big-arena.gamemodes: shipped "4v4", published includes 1v1v1 (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+ - big-arena.gamemodes: shipped "4v4", published includes 2v2v2 (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+ - big-arena.gamemodes: shipped "4v4", published includes Ranked 3v3 (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+ - big-arena.gamemodes: shipped "4v4", published includes Gun Game (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+ - big-arena.gamemodes: shipped "4v4", published includes Team Deathmatch (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+ - big-arena.gamemodes: shipped "4v4", published includes Free For All (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+ - big-arena.gamemodes: shipped "4v4", published includes Any special gamemode (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
 
 === floor (exit 1) ===
 MAP ROSTER FAIL (1)
@@ -34,20 +55,22 @@ MAP ROSTER FAIL (3)
  - big-arena.model.spawnOffset: shipped 0.4861111111111111, expected BIGARENA_AREAS model 0.5
 
 === builder (exit 1) ===
-MAP ROSTER FAIL (26)
+MAP ROSTER FAIL (6)
  - big-arena.layout: buildDuelMaps layout diverged from bigArenaLayout(), so the scene is not consuming the constants module
- - big-arena.cover.centralGate.westPier: missing from buildDuelMaps
- - big-arena.cover.centralGate.centrePier: missing from buildDuelMaps
- - big-arena.cover.centralGate.eastPier: missing from buildDuelMaps
- - big-arena.cover.centralGate.cap: missing from buildDuelMaps
- - big-arena.cover.centralGate.westLintel: missing from buildDuelMaps
- - big-arena.cover.centralGate.eastLintel: missing from buildDuelMaps
- - big-arena.cover.sideBlockW.body: missing from buildDuelMaps
- - big-arena.cover.sideBlockE.body: missing from buildDuelMaps
- - big-arena.cover.sideBlockW.deck: missing from buildDuelMaps
- - big-arena.cover.sideBlockE.deck: missing from buildDuelMaps
- - big-arena.cover.backBlockW.body: missing from buildDuelMaps
  - big-arena.cover.backBlockE.body: missing from buildDuelMaps
+ - big-arena.cover.backBlockE.deck: missing from buildDuelMaps
+ - big-arena.cover.backBlockE.ramp: missing from buildDuelMaps
+ - big-arena.cover.missing: backBlockE.body, backBlockE.deck, backBlockE.ramp missing from the built layout
+ - big-arena.model.missing: backBlockE.body, backBlockE.deck, backBlockE.ramp is missing from the built layout
 
-Restored after every case: src/world/bigArena.ts, src/world/rivals-maps-reference.ts and src/world/maps.ts are byte-identical to the workspace (cmp OK).
-Final restore check after the dead-builder cleanup: src/world/bigArena.ts, src/world/rivals-maps-reference.ts and src/world/maps.ts match the restored copy (cmp OK).
+RESTORE True
+
+Restore check: src/world/bigArena.ts, src/world/rivals-maps-reference.ts and src/world/maps.ts match the pre-perturbation copies (cmp OK).
+
+Notes
+-----
+- The dimension case changes the built central gate cap from 25.0169491525 m to 24.0 m; the guard compares the built fraction with the row and BIGARENA_AREAS model.
+- The creator, difficulty and mode cases change the Big Arena row only; each guard names the wiki Maps source.
+- The two rotation cases are separate: barNE at -0.1 rad and barSW at 2.5 rad. Both fail.
+- The constant case removes backBlockE.body from BIGARENA_AREAS.cover; the builder case filters backBlockE out of BIGARENA_SPEC.layout, so the scene stops consuming the constants module.
+- The spawn case moves the opponent spawn to z=35 and is caught by the frozen MAP_REFERENCE and the published opposite-spawn claim.
