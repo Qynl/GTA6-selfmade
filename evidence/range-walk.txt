@@ -1,27 +1,30 @@
 Range opponent-side walk — real browser
 =======================================
 
-Browser: headless Chromium 131.0.6778.33, 1280 x 900, software WebGL.
+Browser: headless Chromium 131.0.6778.33, 640 x 360, software WebGL.
 Map: Shooting Range, selected from the fifth vote card.
 Opponent spawn: (0, 0.02, 28), yaw 0 (faces -z toward the centre).
-Bounds check: x = 0 and z = 28 are inside the 66 x 66 m floor and the
-+/-33 m wall envelope; every segment below stayed inside those bounds.
+Bounds check: all x/z values are inside the 66 x 66 m floor and the
++/-33 m wall envelope.
 
-The headless renderer ran at about 2.7 fps, so the live intro/freeze took
-about 30 s. The first segment is a real-time KeyW walk. The continuous route
-below was then advanced with the game's own `benchFrame` 60 Hz simulation
-hook while the same real KeyW/KeyD was held; this uses the real input
-snapshot, collision and round state, but it is not a real-time walk.
+Primary continuous real-time walk
+---------------------------------
+One browser, one continuous input sequence, no teleport. Real KeyW and KeyD
+were held through the real input, collision and round systems.
 
-Real-time segment
------------------
-t0 = 68040.1 ms, t1 = 71046.0 ms, dt = 3005.9 ms
-start (0, 0.002, 28.000) -> end (0, 0.002, 26.932)
-frames 11; real KeyW held for the whole segment.
+start       t = 48336.1 ms   (0.000, 0.002, 28.000)
+KeyW ->     t = 55343.9 ms   (0.000, 0.002, 10.749)   main route
+KeyD ->     t = 61347.7 ms   (12.788, 0.002, 10.038)  strafe into the lane
+KeyW ->     t = 65850.2 ms   (10.826, 0.002, 8.412)   met barSE and slid
 
-Continuous opponent-side walk (benchFrame, 60 steps per segment)
----------------------------------------------------------------
-No teleport between these segments. Start (0, 0.02, 28), yaw 0.
+The last point is on the angled barSE face: x moved left from 12.788 to
+10.826 as the player pressed forward, so the slide follows the rotation and
+the bar is not an axis-aligned footprint. The whole run is inside bounds.
+
+High-resolution confirmation (separate run, `benchFrame`)
+---------------------------------------------------------
+This run uses the game's own 60 Hz simulation hook with real key state; it
+is a separate confirmation of exact 1 s segments, not a second path.
 
 Main route, KeyW:
 t0 = 44019.0 ms, t1 = 48028.3 ms, dt = 4009.3 ms
@@ -29,7 +32,7 @@ t0 = 44019.0 ms, t1 = 48028.3 ms, dt = 4009.3 ms
 t0 = 48691.1 ms, t1 = 48856.2 ms, dt = 165.1 ms
   (0, 0.002, 20.612) -> (0, 0.002, 12.757)
 
-Strafe to the rotated-cover lane, KeyD:
+Strafe, KeyD:
 t0 = 48981.1 ms, t1 = 49103.2 ms, dt = 122.1 ms
   (0, 0.002, 12.757) -> (7.018, 0.002, 12.159)
 t0 = 49126.0 ms, t1 = 52864.9 ms, dt = 3738.9 ms
@@ -43,15 +46,10 @@ t0 = 53826.3 ms, t1 = 54006.6 ms, dt = 180.3 ms
 t0 = 54017.5 ms, t1 = 59765.0 ms, dt = 5747.5 ms
   (11.015, 0.002, 8.474) -> (8.740, 0.002, 7.720)
 
-Result: the player met the rotated barSE and slid around its angled face;
-the x shift from 13.361 to 11.015 and then 8.740 is the rotation-aware slide.
-The bar is solid and is not an axis-aligned footprint. The whole route is
-inside the floor and wall bounds.
-
 Round label
 -----------
-After the walk the round timer was ended through the real round state. The
-HUD DOM then read:
+After the high-resolution run the round timer was ended through the real
+round state. The HUD DOM then read:
   #cineTitle  = "ROUND 1 WON"
   #cineKicker = "SHOOTING RANGE · TIME UP"
   #cineSub    = "1 — 0"
