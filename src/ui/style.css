@@ -585,6 +585,14 @@ button { font-family: inherit; cursor: pointer; }
   white-space: nowrap;
 }
 .center-prompt.show { opacity: 1; transform: translate(-50%, 0); }
+.oob-warning {
+  position: absolute; left: 50%; top: 14%; transform: translateX(-50%);
+  font-size: 20px; font-weight: 900; letter-spacing: 1.6px; text-transform: uppercase;
+  color: rgb(255, 210, 190); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.7), 0 0 22px rgba(255, 70, 50, 0.55);
+  opacity: 0; pointer-events: none; transition: opacity 0.12s linear; white-space: nowrap;
+}
+.oob-warning.show { opacity: 1; }
+.hud.cine-only .oob-warning { opacity: 0 !important; }
 
 .session-stats {
   position: absolute; left: 18px; top: calc(38% + 152px);

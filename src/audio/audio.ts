@@ -582,6 +582,11 @@ export class AudioEngine implements AudioAPI {
     this.toneHit({ freq: 1760, dur: 0.06, gain: 0.03, type: 'sine' });
   }
 
+  oobBeep(): void {
+    this.toneHit({ freq: 880, freqEnd: 760, dur: 0.09, gain: 0.5, type: 'square', reverb: 0.1 });
+    this.toneHit({ freq: 620, freqEnd: 560, dur: 0.12, gain: 0.32, type: 'square', reverb: 0.1 });
+  }
+
   damageTaken(): void {
     this.toneHit({ freq: 120, freqEnd: 52, dur: 0.22, gain: 0.35, reverb: 0.1 });
     this.noiseHit({ freq: 900, freqEnd: 200, type: 'lowpass', dur: 0.16, gain: 0.18 });

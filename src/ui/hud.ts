@@ -145,6 +145,7 @@ export class Hud {
       </div>
 
       <div class="reload-hint" id="reloadHint"><span>RELOADING</span><i id="reloadBar"></i></div>
+      <div class="oob-warning" id="oobWarning"><span id="oobText">RETURN TO THE DUEL</span></div>
       <div class="center-prompt" id="centerPrompt"></div>
 
       <div class="dmg-dir" id="dmgDir"><span></span></div>
@@ -396,6 +397,18 @@ export class Hud {
     const el = this.$('#centerPrompt');
     el.textContent = text ?? '';
     el.classList.toggle('show', !!text);
+  }
+
+  /** Docks/Bridge out-of-bounds warning: seconds left and the red heat. */
+  setOobWarning(seconds: number | null): void {
+    const el = this.$('#oobWarning');
+    const on = seconds !== null;
+    el.classList.toggle('show', on);
+    if (!on) return;
+    const left = Math.max(0, seconds);
+    const heat = Math.min(1, Math.max(0, 1 - left / 4));
+    this.$('#oobText').textContent = `RETURN TO THE DUEL ${left.toFixed(1)}`;
+    el.style.color = `rgb(255, ${Math.round(210 - heat * 160)}, ${Math.round(190 - heat * 150)})`;
   }
 
   toast(text: string, crit = false): void {

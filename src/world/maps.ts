@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BoxDef, MapDef, MatKind } from '../core/types';
+import type { BoxDef, LadderDef, MapDef, MatKind, OobZone } from '../core/types';
 import { ARENA_BOT_BOUNDS, ARENA_BOT_SPAWN, ARENA_PLAYER_SPAWN, arenaLayout, buildArena } from './arena';
 import { addBox, flushBevelBatches, newContext } from './map';
 
@@ -55,6 +55,10 @@ export interface MapSpec {
   opponentYaw: number;
   botSpawns: Vec3[];
   botBounds: Bounds;
+  /** Roof ladders (Docks publishes one per building). */
+  ladders?: LadderDef[];
+  /** Out-of-bounds terminal with its warning timer (Docks, Bridge). */
+  oob?: OobZone;
   /** Extra scenery that is not collision (distant hills, ships, skyline). */
   decor?: (group: THREE.Group) => void;
 }
@@ -640,9 +644,77 @@ export function crossroadsLayout(): BoxDef[] {
 const DOCK_HALF_X = 25;
 const DOCK_HALF_Z = 20;
 
+/** The four warehouses. The page: four buildings, each with an interior and a
+ * ladder to the roof. */
+export const DOCK_BUILDINGS: ReadonlyArray<readonly [number, number]> = [
+  [-13.2, -9.8],
+  [13.2, -9.8],
+  [-13.2, 9.8],
+  [13.2, 9.8],
+];
+
+/** Published barrels sit in the centre of the map. The page publishes no
+ * count, radius or placement, so this layout is this repo's model. */
+export const DOCK_BARRELS: ReadonlyArray<readonly [number, number]> = [
+  [0, -2.2],
+  [2.4, 1.2],
+  [-2.4, 2.4],
+  [1.0, 4.6],
+  [-3.4, -1.4],
+  [3.2, -3.6],
+];
+
+/** One ladder on each warehouse, from the apron to the 5.9 m roof. */
+export const DOCK_LADDERS: LadderDef[] = [
+  { x: -18.55, z: -9.8, baseY: 0, topY: 5.9, into: [1, 0] },
+  { x: 18.55, z: -9.8, baseY: 0, topY: 5.9, into: [-1, 0] },
+  { x: -13.2, z: 5.85, baseY: 0, topY: 5.9, into: [0, 1] },
+  { x: 13.2, z: 5.85, baseY: 0, topY: 5.9, into: [0, 1] },
+];
+
+/** The out-of-bounds container terminal beyond the north parapet. The page
+ * says entering it begins the warning; Bridge publishes the 4 s / 7 beeps. */
+export const DOCK_OOB: OobZone = {
+  min: [2, 20],
+  max: [24, 31],
+  seconds: 4,
+  beeps: 7,
+};
+
+function ladderVisual(out: BoxDef[], x: number, z: number, top: number, axis: 'x' | 'z'): void {
+  const off = (a: number, s: number): [number, number] =>
+    axis === 'x' ? [x + a, z + s * 0.3] : [x + s * 0.3, z + a];
+  for (const s of [-1, 1]) {
+    const [rx, rz] = off(0.07, s);
+    block(out, rx, rz, 0.08, 0.08, top, 'metal', 0, { collide: false });
+  }
+  for (let y = 0.3; y < top; y += 0.34) {
+    const [rx, rz] = off(0.07, 0);
+    if (axis === 'x') block(out, rx, rz, 0.1, 0.66, 0.06, 'trim', y, { collide: false });
+    else block(out, rx, rz, 0.66, 0.1, 0.06, 'trim', y, { collide: false });
+  }
+}
+
+/**
+ * The quay seal with one opening: the north gap at x 7..13 leads onto the
+ * published out-of-bounds container terminal. Every other edge is walled to
+ * the same 9 m as the old invisible seal, and the ceiling only covers the
+ * quay, so the terminal is open sky.
+ */
+function docksSeal(out: BoxDef[]): void {
+  const h = 9;
+  box(out, [0, h / 2, -DOCK_HALF_Z - 0.5], [DOCK_HALF_X * 2 + 1, h, 1], 'stone', { render: false });
+  box(out, [-DOCK_HALF_X - 0.5, h / 2, 0], [1, h, DOCK_HALF_Z * 2], 'stone', { render: false });
+  box(out, [DOCK_HALF_X + 0.5, h / 2, 0], [1, h, DOCK_HALF_Z * 2], 'stone', { render: false });
+  // North wall split around the terminal corridor (x 7..13).
+  box(out, [-9, h / 2, DOCK_HALF_Z + 0.5], [32, h, 1], 'stone', { render: false });
+  box(out, [19, h / 2, DOCK_HALF_Z + 0.5], [12, h, 1], 'stone', { render: false });
+  box(out, [0, h + 0.2, 0], [DOCK_HALF_X * 2 + 1, 0.4, DOCK_HALF_Z * 2 + 1], 'stone', { render: false });
+}
+
 export function docksLayout(): BoxDef[] {
   const out: BoxDef[] = [];
-  seal(out, DOCK_HALF_X, DOCK_HALF_Z);
+  docksSeal(out);
 
   // Open water, then the quay slab and its visible stone edge.
   box(out, [0, -2.9, 0], [90, 0.2, 70], 'water', { collide: false });
@@ -663,8 +735,13 @@ export function docksLayout(): BoxDef[] {
 
   // Steel parapet around the quay (visible edge + collision). The invisible
   // seal above it closes the rest.
+  // The north parapet breaks at x 7..13 for the terminal walkway; every other
+  // edge stays solid. Splitting it is what makes the published terminal
+  // reachable instead of a sealed decoration.
+  block(out, 0, -(DOCK_HALF_Z - 0.2), DOCK_HALF_X * 2 - 0.4, 0.32, 1.0, 'metal');
+  block(out, -9, DOCK_HALF_Z - 0.2, 32, 0.32, 1.0, 'metal');
+  block(out, 19, DOCK_HALF_Z - 0.2, 12, 0.32, 1.0, 'metal');
   for (const s of [-1, 1]) {
-    block(out, 0, s * (DOCK_HALF_Z - 0.2), DOCK_HALF_X * 2 - 0.4, 0.32, 1.0, 'metal');
     block(out, s * (DOCK_HALF_X - 0.2), 0, 0.32, DOCK_HALF_Z * 2 - 0.4, 1.0, 'metal');
   }
   // Bollards.
@@ -674,26 +751,28 @@ export function docksLayout(): BoxDef[] {
     }
   }
 
-  // Four warehouses in the corners, doors facing the yard.
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const cx = sx * 13.2;
-      const cz = sz * 9.8;
-      building(
-        out,
-        cx,
-        cz,
-        10.4,
-        7.6,
-        5.6,
-        sx > 0 ? 'brick' : 'stone',
-        sz > 0 ? 'south' : 'north',
-        'roof',
-      );
-      // Rooftop vent + a small stair stack you can climb to the parapet.
-      block(out, cx - sx * 2.4, cz + sz * 1.4, 1.4, 1.4, 1.2, 'metal', 5.9);
-      block(out, cx + sx * 2.6, cz - sz * 2.2, 2.0, 1.2, 0.55, 'arenaDark', 0.0);
-    }
+  // Four warehouses in the corners, doors facing the yard. Every one has an
+  // interior and a ladder to its roof (the page's trivia).
+  for (const [cx, cz] of DOCK_BUILDINGS) {
+    const sx = Math.sign(cx);
+    const sz = Math.sign(cz);
+    building(
+      out,
+      cx,
+      cz,
+      10.4,
+      7.6,
+      5.6,
+      sx > 0 ? 'brick' : 'stone',
+      sz > 0 ? 'south' : 'north',
+      'roof',
+    );
+    // Rooftop vent + a small stair stack you can climb to the parapet.
+    block(out, cx - sx * 2.4, cz + sz * 1.4, 1.4, 1.4, 1.2, 'metal', 5.9);
+    block(out, cx + sx * 2.6, cz - sz * 2.2, 2.0, 1.2, 0.55, 'arenaDark', 0.0);
+  }
+  for (const l of DOCK_LADDERS) {
+    ladderVisual(out, l.x, l.z, l.topY, Math.abs(l.into[0]) > 0 ? 'x' : 'z');
   }
 
   // West loading dock: a 1.2 m platform with a two-step approach at each end.
@@ -829,6 +908,43 @@ export function docksLayout(): BoxDef[] {
   }
   block(out, -8, 15.0, 6.0, 0.26, 0.26, 'metal', 4.1, { collide: false });
   block(out, -8, 15.0, 6.0, 0.26, 0.26, 'metal', 1.9, { collide: false });
+
+  // Explosive Barrels in the centre yard. Their collision boxes are tagged so
+  // an exploded barrel can be removed from the collision world; the barrel
+  // meshes themselves are built by ExplosiveBarrels so they can disappear.
+  DOCK_BARRELS.forEach(([x, z], i) => {
+    box(out, [x, 0.6, z], [0.9, 1.2, 0.9], 'red', { render: false, tag: `barrel:${i}` });
+  });
+
+  /* ------------------------------------------------- out-of-bounds terminal -- */
+  // Connected beyond the north parapet through a 6 m gap. Entering this area
+  // starts the published warning screen and the 4 s kill timer.
+  box(out, [13, -0.5, 25.5], [22, 1, 11], 'stone');
+  box(out, [10, -0.5, 24.5], [6, 1, 9], 'stone');
+  for (const s of [-1, 1]) {
+    block(out, s > 0 ? 24.5 : 1.5, 25.5, 1, 11, 1.1, 'stone');
+  }
+  block(out, 13, 31, 23, 1, 1.1, 'stone');
+  // Terminal lane paint and a warning stripe at the entrance.
+  decal(out, 13, 25.5, 18, 0.16, 'trim', 0.04);
+  box(out, [10, 0.04, 20.6], [5.6, 0.03, 0.7], 'pad', { collide: false, glow: 1 });
+  // Cargo container stacks (four stacks, two high) and the red crane.
+  for (const [x, z, m] of [
+    [5.5, 24.5, 'red'],
+    [9.0, 27.4, 'accent'],
+    [15.0, 24.5, 'metal'],
+    [19.0, 27.4, 'red'],
+  ] as Array<[number, number, MatKind]>) {
+    block(out, x, z, 6.0, 2.4, 2.5, m, 0);
+    block(out, x, z, 6.0, 2.4, 2.5, m, 2.5);
+  }
+  // Red crane: base, tower, boom, cable and hook.
+  block(out, 22.0, 29.2, 2.6, 2.6, 0.9, 'stone');
+  block(out, 22.0, 29.2, 1.1, 1.1, 13.5, 'red');
+  box(out, [17.2, 13.8, 29.2], [9.6, 0.55, 0.8], 'red', { collide: false });
+  box(out, [12.7, 13.8, 29.2], [1.2, 0.9, 1.2], 'arenaDark', { collide: false });
+  box(out, [12.7, 9.6, 29.2], [0.08, 7.6, 0.08], 'metal', { collide: false });
+  block(out, 12.7, 29.2, 0.6, 0.6, 0.6, 'metal', 5.4, { collide: false });
 
   return out;
 }
@@ -1004,6 +1120,8 @@ function buildExtra(scene: THREE.Scene, spec: MapSpec): DuelMap {
     dummySpots: ctx.dummySpots,
     botSpawns: spec.botSpawns,
     group,
+    ladders: spec.ladders,
+    oob: spec.oob,
   };
   return {
     id: spec.id,
@@ -1110,6 +1228,8 @@ export const DOCKS_SPEC: MapSpec = {
     difficulty: 'Medium',
     accent: '#54c8e8',
     layout: docksLayout(),
+    ladders: DOCK_LADDERS,
+    oob: DOCK_OOB,
     spawn: [0, 0.02, -17.4],
     spawnYaw: Math.PI,
     opponentSpawn: [0, 0.02, 17.4],

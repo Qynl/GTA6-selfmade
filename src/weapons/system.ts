@@ -29,6 +29,16 @@ import {
   projectilesPerTrigger,
 } from './combat';
 
+/** A map prop that bullets can damage (Docks explosive barrels). */
+export interface MapPropHit {
+  dist: number;
+  damage(amount: number): void;
+}
+
+export interface MapPropsAPI {
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): MapPropHit | null;
+}
+
 export interface WeaponDeps {
   camera: THREE.PerspectiveCamera;
   player: Player;
@@ -45,6 +55,8 @@ export interface WeaponDeps {
   viewmodel: ViewmodelAPI;
   world: CollisionWorld;
   scene: THREE.Scene;
+  /** Active map's shootable props (only present on maps that publish them). */
+  props?: MapPropsAPI;
 }
 
 export interface WeaponSnapshot {
@@ -112,6 +124,8 @@ export class WeaponSystem {
   private cooldown = 0;
   /** Utility cooldown is separate: a 45 s horn must not lock the gun. */
   private utilityCooldown = 0;
+  private readonly _propPoint = new THREE.Vector3();
+  private readonly _propNormal = new THREE.Vector3();
   private reloadT = 0;
   private reloading = false;
   private adsT = 0;
@@ -800,6 +814,8 @@ export class WeaponSystem {
     let killedAny = false;
     let remoteDamage = 0;
     let remoteHead = false;
+    this._propPoint.set(0, 0, 0);
+    this._propNormal.set(0, 0, 0);
 
     for (let i = 0; i < pellets; i++) {
       const dir = _v4.copy(baseDir);
@@ -821,10 +837,21 @@ export class WeaponSystem {
       const worldHit = this.deps.world.raycast(eye, dir, 220);
       let endDist = 160;
       if (worldHit) endDist = worldHit.dist;
-      // A bullet that reaches a placed Satchel detonates it instead of
-      // passing through: the page's "detonate or shoot the satchels".
+      // Map props (Docks barrels) stop the round and take weapon damage.
+      // The page: 50 damage explodes a barrel. This runs before the satchel so
+      // whichever prop is nearest wins.
       const sat = this.satchelRay(eye, dir, endDist);
-      if (sat) {
+      const prop = this.deps.props?.raycast(eye, dir, endDist) ?? null;
+      if (prop && prop.dist <= endDist + 0.05) {
+        endDist = prop.dist;
+        anyHit = true;
+        this.deps.effects.impact(
+          this._propPoint.copy(eye).addScaledVector(dir, prop.dist),
+          this._propNormal.copy(dir).negate(),
+          'metal',
+        );
+        prop.damage(Math.max(1, hitDamage(w, prop.dist, false)));
+      } else if (sat) {
         endDist = sat.pos.distanceTo(eye);
         this.detonateSatchels(sat);
         this.hitmarkerT = 0.18;

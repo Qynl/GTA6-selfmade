@@ -8,6 +8,7 @@ for (const [entry, out] of [
   ['src/world/map-reference.ts', '/tmp/mapref.mjs'],
   ['src/world/map.ts', '/tmp/mapmod.mjs'],
   ['src/world/rivals-maps-reference.ts', '/tmp/rivalsmaps.mjs'],
+  ['src/world/barrels.ts', '/tmp/barrels.mjs'],
 ]) {
   execFileSync('npx', ['esbuild', entry, '--bundle', '--format=esm', '--platform=node', `--outfile=${out}`], {
     stdio: 'inherit',
@@ -18,6 +19,7 @@ const arena = await import('/tmp/arena.mjs');
 const { MAP_REFERENCE } = await import('/tmp/mapref.mjs');
 const mapmod = await import('/tmp/mapmod.mjs');
 const { RIVALS_MAPS } = await import('/tmp/rivalsmaps.mjs');
+const { BARREL_HEALTH, BARREL_DAMAGE } = await import('/tmp/barrels.mjs');
 // Minimal DOM for buildRange's canvas textures: every 2d call is a no-op.
 const ctxStub = new Proxy(
   {},
@@ -121,6 +123,37 @@ for (const id of Object.keys(RIVALS_MAPS)) {
   if (!shipped.some((m) => m.id === id)) fails.push(`${id}: RIVALS row has no shipped map`);
 }
 
+// Docks: the published numbers must equal the shipped map facts.
+const dockRow = RIVALS_MAPS.docks;
+const dockBuildings = maps.DOCK_BUILDINGS.length;
+const dockBarrels = maps.DOCK_BARRELS.length;
+const dockLadders = maps.DOCK_LADDERS.length;
+const dockOob = maps.DOCK_OOB;
+if (dockRow.publishedBuildings !== undefined && dockRow.publishedBuildings !== dockBuildings) {
+  fails.push(`docks.buildings: shipped ${dockBuildings}, published ${dockRow.publishedBuildings} (${dockRow.page})`);
+}
+if (dockRow.publishedBarrels !== undefined && dockRow.publishedBarrels !== (dockBarrels > 0)) {
+  fails.push(`docks.barrels: shipped ${dockBarrels > 0}, published ${dockRow.publishedBarrels} (${dockRow.page})`);
+}
+if (dockRow.publishedBarrelHealth !== undefined && dockRow.publishedBarrelHealth !== BARREL_HEALTH) {
+  fails.push(`docks.barrelHealth: shipped ${BARREL_HEALTH}, published ${dockRow.publishedBarrelHealth} (${dockRow.page})`);
+}
+if (dockRow.publishedBarrelDamage !== undefined && dockRow.publishedBarrelDamage !== BARREL_DAMAGE) {
+  fails.push(`docks.barrelDamage: shipped ${BARREL_DAMAGE}, published ${dockRow.publishedBarrelDamage} (${dockRow.page})`);
+}
+if (dockRow.publishedLadders !== undefined && dockRow.publishedLadders !== (dockLadders === dockBuildings)) {
+  fails.push(`docks.ladders: shipped ${dockLadders === dockBuildings}, published ${dockRow.publishedLadders} (one per building) (${dockRow.page})`);
+}
+if (dockRow.publishedOobSeconds !== undefined && dockRow.publishedOobSeconds !== dockOob.seconds) {
+  fails.push(`docks.oobSeconds: shipped ${dockOob.seconds} s, published ${dockRow.publishedOobSeconds} s (${dockRow.page})`);
+}
+if (dockRow.publishedOobBeeps !== undefined && dockRow.publishedOobBeeps !== dockOob.beeps) {
+  fails.push(`docks.oobBeeps: shipped ${dockOob.beeps}, published ${dockRow.publishedOobBeeps} (${dockRow.page})`);
+}
+if (dockRow.publishedTerminal !== undefined && dockRow.publishedTerminal !== !!dockOob) {
+  fails.push(`docks.terminal: shipped ${!!dockOob}, published ${dockRow.publishedTerminal} (${dockRow.page})`);
+}
+
 if (fails.length) {
   console.error(`MAP ROSTER FAIL (${fails.length})`);
   for (const f of fails) console.error(' - ' + f);
@@ -130,3 +163,4 @@ console.log(
   `MAP ROSTER OK: ${shipped.length} shipped maps joined by id to MAP_REFERENCE; ` +
     `${rivalsRows} RIVALS rows joined to their own wiki pages, with source, hazards, divergences and unpublished fields`,
 );
+console.log('NEXT: Docks complete; next unfinished map is Bridge (published 4 s / 7 beeps out-of-bounds kill and the bus landmark).');

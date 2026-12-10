@@ -12,7 +12,9 @@ import { loadSave, saveGame, saveSoon, DEFAULT_SETTINGS, type SaveData } from '.
 import { keyLabel } from './core/binds';
 import { buildEnvironment, buildRange } from './world/map';
 import { ARENA_BOT_SPAWN, ARENA_PLAYER_SPAWN } from './world/arena';
-import { buildDuelMaps, type DuelMap } from './world/maps';
+import { buildDuelMaps, DOCK_BARRELS, type DuelMap } from './world/maps';
+import { BARREL_DAMAGE, BARREL_RADIUS, ExplosiveBarrels } from './world/barrels';
+import { OutOfBounds } from './world/oob';
 import { CollisionWorld } from './world/collision';
 import { Player } from './player/player';
 import { createViewmodel } from './weapons/viewmodels';
@@ -182,6 +184,52 @@ let activeDuel: DuelMap = duelMaps[0];
 const arenaMap = activeDuel.map;
 const arenaWorld = duelWorlds.get(activeDuel)!;
 
+/* Docks hazards: explosive barrels and the out-of-bounds terminal. */
+const docksMap = duelMaps.find((m) => m.id === 'docks')!;
+const explodedBarrels = new Set<number>();
+let activeBarrels: ExplosiveBarrels | null = null;
+let oobTracker: OutOfBounds | null = null;
+
+function rebuildDockWorld(): void {
+  const world = new CollisionWorld(
+    docksMap.map.boxes.filter((b) => {
+      if (!b.tag?.startsWith('barrel:')) return true;
+      return !explodedBarrels.has(Number(b.tag.slice('barrel:'.length)));
+    }),
+  );
+  duelWorlds.set(docksMap, world);
+  if (activeDuel === docksMap) {
+    activeWorld = world;
+    player.setWorld(world);
+    weapons.setWorld(world);
+  }
+}
+
+function resetDockHazards(): void {
+  barrels.reset();
+  explodedBarrels.clear();
+  rebuildDockWorld();
+}
+
+const barrels = new ExplosiveBarrels(docksMap.map.group, DOCK_BARRELS, {
+  onExplode: (index, point) => {
+    explodedBarrels.add(index);
+    effects.explosion(point, BARREL_RADIUS);
+    audio.explosion();
+    const inRadius = (x: number, y: number, z: number): boolean =>
+      Math.hypot(x - point.x, y + 0.9 - point.y, z - point.z) <= BARREL_RADIUS;
+    if (player.alive && inRadius(player.pos.x, player.pos.y, player.pos.z)) {
+      player.takeDamage(BARREL_DAMAGE);
+      hud.damageFlash(0.6);
+      if (!player.alive) die('EXPLOSIVE BARREL', point);
+    }
+    for (const b of bots.bots) {
+      if (b.alive && inRadius(b.pos.x, b.pos.y, b.pos.z)) bots.damage(b, BARREL_DAMAGE, false);
+    }
+    rebuildDockWorld();
+  },
+});
+
 let activeMap: MapDef = rangeMap;
 let activeWorld: CollisionWorld = rangeWorld;
 
@@ -192,7 +240,11 @@ function useMap(next: MapDef, world: CollisionWorld): void {
   for (const dm of duelMaps) dm.map.group.visible = next === dm.map;
   const [sx, sy, sz] = next.spawn;
   player.setWorld(world, new THREE.Vector3(sx, sy, sz));
+  player.setLadders(next.ladders ?? []);
   weapons.setWorld(world);
+  activeBarrels = next === docksMap.map ? barrels : null;
+  oobTracker = next.oob ? new OutOfBounds(next.oob) : null;
+  hud.setOobWarning(null);
 }
 
 /** The collision world that belongs to one duel map. */
@@ -315,6 +367,7 @@ const weapons = new WeaponSystem(
     viewmodel,
     world: activeWorld,
     scene,
+    props: { raycast: (origin, dir, maxDist) => activeBarrels?.raycast(origin, dir, maxDist) ?? null },
     remote: netTarget,
     skinPitch: (id) => {
       const skin = equippedSkinFor(id);
@@ -1043,6 +1096,7 @@ function startSession(fresh: boolean, kind: SessionKind = 'range'): void {
   hud.setPing(null);
   const isDuel = kind === 'duel';
   const sessionMap = isDuel ? activeDuel.map : rangeMap;
+  resetDockHazards();
   useMap(sessionMap, isDuel ? duelWorldFor(activeDuel) : rangeWorld);
   bots.setSpawns(sessionMap.botSpawns, isDuel ? activeDuel.botBounds : undefined);
   duel.active = isDuel;
@@ -1147,6 +1201,7 @@ function beginDuelRound(): void {
   hud.setDuelTarget(DUEL_TARGET);
   hud.setDuelTimer(ROUND_SECONDS);
   duel.playerDied = false;
+  resetDockHazards();
   player.respawn(new THREE.Vector3(...activeDuel.spawn));
   player.yaw = activeDuel.spawnYaw;
   player.pitch = DUEL_SPAWN_PITCH;
@@ -1949,6 +2004,8 @@ function respawn(): void {
   weapons.respawnReset();
   bots.reset();
   bots.setNameplatesVisible(true);
+  oobTracker?.reset();
+  hud.setOobWarning(null);
   spawnGuard = 2.6;
   deathCamT = 0;
   suppressLockPauseUntil = performance.now() + 2200;
@@ -2596,6 +2653,14 @@ function frame(now: number): void {
       stepInput.crouchPressed = false;
     }
     if (steps === 8) accumulator = 0;
+
+    // Docks terminal: warning and 7 beeps over 4 s, then death.
+    if (oobTracker) {
+      const ob = oobTracker.update(dt, player.pos);
+      if (ob.beep) audio.oobBeep();
+      hud.setOobWarning(ob.inside ? ob.left : null);
+      if (ob.died && player.alive) die('OUT OF BOUNDS');
+    }
 
     if (online.active) {
       netOpponent?.update(dt);

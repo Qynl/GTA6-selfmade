@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TUNING } from '../core/config';
 import { clamp, damp } from '../core/math';
 import type { InputSnapshot } from '../core/input';
+import type { LadderDef } from '../core/types';
 import { CollisionWorld, sphereCenter } from '../world/collision';
 
 export interface MoveMods {
@@ -122,6 +123,8 @@ export class Player {
   private viewY = 0;
   /** Last surface height the capsule stood on. Bounds the step-up height. */
   private groundY = 0;
+  /** Map-published roof ladders (Docks). Empty everywhere else. */
+  private ladders: LadderDef[] = [];
 
   events: PlayerEvents = {};
 
@@ -140,6 +143,44 @@ export class Player {
   setWorld(world: CollisionWorld, spawnPos?: THREE.Vector3): void {
     this.world = world;
     if (spawnPos) this.spawn.copy(spawnPos);
+  }
+
+  /** Swap the map's ladder routes (empty for every map but Docks). */
+  setLadders(ladders: LadderDef[]): void {
+    this.ladders = ladders;
+  }
+
+  /** A ladder is climbable when the player stands at its base and pushes forward. */
+  private ladderAt(): LadderDef | null {
+    for (const l of this.ladders) {
+      if (this.pos.y < l.baseY - 0.6 || this.pos.y > l.topY + 0.2) continue;
+      if (Math.hypot(this.pos.x - l.x, this.pos.z - l.z) < 0.9) return l;
+    }
+    return null;
+  }
+
+  private climbLadder(l: LadderDef, dt: number): void {
+    this.sliding = false;
+    this.crouching = false;
+    this.airCrouching = false;
+    this.onGround = false;
+    this.speed = 0;
+    this.sprinting = false;
+    this.vel.set(l.into[0] * 0.8, 3.4, l.into[1] * 0.8);
+    this.pos.y += 3.4 * dt;
+    this.pos.x += l.into[0] * 0.5 * dt;
+    this.pos.z += l.into[1] * 0.5 * dt;
+    if (this.pos.y >= l.topY - 0.12) {
+      // Step onto the roof instead of hanging at the top rung.
+      this.pos.y = l.topY + 0.12;
+      this.pos.x += l.into[0] * 0.9;
+      this.pos.z += l.into[1] * 0.9;
+      this.vel.set(0, 0, 0);
+      this.onGround = true;
+    }
+    this.viewY = this.pos.y;
+    this.groundY = this.pos.y;
+    this.eyeCurrent = TUNING.eyeStand;
   }
 
   get capsuleHeight(): number {
@@ -280,6 +321,13 @@ export class Player {
     // changes the movement target: running is always the same speed.
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.sprinting = this.onGround && hasWish && this.speed > TUNING.sprintSpeed * 0.7;
+
+    // A map ladder is a real climb route: stand at it and push forward.
+    const ladder = this.ladderAt();
+    if (ladder && this.pos.y < ladder.topY + 0.05 && (input.forward > 0.15 || input.jump)) {
+      this.climbLadder(ladder, dt);
+      return;
+    }
 
     // --- crouch / slide ---------------------------------------------------
     // Never grow the capsule into a ceiling. A crouch that is still blocked

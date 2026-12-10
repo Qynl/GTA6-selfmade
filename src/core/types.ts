@@ -228,6 +228,27 @@ export interface BoxDef {
   uv?: number;
   /** Build the rendered face from beveled ~1 m modules (Arena). */
   bevel?: boolean;
+  /** Stable id for a map-owned prop (used to rebuild collision when it is destroyed). */
+  tag?: string;
+}
+
+/** A climbable ladder route on a map (Docks: every building has one). */
+export interface LadderDef {
+  x: number;
+  z: number;
+  baseY: number;
+  /** Top of the climb, at the roof surface. */
+  topY: number;
+  /** Direction from the ladder into the roof, so the player steps onto it. */
+  into: [number, number];
+}
+
+/** Published out-of-bounds area: warning, then death if the player stays. */
+export interface OobZone {
+  min: [number, number];
+  max: [number, number];
+  seconds: number;
+  beeps: number;
 }
 
 export interface MapDef {
@@ -238,6 +259,10 @@ export interface MapDef {
   botSpawns: [number, number, number][];
   /** Every rendered piece belongs to this group so a map can be swapped in place. */
   group: THREE.Group;
+  /** Roof ladders, when the map publishes them (Docks). */
+  ladders?: LadderDef[];
+  /** Out-of-bounds area with its warning timer (Docks terminal, Bridge). */
+  oob?: OobZone;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -289,6 +314,8 @@ export interface AudioAPI {
   uiHover(): void;
   countdownTick(): void;
   damageTaken(): void;
+  /** Out-of-bounds warning beep (7 across the 4 s terminal timer). */
+  oobBeep(): void;
   respawn(): void;
   ambient(on: boolean): void;
 }

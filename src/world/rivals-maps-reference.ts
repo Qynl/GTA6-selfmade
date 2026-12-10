@@ -19,6 +19,17 @@ export interface RivalsMapRow {
   spawnsOpposite: boolean;
   /** Published hazards or map mechanics. Empty when the page lists none. */
   hazards: string;
+  /** Published map facts, where the page gives a count or value. */
+  publishedBuildings?: number;
+  publishedBarrels?: boolean;
+  publishedBarrelHealth?: number;
+  publishedBarrelDamage?: number;
+  publishedLadders?: boolean;
+  publishedOobSeconds?: number;
+  publishedOobBeeps?: number;
+  publishedTerminal?: boolean;
+  /** Published gamemode list, kept as text: the sim is duel-only. */
+  gamemodes?: string;
   /** How this repo's map differs from the page, and why. Never empty. */
   divergence: string;
   /** Fields the wiki does not publish for this map. Never empty. */
@@ -46,10 +57,20 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     difficulty: 'Medium',
     spawnsOpposite: true,
     hazards:
-      'water kills on contact; explosive barrels deal 75 damage after taking 50; breakable windows; out-of-bounds container terminal',
+      'explosive barrels (50 damage to explode, 75 damage in radius); out-of-bounds container terminal warning, then death if the player does not return',
+    publishedBuildings: 4,
+    publishedBarrels: true,
+    publishedBarrelHealth: 50,
+    publishedBarrelDamage: 75,
+    publishedLadders: true,
+    publishedOobSeconds: 4,
+    publishedOobBeeps: 7,
+    publishedTerminal: true,
+    gamemodes: '1v1, 2v2, 3v3, 4v4, 5v5, 1v1v1, 2v2v2, Ranked, GG, TDM, FFA',
     divergence:
-      'This repo\u2019s Docks has no water death, no explosive barrels and no breakable windows; its 48 x 38 m platform is this repo\u2019s model.',
-    unpublished: 'map size, spawn coordinates, barrel count and placement',
+      'This repo is a 1v1 duel sim, so the published 2v2 to 5v5, 1v1v1, 2v2v2, Ranked, GG, TDM and FFA modes are not selectable. The four buildings, their interiors, a ladder on each roof, six centre barrels and the out-of-bounds terminal are modelled; the wiki publishes no barrel radius, count or placement and no terminal geometry, so those are this repo\u2019s model. Contract rewards and the far-off hidden ship are not modelled.',
+    unpublished: 'map size, spawn coordinates, barrel radius/count/placement, terminal layout, out-of-bounds area geometry',
+    note: 'The page has no Update sections; the 4 s / 7 beeps warning is the Bridge rule the Docks page points to ("just like Bridge").',
   },
   bridge: {
     name: 'Bridge',
