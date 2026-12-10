@@ -144,3 +144,119 @@ export const RIVALS_MOVEMENT: Record<string, RivalsMovementRow> = {
 export const RIVALS_MOVEMENT_PAGE = 'https://robloxrivals.fandom.com/wiki/Mechanics';
 export const RIVALS_TECHS_PAGE = TECH;
 export const RIVALS_MOVEMENT_COUNT = 13;
+
+// Discovery pass on 2026-12-10: 18 API search terms and 18 prefix lookups
+// (slide, sliding, slide jump, slide jumping, fast slide, jump, double jump,
+// triple jump, bunny hop, bhop, dash, air dash, momentum, air control, crouch,
+// sprint, movement, strafe). Every candidate below was then read by its exact
+// title with redirects followed. Techs is the only article whose subject is
+// movement; the rest are items or weapons that mention a movement term.
+export interface MovementDiscovery {
+  queries: string[];
+  candidates: { title: string; url: string; result: string }[];
+  /** The article that covers this entry, or null when none does. */
+  article: string | null;
+  articleUrl: string | null;
+  /** What the pages state numerically about this entry. */
+  publishedValues: string;
+}
+
+export const RIVALS_MOVEMENT_DISCOVERY: Record<string, MovementDiscovery> = {
+  sprint: {
+    queries: ['sprint', 'movement', 'strafe'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: mentions Sprint once as a setup step, no value' },
+      { title: 'Fun Facts', url: 'https://robloxrivals.fandom.com/wiki/Fun_Facts', result: 'article: does not cover sprint' },
+    ], article: null, articleUrl: null, publishedValues: 'none: the pages give no sprint speed',
+  },
+  walk: {
+    queries: ['movement', 'sprint'],
+    candidates: [{ title: 'Techs', url: TECH, result: 'article: no walk section or value' }],
+    article: null, articleUrl: null, publishedValues: 'none',
+  },
+  crouch: {
+    queries: ['crouch', 'slide'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: says a crouch input makes a slide leap faster, no value' },
+      { title: 'Emotes', url: 'https://robloxrivals.fandom.com/wiki/Emotes', result: 'article: unrelated' },
+    ], article: null, articleUrl: null, publishedValues: 'none: no crouch height or speed',
+  },
+  jump: {
+    queries: ['jump', 'double jump', 'triple jump'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: describes jump techs, no speed or height' },
+      { title: 'Jump Pad', url: 'https://robloxrivals.fandom.com/wiki/Jump_Pad', result: 'article: item, 3 ammo, 90 s lifetime, 0.50 s cooldown; no player jump value' },
+      { title: 'Jump Shard', url: 'https://robloxrivals.fandom.com/wiki/Jump_Shard', result: 'article: collectable, 9 unlock the Jump Pad; no jump value' },
+    ], article: null, articleUrl: null, publishedValues: 'none for the player jump; Jump Pad 0.50 s cooldown and 90 s lifetime are item fields',
+  },
+  doubleJump: {
+    queries: ['double jump', 'triple jump', 'jump', 'movement'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: names Double, Triple and Quadruple Jump sections, no numbers' },
+      { title: 'Fists', url: 'https://robloxrivals.fandom.com/wiki/Fists', result: 'article: double_jumps=1, move_speed=+5%' },
+      { title: 'Bow', url: 'https://robloxrivals.fandom.com/wiki/Bow', result: 'article: double_jumps=1, move_speed=+5%' },
+      { title: 'Daggers', url: 'https://robloxrivals.fandom.com/wiki/Daggers', result: 'article: double_jumps=1, move_speed=+10% (trivia says +15% to +5%; conflict)' },
+    ],
+    article: 'Techs', articleUrl: TECH,
+    publishedValues: 'Fists and Bow: 1 double jump each, +5% move; Daggers: 1 double jump, +10% infobox (its trivia says +5%)',
+  },
+  slide: {
+    queries: ['slide', 'sliding', 'fast slide'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: Fast Slide section, no speed or duration' },
+      { title: 'Playground', url: 'https://robloxrivals.fandom.com/wiki/Playground', result: 'article: map, mentions slide routes only' },
+      { title: 'Knife', url: 'https://robloxrivals.fandom.com/wiki/Knife', result: 'article: weapon, mentions slide routes only' },
+    ], article: 'Techs', articleUrl: TECH, publishedValues: 'none: no slide speed, duration or cooldown',
+  },
+  slideJump: {
+    queries: ['slide jump', 'slide jumping', 'fast slide'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: Slide Jumping section with the 2/3 timing rule, no speed' },
+      { title: 'Maps', url: 'https://robloxrivals.fandom.com/wiki/Maps', result: 'article: map index, mentions slide jumps only' },
+    ], article: 'Techs', articleUrl: TECH, publishedValues: 'none; the 2/3-of-the-slide timing is the only published rule',
+  },
+  airDash: {
+    queries: ['dash', 'air dash', 'momentum'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: dash appears only in weapon descriptions' },
+      { title: 'Daggers', url: 'https://robloxrivals.fandom.com/wiki/Daggers', result: 'article: no air dash' },
+      { title: 'Katana', url: 'https://robloxrivals.fandom.com/wiki/Katana', result: 'article: no air dash' },
+      { title: 'Flamethrower', url: 'https://robloxrivals.fandom.com/wiki/Flamethrower', result: 'article: no air dash; move_speed=-5%' },
+    ], article: null, articleUrl: null, publishedValues: 'none: no air-dash field on any page',
+  },
+  bhop: {
+    queries: ['bunny hop', 'bhop', 'movement'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: no bunny-hop section' },
+      { title: 'Fun Facts', url: 'https://robloxrivals.fandom.com/wiki/Fun_Facts', result: 'article: no bunny-hop rule' },
+      { title: 'Gamemodes', url: 'https://robloxrivals.fandom.com/wiki/Gamemodes', result: 'article: has a Bunny Sniping mode, unrelated' },
+    ], article: null, articleUrl: null, publishedValues: 'none',
+  },
+  coyoteTime: {
+    queries: ['movement', 'jump'],
+    candidates: [{ title: 'Techs', url: TECH, result: 'article: no coyote-time section' }],
+    article: null, articleUrl: null, publishedValues: 'none',
+  },
+  jumpBuffer: {
+    queries: ['jump', 'movement'],
+    candidates: [{ title: 'Techs', url: TECH, result: 'article: no input-buffer section' }],
+    article: null, articleUrl: null, publishedValues: 'none',
+  },
+  jumpCut: {
+    queries: ['jump', 'movement'],
+    candidates: [{ title: 'Techs', url: TECH, result: 'article: no variable-jump section' }],
+    article: null, articleUrl: null, publishedValues: 'none',
+  },
+  airControl: {
+    queries: ['air control', 'strafe', 'momentum'],
+    candidates: [
+      { title: 'Techs', url: TECH, result: 'article: no air-control section' },
+      { title: 'Fun Facts', url: 'https://robloxrivals.fandom.com/wiki/Fun_Facts', result: 'article: no air-control rule' },
+      { title: 'Distortion', url: 'https://robloxrivals.fandom.com/wiki/Distortion', result: 'article: weapon, move_speed=Normal, no air control' },
+    ], article: null, articleUrl: null, publishedValues: 'none',
+  },
+};
+
+/** Movement-subject articles found by the discovery pass (Techs only). */
+export const RIVALS_MOVEMENT_ARTICLES = 1;
+export const RIVALS_MOVEMENT_QUERIES_RUN = 36;

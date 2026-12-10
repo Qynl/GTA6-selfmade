@@ -29,7 +29,7 @@ const { Player } = await import(`/tmp/mv-player.mjs?v=${stamp}`);
 const { WEAPONS } = await import(`/tmp/mv-weapons.mjs?v=${stamp}`);
 const { MOVEMENT_TUNING_REFERENCE, MOVEMENT_WEAPON_REFERENCE, MOVEMENT_DERIVED_REFERENCE } =
   await import(`/tmp/mv-ref.mjs?v=${stamp}`);
-const { RIVALS_MOVEMENT, RIVALS_MOVEMENT_COUNT, RIVALS_MOVEMENT_PAGE } =
+const { RIVALS_MOVEMENT, RIVALS_MOVEMENT_COUNT, RIVALS_MOVEMENT_PAGE, RIVALS_MOVEMENT_DISCOVERY, RIVALS_MOVEMENT_ARTICLES } =
   await import(`/tmp/mv-rivals.mjs?v=${stamp}`);
 
 const fails = [];
@@ -156,7 +156,35 @@ for (const [id, row] of rivalsMovementRows) {
   if (!row.divergence || row.divergence.length < 30) bad(`${id}.divergence`, `empty (${row.page})`);
   if (!row.unpublished) bad(`${id}.unpublished`, `empty (${row.page})`);
 }
-ok('RIVALS movement rows', `${rivalsMovementRows.length} entries with per-entry fetch evidence`);
+const discoveryRows = Object.entries(RIVALS_MOVEMENT_DISCOVERY);
+if (discoveryRows.length !== RIVALS_MOVEMENT_COUNT) {
+  bad(
+    'RIVALS_MOVEMENT_DISCOVERY',
+    `shipped ${RIVALS_MOVEMENT_COUNT} entries, published/joined ${discoveryRows.length} (${RIVALS_TECHS_PAGE})`,
+  );
+}
+for (const [id, d] of discoveryRows) {
+  if (!d.queries || d.queries.length < 1) bad(`${id}.queries`, `no discovery query recorded (${RIVALS_TECHS_PAGE})`);
+  if (!d.candidates || d.candidates.length < 1) bad(`${id}.candidates`, `no candidate read recorded (${RIVALS_TECHS_PAGE})`);
+  for (const c of d.candidates ?? []) {
+    if (!c.url.startsWith('https://robloxrivals.fandom.com/wiki/')) {
+      bad(`${id}.candidate`, `bad URL for ${c.title} (${RIVALS_TECHS_PAGE})`);
+    }
+    if (!c.result) bad(`${id}.candidate`, `no fetch result for ${c.title} (${c.url})`);
+  }
+  if (d.articleUrl && !d.candidates.some((c) => c.url === d.articleUrl)) {
+    bad(`${id}.articleUrl`, `cited article was not one of the read candidates (${d.articleUrl})`);
+  }
+  if (!d.publishedValues) bad(`${id}.publishedValues`, `must state what the pages publish (${RIVALS_MOVEMENT_PAGE})`);
+}
+const citedArticles = new Set(discoveryRows.map(([, d]) => d.articleUrl).filter(Boolean));
+if (citedArticles.size !== RIVALS_MOVEMENT_ARTICLES) {
+  bad(
+    'RIVALS_MOVEMENT_ARTICLES',
+    `shipped ${RIVALS_MOVEMENT_ARTICLES} cited articles, published/joined ${citedArticles.size} (${RIVALS_TECHS_PAGE})`,
+  );
+}
+ok('RIVALS movement rows', `${rivalsMovementRows.length} entries with per-entry fetch evidence, ${discoveryRows.length} discovery rows, ${citedArticles.size} cited article`);
 
 /* -------------------------------------------------------------------------- */
 /* 4. Model invariants                                                        */
