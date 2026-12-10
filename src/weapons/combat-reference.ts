@@ -231,7 +231,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
   "grenade": {
     id: "grenade", name: "Grenade", slot: "utility",
     kind: "throwable", rigDistance: 4,
-    damage: 95, damageFar: 25,
+    damage: 75, damageFar: 25,
     falloffStart: 1.5, falloffEnd: 6.2, critMult: 1,
     fireDelay: 30, reloadTime: 2.2,
     magSize: 2, pellets: 1,
@@ -573,7 +573,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
   "molotov": {
     id: "molotov", name: "Molotov", slot: "utility",
     kind: "throwable", rigDistance: 4,
-    damage: 60, damageFar: 15,
+    damage: 45, damageFar: 15,
     falloffStart: 1.5, falloffEnd: 5, critMult: 1,
     fireDelay: 30, reloadTime: 0,
     magSize: 2, pellets: 1,
@@ -877,7 +877,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
   "satchel": {
     id: "satchel", name: "Satchel", slot: "utility",
     kind: "throwable", rigDistance: 4,
-    damage: 96, damageFar: 20,
+    damage: 25, damageFar: 20,
     falloffStart: 2, falloffEnd: 5.4, critMult: 1,
     fireDelay: 0.5, reloadTime: 0,
     magSize: 3, pellets: 1,
@@ -896,7 +896,7 @@ export const COMBAT_REFERENCE: Record<string, CombatReferenceEntry> = {
   "tripmine": {
     id: "tripmine", name: "Subspace Tripmine", slot: "utility",
     kind: "throwable", rigDistance: 4,
-    damage: 105, damageFar: 20,
+    damage: 150, damageFar: 20,
     falloffStart: 2, falloffEnd: 4.6, critMult: 1,
     fireDelay: 0.5, reloadTime: 0,
     magSize: 2, pellets: 1,

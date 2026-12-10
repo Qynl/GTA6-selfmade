@@ -30,6 +30,9 @@ for (const w of shipped) {
     fails.push(`${w.id}.cost: shipped ${w.keys} keys, published ${row.publishedKeys} keys, divergence not stated (${row.page})`);
   }
   if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
+  if (row.publishedDamage !== null && row.publishedDamage !== w.damage) {
+    fails.push(`${w.id}.damage: shipped ${w.damage}, published ${row.publishedDamage} (${row.page})`);
+  }
   if (row.publishedCooldown !== null && Number.isFinite(row.publishedCooldown) && row.publishedCooldown !== w.fireDelay) {
     fails.push(`${w.id}.cooldown: shipped ${w.fireDelay} s, published ${row.publishedCooldown} s, ${/cooldown/.test(row.fieldNote) ? 'note present' : 'no note'} (${row.page})`);
   }

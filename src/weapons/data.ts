@@ -320,7 +320,7 @@ const CORE_WEAPONS: Record<CoreWeaponId, WeaponStats> = {
     slot: 'utility',
     keys: 0,
     tier: 'Standard',
-    damage: 95,
+    damage: 75,
     damageFar: 25,
     falloffStart: 1.5,
     falloffEnd: 6.2,
@@ -584,7 +584,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   molotov: utility({
     id: 'molotov', name: 'Molotov', slot: 'utility', keys: 25, tier: 'Standard',
-    damage: 60, damageFar: 15, falloffStart: 1.5, falloffEnd: 5,
+    damage: 45, damageFar: 15, falloffStart: 1.5, falloffEnd: 5,
     fireDelay: 30, magSize: 2,
     description: 'Fire in a bottle. The flame covers the lane after the throw.',
   }),
@@ -596,7 +596,7 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   medkit: utility({
     id: 'medkit', name: 'Medkit', slot: 'utility', keys: 300, tier: 'Prime',
     damage: 0, damageFar: 0, fireDelay: 90, magSize: 1,
-    description: 'Instant 35 health. One per life — use it behind cover.',
+    description: 'Instant 25 health. One per life — use it behind cover.',
   }),
   jumpPad: utility({
     id: 'jumpPad', name: 'Jump Pad', slot: 'utility', keys: 30, tier: 'Standard',
@@ -701,13 +701,13 @@ export const WEAPONS: Record<WeaponId, WeaponStats> = {
   }),
   satchel: utility({
     id: 'satchel', name: 'Satchel', slot: 'utility', keys: 35, tier: 'Standard',
-    damage: 96, damageFar: 20, falloffStart: 2, falloffEnd: 5.4,
+    damage: 25, damageFar: 20, falloffStart: 2, falloffEnd: 5.4,
     fireDelay: 0.5, magSize: 3,
     description: 'A timed charge with a wide blast. Put it where they will stand.',
   }),
   tripmine: utility({
     id: 'tripmine', name: 'Subspace Tripmine', slot: 'utility', keys: 250, tier: 'Prime',
-    damage: 105, damageFar: 20, falloffStart: 2, falloffEnd: 4.6,
+    damage: 150, damageFar: 20, falloffStart: 2, falloffEnd: 4.6,
     fireDelay: 0.5, magSize: 2,
     description: 'Sticks a mine to the floor. It fires the moment someone walks in.',
   }),
@@ -792,7 +792,7 @@ WEAPONS.medkit.heal = true;
 for (const id of THROWERS) WEAPONS[id].throw = true;
 WEAPONS.freezeRay.slowTime = 2;
 WEAPONS.freezeRay.slowFactor = 0.45;
-WEAPONS.medkit.healAmount = 35;
+WEAPONS.medkit.healAmount = 25;
 WEAPONS.warHorn.healAmount = 20;
 WEAPONS.warHorn.refillGunsOnUse = true;
 WEAPONS.warHorn.heal = true;
