@@ -15,6 +15,8 @@ export interface RivalsItemRow {
   shippedKeys: number;
   currency: string;
   publishedDamage: number | null;
+  publishedFreezeTime: number | null;
+  publishedSlowTime: number | null;
   publishedHealLong: number | null;
   publishedHealTime: number | null;
   publishedCooldown: number | null;
@@ -31,6 +33,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Grenade"],
     publishedCost: "Free (0 {{Key", publishedKeys: 0, shippedKeys: 0, currency: "keys",
     publishedDamage: 75,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: null, publishedAmmo: null, fieldNote: "explosion 75, equip 0.50 s",
     divergence: "Cost matches the page's infobox: Free (0 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -42,8 +45,9 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Freeze Ray"],
     publishedCost: "45 {{Key", publishedKeys: 45, shippedKeys: 45, currency: "keys",
     publishedDamage: 0,
+    publishedFreezeTime: 4, publishedSlowTime: 2.5,
     publishedHealLong: null, publishedHealTime: null,
-    publishedCooldown: 0.5, publishedAmmo: 1, fieldNote: "shoot cooldown newest 0.5 s (0.25 -> 0.5), max ammo newest 1 (2 -> 1)",
+    publishedCooldown: 0.5, publishedAmmo: 1, fieldNote: "Conflict: freeze duration 3 s in the older text, 4 s in the newer update list (newer 4 s used); slow duration 1 s older, 2.5 s newer (used). Cooldown 0.5 s, ammo 1.",
     divergence: "Cost matches the page's infobox: 45 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
   },
   "flashbang": {
@@ -53,6 +57,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Flashbang"],
     publishedCost: "15 {{Key", publishedKeys: 15, shippedKeys: 15, currency: "keys",
     publishedDamage: null,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: 0.5, publishedAmmo: 2, fieldNote: "cooldown 0.50 s, ammo 2, blind 3 s",
     divergence: "Cost matches the page's infobox: 15 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -64,6 +69,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Molotov"],
     publishedCost: "25 {{Key", publishedKeys: 25, shippedKeys: 25, currency: "keys",
     publishedDamage: 45,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: null, publishedAmmo: null, fieldNote: "fire 7 s, 25 damage per second",
     divergence: "Cost matches the page's infobox: 25 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -75,6 +81,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Smoke Grenade"],
     publishedCost: "10 {{Key", publishedKeys: 10, shippedKeys: 10, currency: "keys",
     publishedDamage: null,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: 0.5, publishedAmmo: 3, fieldNote: "cooldown 0.50 s, newest max charges 3, cloud 15 s",
     divergence: "Cost matches the page's infobox: 10 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -86,6 +93,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Medkit"],
     publishedCost: "300 {{Key", publishedKeys: 300, shippedKeys: 300, currency: "keys",
     publishedDamage: null,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: 70, publishedHealTime: 5.25,
     publishedCooldown: 90, publishedAmmo: 1, fieldNote: "Conflict: the infobox long_heal_time says 6.00 s, while the trivia says the real long heal is 5.25 s; the newer 5.25 s is used. Quick heal newest 25, long heal 70.",
     divergence: "Cost matches the page's infobox: 300 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -97,6 +105,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Jump Pad"],
     publishedCost: "9 {{Jump_Shards", publishedKeys: 9, shippedKeys: 30, currency: "jump shards",
     publishedDamage: null,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: 0.5, publishedAmmo: 3, fieldNote: "cooldown 0.50 s, ammo 3, lifetime 90 s",
     divergence: "Currency mismatch: the page's infobox prices it at 9 {{Jump_Shards, not keys; this repo charges 30 keys. Documented as a currency mismatch, not forced to equal. Other fields are this repo's tuning.",
@@ -108,6 +117,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Grappler"],
     publishedCost: "575{{Key", publishedKeys: 575, shippedKeys: 575, currency: "keys",
     publishedDamage: null,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: 8, publishedAmmo: null, fieldNote: "cooldown 8 s, miss 1 s",
     divergence: "Cost matches the page's infobox: 575{{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -119,6 +129,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Warpstone"],
     publishedCost: "400 {{Key", publishedKeys: 400, shippedKeys: 400, currency: "keys",
     publishedDamage: null,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: 30, publishedAmmo: null, fieldNote: "cooldown 30 s",
     divergence: "Cost matches the page's infobox: 400 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -130,6 +141,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Satchel"],
     publishedCost: "35 {{Key", publishedKeys: 35, shippedKeys: 35, currency: "keys",
     publishedDamage: 25,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: null, publishedAmmo: null, fieldNote: "explosion 25, radius 12",
     divergence: "Cost matches the page's infobox: 35 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -141,6 +153,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Subspace Tripmine"],
     publishedCost: "250 {{Key", publishedKeys: 250, shippedKeys: 250, currency: "keys",
     publishedDamage: 150,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: 0.5, publishedAmmo: 2, fieldNote: "cooldown 0.50 s, ammo 2, explosion 150, lifetime 60 s",
     divergence: "Cost matches the page's infobox: 250 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",
@@ -152,6 +165,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: War Horn"],
     publishedCost: "30 {{Key", publishedKeys: 30, shippedKeys: 30, currency: "keys",
     publishedDamage: null,
+    publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
     publishedCooldown: null, publishedAmmo: null, fieldNote: "",
     divergence: "Cost matches the page's infobox: 30 {{Key (no other price is documented). Other fields (cooldown, ammo, effect) are this repo's tuning.",

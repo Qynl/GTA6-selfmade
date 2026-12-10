@@ -76,6 +76,8 @@ export interface WeaponStats {
   throw?: boolean;
   /** Slow applied by freeze/slow gear, read by gameplay. */
   slowTime?: number;
+  /** Freeze duration applied by freeze gear (Freeze Ray). */
+  freezeTime?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;

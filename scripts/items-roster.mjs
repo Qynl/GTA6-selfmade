@@ -30,6 +30,12 @@ for (const w of shipped) {
     fails.push(`${w.id}.cost: shipped ${w.keys} keys, published ${row.publishedKeys} keys, divergence not stated (${row.page})`);
   }
   if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
+  if (row.publishedFreezeTime !== null && row.publishedFreezeTime !== w.freezeTime) {
+    fails.push(`${w.id}.freezeTime: shipped ${w.freezeTime} s, published ${row.publishedFreezeTime} s (${row.page})`);
+  }
+  if (row.publishedSlowTime !== null && row.publishedSlowTime !== w.slowTime) {
+    fails.push(`${w.id}.slowTime: shipped ${w.slowTime} s, published ${row.publishedSlowTime} s (${row.page})`);
+  }
   if (row.publishedHealLong !== null && row.publishedHealLong !== w.healLong) {
     fails.push(`${w.id}.healLong: shipped ${w.healLong}, published ${row.publishedHealLong} (${row.page})`);
   }

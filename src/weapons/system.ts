@@ -419,7 +419,10 @@ export class WeaponSystem {
       const dmg = freezeBeamDamage(w);
       if (botHit) {
         const killed = this.deps.bots.damage(botHit.bot, dmg, false);
-        if (w.slow) this.deps.bots.applySlow(botHit.bot, w.slowTime ?? 2, w.slowFactor ?? 0.45);
+        if (w.slow) {
+          const dur = w.freeze ? (w.freezeTime ?? 4) : (w.slowTime ?? 2);
+          this.deps.bots.applySlow(botHit.bot, dur, w.slowFactor ?? 0.45);
+        }
         this.damageDealt += dmg;
         this.deps.effects.damageNumber(botHit.point, Math.round(dmg), false);
         this.hitmarkerT = 0.22;
