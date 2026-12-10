@@ -40,10 +40,10 @@ export const MAP_REFERENCE: Record<string, MapReferenceEntry> = {
   },
   "arena": {
     id: "arena", name: "Arena", rotation: 3,
-    width: 42.4, depth: 50.4, floor: 0, ceiling: 11,
-    spawn: [0,0.645,-24.3], spawnYaw: 0,
-    opponentSpawn: [0,0.645,24.3], opponentYaw: 3.141592653589793,
-    botSpawns: [], objectives: [],
+    width: 32.4, depth: 44.4, floor: 0, ceiling: 11,
+    spawn: [0,0.02,-20], spawnYaw: 3.141592653589793,
+    opponentSpawn: [0,0.02,20], opponentYaw: 0,
+    botSpawns: [[0,0,18.6],[0,0,-18.6],[7,0,18.6],[-7,0,18.6],[7,0,-18.6],[-7,0,-18.6],[13.6,0,8],[-13.6,0,8],[13.6,0,-8],[-13.6,0,-8],[0,0,10.8],[0,0,-10.8],[6.4,0,0],[-6.4,0,0]], objectives: [],
   },
   "range": {
     id: "range", name: "Shooting Range", rotation: 4,

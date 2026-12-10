@@ -46,6 +46,12 @@ export interface RivalsMapRow {
   publishedNotes?: string;
   publishedSpawnBetween?: boolean;
   publishedSides?: string;
+  /** Every Update N change the page or its linked update index publishes. */
+  publishedUpdates?: string;
+  /** A separate published variant map, if one exists. */
+  publishedVariant?: string;
+  /** True only when that variant is actually shipped here. */
+  publishedVariantShipped?: boolean;
   /** How this repo's map differs from the page, and why. Never empty. */
   divergence: string;
   /** Fields the wiki does not publish for this map. Never empty. */
@@ -134,9 +140,24 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     difficulty: 'Easy',
     spawnsOpposite: true,
     hazards: '',
+    creator: '@Nosniy',
+    gamemodes: 'Beginner 2v2, 1v1, 2v2, Ranked 1v1, Ranked 2v2',
+    publishedAreas:
+      'the page prose says clean grid design with angled blocks and cover; the published gallery top-down and side view show one central square tower with a doorway, two L corners, two gated corners, two side blocks, two thin angled bars, two thick angled wedges, two end blocks, and four white walls with open sky above',
+    publishedRewards:
+      '10 rounds: 1 Key; 40: Charm Capsule; 100: Wrap Box; 300: Finisher Pack; 600: 4 Keys; 1,000: Diorama Arena Charm for all weapons',
+    publishedNotes:
+      'originally a test map made in 5 minutes and in the game for a long time; most players pick it because it is at the top of the map-voting screen and in Beginner 2v2; temporarily recoloured black for Halloween in Updates 6, 16 and 24 and for the Festive Event in Updates 8 and 17; Update 24 also shipped a bug that let players walk through the four outer walls; the original texture is plain white',
+    publishedUpdates:
+      'Update 1: the separate Big Arena variant released for 3v3 and up; Update 5: Big Arena added to 1v1v1; Update 6: Arena decorated for the Spooky Event; Update 8: Arena recoloured for the Festive Event; Update 11: Arena removed from Ranked 3v3 and Big Arena added; Update 16: Arena recoloured for Halloween and invisible barriers/out-of-bounds areas fixed in all maps; Update 17: Arena recoloured for the Festive Event; Update 19: Beginner duels now only support Arena; Update 24: Arena petrified into towerstone for the Spooky Event, with a release bug that allowed walking through the four outer walls. The Arena page itself has no Update sections and publishes no routed, blocked or removed Arena path.',
+    publishedVariant:
+      'Big Arena \u2014 a larger, more complicated mirrored version for larger teams, released in Update 1 and added to 1v1v1 in Update 5',
+    publishedVariantShipped: false,
     divergence:
-      'This repo\u2019s Arena is a mirrored duel arena with ramps and no special hazards, matching the published description; its 42.4 x 50.4 m bounds are this repo\u2019s model.',
-    unpublished: 'map size, spawn coordinates, round timers',
+      'Shipped from the published top-down layout and side view: the flat white-grid box with four open white walls, the central 7 m square tower with its north-south doorway, and the twelve cover masses shown by the page (two L corners, two gated corners, two side blocks, two thin angled bars, two thick angled wedges and two end blocks). The 34 x 46 m floor and every coordinate are this repo\u2019s model; the page publishes no dimensions, spawn coordinates or cover sizes. This repo is a 1v1 duel sim, so Beginner 2v2, 2v2, Ranked 1v1/2v2 and larger teams are not selectable. There is no contract-reward or event-palette system: those published rewards and the Spooky/Festive recolours are recorded, not shipped. The page publishes no objective, capture, hazard, round timer, lives or round rules, so the standard first-to-five duel applies. The separate Big Arena variant is not shipped. No ramps, galleries or raised end pads are claimed.',
+    unpublished:
+      'map size, spawn coordinates, cover dimensions, wall height, objective/capture, round timers, lives, round rules, contract-reward implementation, Spooky/Festive palette implementation, Big Arena layout',
+    note: 'The page has no Update sections; its trivia links Updates 6, 16 and 24 for the Halloween recolour and Updates 8 and 17 for the Festive recolour. Update 19 makes Arena the only Beginner-duel map. Update 11 removed Arena from Ranked 3v3. Big Arena has its own page and is not built here.',
   },
   range: {
     name: 'Shooting Range',

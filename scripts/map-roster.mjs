@@ -41,13 +41,25 @@ for (const [i, m] of maps.EXTRA_MAP_SPECS.entries()) {
     botSpawns: m.botSpawns, objectives: [],
   });
 }
+let arenaBuilt;
+let builtDuelMaps = [];
 {
+  // Use the real duel-map wrapper: this catches a spawn, yaw or bot list that
+  // the builder returns but buildDuelMaps never wires into a session.
   const [width, depth, floor, ceiling] = dimensions(arena.ARENA_BOT_BOUNDS);
+  builtDuelMaps = maps.buildDuelMaps({ add() {} });
+  arenaBuilt = builtDuelMaps.find((m) => m.id === 'arena');
+  if (!arenaBuilt) {
+    console.error('MAP ROSTER FAIL (1)\n - arena: buildDuelMaps did not return Arena');
+    process.exit(1);
+  }
   shipped.push({
     id: 'arena', name: 'Arena', rotation: 3, width, depth, floor, ceiling,
-    spawn: arena.ARENA_PLAYER_SPAWN, spawnYaw: 0,
-    opponentSpawn: arena.ARENA_BOT_SPAWN, opponentYaw: Math.PI,
-    botSpawns: [], objectives: [],
+    spawn: arenaBuilt.spawn,
+    spawnYaw: arenaBuilt.spawnYaw,
+    opponentSpawn: arenaBuilt.opponentSpawn,
+    opponentYaw: arenaBuilt.opponentYaw,
+    botSpawns: arenaBuilt.map.botSpawns, objectives: [],
   });
 }
 
@@ -376,6 +388,220 @@ for (const [label, count] of [['sign-PROPERTY OF', 4], ['sign-SENSEI & CO', 3], 
   }
 }
 
+// Arena: the published clean white grid box, its 13 cover masses and its two
+// open team-side spawns must be wired from ARENA_AREAS through the real duel
+// wrapper and into the frozen reference. A moved or deleted piece fails here.
+const arenaRow = RIVALS_MAPS.arena;
+const arenaArea = arena.ARENA_AREAS;
+const arenaBoxes = arenaBuilt.layout;
+const arenaTag = (landmark, part) => `arena:${landmark}:${part}`;
+const arenaPieceAt = (landmark, part) => arenaBoxes.find((b) => b.tag === arenaTag(landmark, part));
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+const sameVec = (a, b) => a.length === b.length && a.every((v, i) => near(v, b[i]));
+const sameNested = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+if (arenaRow.difficulty !== 'Easy' || arenaBuilt.difficulty !== 'Easy') {
+  fails.push(`arena.difficulty: shipped ${arenaBuilt.difficulty}, published ${arenaRow.difficulty} (${arenaRow.page})`);
+}
+if (arenaRow.creator !== '@Nosniy') {
+  fails.push(`arena.creator: shipped ${JSON.stringify(arenaRow.creator)}, published @Nosniy (${arenaRow.page})`);
+}
+for (const mode of ['Beginner 2v2', '1v1', '2v2', 'Ranked 1v1', 'Ranked 2v2']) {
+  if (!arenaRow.gamemodes?.includes(mode)) {
+    fails.push(`arena.gamemodes: shipped ${JSON.stringify(arenaRow.gamemodes)}, published includes ${mode} (${arenaRow.page})`);
+  }
+}
+for (const reward of ['10 rounds: 1 Key', '40: Charm Capsule', '100: Wrap Box', '300: Finisher Pack', '600: 4 Keys', '1,000: Diorama Arena Charm for all weapons']) {
+  if (!arenaRow.publishedRewards?.includes(reward)) {
+    fails.push(`arena.rewards: shipped ${JSON.stringify(arenaRow.publishedRewards)}, published ${reward} (${arenaRow.page})`);
+  }
+}
+if (!arenaRow.publishedAreas?.includes('central square tower') || !arenaRow.publishedAreas?.includes('angled blocks')) {
+  fails.push(`arena.areas: shipped ${JSON.stringify(arenaRow.publishedAreas)}, published grid design with angled blocks and a central cover structure (${arenaRow.page})`);
+}
+if (arenaRow.publishedAreas?.includes('side galleries') || arenaRow.publishedAreas?.includes('raised end pad')) {
+  fails.push(`arena.areas: shipped the old side-gallery/raised-pad claim, but the published page shows none (${arenaRow.page})`);
+}
+for (const update of ['Update 1', 'Update 5', 'Update 6', 'Update 8', 'Update 11', 'Update 16', 'Update 17', 'Update 19', 'Update 24']) {
+  if (!arenaRow.publishedUpdates?.includes(update)) {
+    fails.push(`arena.updates: shipped ${JSON.stringify(arenaRow.publishedUpdates)}, missing ${update} (${arenaRow.page})`);
+  }
+}
+if (!arenaRow.publishedUpdates?.includes('Halloween') || !arenaRow.publishedUpdates?.includes('Festive')) {
+  fails.push(`arena.updates.recolours: shipped ${JSON.stringify(arenaRow.publishedUpdates)}, must record the Halloween and Festive recolours (${arenaRow.page})`);
+}
+if (!arenaRow.publishedVariant?.includes('Big Arena')) {
+  fails.push(`arena.variant: shipped ${JSON.stringify(arenaRow.publishedVariant)}, expected the published Big Arena variant (${arenaRow.page})`);
+}
+if (arenaRow.publishedVariantShipped !== false) {
+  fails.push(`arena.variantShipped: shipped ${arenaRow.publishedVariantShipped}, expected false because Big Arena is not built (${arenaRow.page})`);
+}
+if (builtDuelMaps.some((m) => m.id === 'big-arena')) {
+  fails.push('arena.variantShipped: Big Arena is present in buildDuelMaps, but the row says it is unshipped');
+}
+if (!arenaRow.unpublished?.includes('objective') || !arenaRow.unpublished?.includes('Big Arena')) {
+  fails.push(`arena.unpublished: shipped ${JSON.stringify(arenaRow.unpublished)}, must name the missing objective and Big Arena (${arenaRow.page})`);
+}
+
+// The real wrapper must carry the same spawns, bounds and bot list as the
+// owning record, and the reference table must equal that real wrapper.
+if (!sameVec(arenaBuilt.spawn, [arenaArea.spawns.player.x, arenaArea.spawns.player.y, arenaArea.spawns.player.z])) {
+  fails.push(`arena.spawn: shipped ${JSON.stringify(arenaBuilt.spawn)}, expected ARENA_AREAS ${JSON.stringify([arenaArea.spawns.player.x, arenaArea.spawns.player.y, arenaArea.spawns.player.z])}`);
+}
+if (!sameVec(arenaBuilt.opponentSpawn, [arenaArea.spawns.opponent.x, arenaArea.spawns.opponent.y, arenaArea.spawns.opponent.z])) {
+  fails.push(`arena.opponentSpawn: shipped ${JSON.stringify(arenaBuilt.opponentSpawn)}, expected ARENA_AREAS ${JSON.stringify([arenaArea.spawns.opponent.x, arenaArea.spawns.opponent.y, arenaArea.spawns.opponent.z])}`);
+}
+if (!near(arenaBuilt.spawnYaw, arenaArea.spawns.player.yaw) || !near(arenaBuilt.opponentYaw, arenaArea.spawns.opponent.yaw)) {
+  fails.push(`arena.spawnYaw: shipped ${arenaBuilt.spawnYaw}/${arenaBuilt.opponentYaw}, expected ARENA_AREAS ${arenaArea.spawns.player.yaw}/${arenaArea.spawns.opponent.yaw}`);
+}
+if (!sameVec(arenaBuilt.map.spawn, arenaBuilt.spawn)) {
+  fails.push(`arena.mapSpawn: shipped ${JSON.stringify(arenaBuilt.map.spawn)}, expected ${JSON.stringify(arenaBuilt.spawn)}`);
+}
+if (!sameNested(arenaBuilt.map.botSpawns, arenaArea.botSpawns)) {
+  fails.push(`arena.botSpawns: shipped ${JSON.stringify(arenaBuilt.map.botSpawns)}, expected ARENA_AREAS ${JSON.stringify(arenaArea.botSpawns)}`);
+}
+if (arenaBuilt.map.botSpawns.length !== 14) {
+  fails.push(`arena.botSpawns.count: shipped ${arenaBuilt.map.botSpawns.length}, expected 14 open lanes`);
+}
+if (arenaBuilt.map.oob !== undefined || arenaBuilt.map.dummySpots.length > 0) {
+  fails.push(`arena.hazard: shipped ${arenaBuilt.map.oob ? 'an out-of-bounds zone' : ''}${arenaBuilt.map.dummySpots.length ? ' objective spots' : ''}, but the Arena page publishes no hazard or objective`);
+}
+if (arenaBuilt.botBounds.max[1] !== 11 || arenaBuilt.botBounds.min[1] !== 0) {
+  fails.push(`arena.boundsY: shipped ${arenaBuilt.botBounds.min[1]}..${arenaBuilt.botBounds.max[1]}, expected 0..11`);
+}
+if (!sameVec(arenaBuilt.botBounds.min, arena.ARENA_BOT_BOUNDS.min) || !sameVec(arenaBuilt.botBounds.max, arena.ARENA_BOT_BOUNDS.max)) {
+  fails.push(`arena.botBounds: shipped ${JSON.stringify(arenaBuilt.botBounds)}, expected ARENA_BOT_BOUNDS ${JSON.stringify(arena.ARENA_BOT_BOUNDS)}`);
+}
+if (arenaArea.floor.width !== 34 || arenaArea.floor.depth !== 46) {
+  fails.push(`arena.floor: shipped ${arenaArea.floor.width} x ${arenaArea.floor.depth} m, expected the 34 x 46 m model in the row`);
+}
+const floorBox = arenaBuilt.map.boxes.find((b) => b.tag === 'arena:shell:floor');
+if (!floorBox || floorBox.size[0] !== 34 || floorBox.size[2] !== 46) {
+  fails.push(`arena.floorCollider: shipped ${floorBox ? `${floorBox.size[0]} x ${floorBox.size[2]}` : 'none'}, expected a 34 x 46 m floor`);
+}
+for (const [tag, w, d] of [['northWall', 35.4, 0.7], ['southWall', 35.4, 0.7], ['westWall', 0.7, 46], ['eastWall', 0.7, 46]]) {
+  const wall = arenaBuilt.map.boxes.find((b) => b.tag === `arena:shell:${tag}`);
+  if (!wall || !near(wall.size[0], w) || !near(wall.size[2], d) || !near(wall.size[1], 6)) {
+    fails.push(`arena.${tag}: shipped ${wall ? `${wall.size[0]} x ${wall.size[1]} x ${wall.size[2]}` : 'none'}, expected ${w} x 6 x ${d}`);
+  }
+}
+const roofSeal = arenaBuilt.map.boxes.find((b) => b.tag === 'arena:seal:roof');
+if (!roofSeal || roofSeal.pos[1] !== 12.1 || roofSeal.render !== false) {
+  fails.push('arena.openSky: shipped no invisible ceiling at 12.1 m, expected an open-sky wall box');
+}
+const refArena = MAP_REFERENCE.arena;
+if (refArena.spawnYaw !== arenaBuilt.spawnYaw || refArena.opponentYaw !== arenaBuilt.opponentYaw) {
+  fails.push(`arena.referenceYaw: frozen ${refArena.spawnYaw}/${refArena.opponentYaw}, actual ${arenaBuilt.spawnYaw}/${arenaBuilt.opponentYaw}`);
+}
+if (!sameNested(refArena.botSpawns, arenaBuilt.map.botSpawns)) {
+  fails.push(`arena.referenceBotSpawns: frozen ${JSON.stringify(refArena.botSpawns)}, actual ${JSON.stringify(arenaBuilt.map.botSpawns)}`);
+}
+
+// Every cover piece in the owning record must exist in both the pure layout and
+// the real map boxes, with the recorded position, size and facing.
+const expectedPieces = {
+  centreTower: 5, northBlock: 1, southBlock: 1, westBlock: 1, eastBlock: 1,
+  northWestL: 2, southEastL: 2, northEastGate: 3, southWestGate: 3,
+  northWestBar: 1, southEastBar: 1, northEastWedge: 1, southWestWedge: 1,
+};
+if (arenaArea.cover.length !== 23) {
+  fails.push(`arena.cover: shipped ${arenaArea.cover.length} cover boxes, expected 23 from the published top-down masses`);
+}
+for (const [landmark, count] of Object.entries(expectedPieces)) {
+  const actual = arenaArea.cover.filter((c) => c.landmark === landmark).length;
+  if (actual !== count) fails.push(`arena.${landmark}: shipped ${actual} pieces, published top-down shows ${count}`);
+}
+const sole = (landmark, part) => arenaPieceAt(landmark, part);
+const shape = (landmark, part, w, d) => {
+  const b = sole(landmark, part);
+  if (!b || !near(b.size[0], w) || !near(b.size[2], d)) {
+    fails.push(`arena.${landmark}.${part}: shipped ${b ? `${b.size[0]} x ${b.size[2]}` : 'none'} m, published top-down proportion is ${w} x ${d} m at this floor scale`);
+  }
+};
+shape('centreTower', 'roof', 7.0, 7.0);
+shape('northBlock', 'block', 8.0, 3.4);
+shape('southBlock', 'block', 8.0, 3.4);
+shape('westBlock', 'block', 4.4, 3.4);
+shape('eastBlock', 'block', 4.4, 3.4);
+shape('northEastGate', 'lintel', 6.4, 1.2);
+shape('southWestGate', 'lintel', 6.4, 1.2);
+shape('northWestBar', 'bar', 6.0, 0.9);
+shape('southEastBar', 'bar', 6.0, 0.9);
+shape('northEastWedge', 'wedge', 5.6, 1.8);
+shape('southWestWedge', 'wedge', 5.6, 1.8);
+const floorMesh = arenaBuilt.map.group.getObjectByName('Arena Floor');
+if (!floorMesh) {
+  fails.push('arena.floorMesh: the rendered white grid floor is missing; only the invisible collider exists');
+}
+for (const piece of arenaArea.cover) {
+  const pure = arenaPieceAt(piece.landmark, piece.part);
+  const built = arenaBuilt.map.boxes.find((b) => b.tag === arenaTag(piece.landmark, piece.part));
+  for (const [where, box] of [['layout', pure], ['map', built]]) {
+    if (!box) { fails.push(`arena.${piece.landmark}.${piece.part}: no ${where} collider`); continue; }
+    if (!sameVec(box.pos, piece.pos) || !sameVec(box.size, piece.size)) {
+      fails.push(`arena.${piece.landmark}.${piece.part}: ${where} at ${JSON.stringify(box.pos)} size ${JSON.stringify(box.size)}, expected ${JSON.stringify(piece.pos)} size ${JSON.stringify(piece.size)}`);
+    }
+    if (!sameVec(box.rot ?? [0, 0, 0], piece.rot ?? [0, 0, 0])) {
+      fails.push(`arena.${piece.landmark}.${piece.part}: ${where} rotation ${JSON.stringify(box.rot)}, expected ${JSON.stringify(piece.rot)} (published angled cover)`);
+    }
+  }
+  if (piece.mat !== 'arena') fails.push(`arena.${piece.landmark}.${piece.part}: material ${piece.mat}, published map is plain white`);
+  if (piece.rot && (Math.abs(piece.rot[0]) > 1e-9 || Math.abs(piece.rot[2]) > 1e-9)) {
+    fails.push(`arena.${piece.landmark}.${piece.part}: tilt ${JSON.stringify(piece.rot)}, published Arena has no ramp`);
+  }
+}
+// No visible roof and no coloured pad/trim material in the cover path.
+if (arenaBuilt.map.boxes.some((b) => b.render !== false && b.pos[1] - b.size[1] / 2 > 6)) {
+  fails.push('arena.coverRoof: a rendered mass sits above the 6 m wall, but the published Arena is open to the sky');
+}
+if (arenaBuilt.layout.some((b) => b.tag?.startsWith('arena:') && b.mat !== 'arena' && b.tag !== 'arena:shell:base')) {
+  fails.push('arena.palette: a cover box is not plain white (arena material), published map is white');
+}
+
+// Spawns and the central tunnel must be walkable, not merely stored.
+const arenaSolids = arenaBuilt.map.boxes.filter((b) => b.collide !== false && b.size[1] > 0.15);
+const blocked = (x, z, radius = 0.42, yMax = 1.8) =>
+  arenaSolids.some((b) => {
+    if (b.pos[1] - b.size[1] / 2 >= yMax || b.pos[1] + b.size[1] / 2 <= 0.1) return false;
+    const rot = b.rot?.[1] ?? 0;
+    const dx = x - b.pos[0];
+    const dz = z - b.pos[2];
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    // Inverse Y rotation: test in the box's own frame so the angled bars and
+    // wedges cannot hide a blocked lane behind their axis-aligned footprint.
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    return Math.abs(lx) < b.size[0] / 2 + radius && Math.abs(lz) < b.size[2] / 2 + radius;
+  });
+for (const [side, spawn] of [['player', arenaArea.spawns.player], ['opponent', arenaArea.spawns.opponent]]) {
+  if (blocked(spawn.x, spawn.z, 0.55)) {
+    fails.push(`arena.${side}Spawn: a collider blocks the published open team side at ${spawn.x},${spawn.z}`);
+  }
+  if (side === 'player' && spawn.z >= 0) fails.push('arena.playerSpawnSide: player is not on the south team side');
+  if (side === 'opponent' && spawn.z <= 0) fails.push('arena.opponentSpawnSide: opponent is not on the north team side');
+}
+if (!near(Math.abs(arenaArea.spawns.player.yaw - arenaArea.spawns.opponent.yaw), Math.PI)) {
+  fails.push(`arena.spawnFacing: shipped ${arenaArea.spawns.player.yaw}/${arenaArea.spawns.opponent.yaw}, expected opposite faces`);
+}
+for (const [index, [x, , z]] of arenaArea.botSpawns.entries()) {
+  if (blocked(x, z, 0.5)) fails.push(`arena.botSpawn${index}: a collider blocks the open bot lane at ${x},${z}`);
+}
+if (blocked(0, 0, 0.55, 2.4)) {
+  fails.push('arena.centreDoor: the central tower doorway is blocked; the side view shows an open passage');
+}
+// The published low end cover must not hide the central tower from the real
+// spawn eye line: a tall wall directly ahead would erase the defining landmark.
+for (const [side, z] of [['player', arenaArea.spawns.player.z], ['opponent', arenaArea.spawns.opponent.z]]) {
+  const endBlock = arenaArea.cover.find((c) => c.landmark === (z < 0 ? 'northBlock' : 'southBlock'));
+  if (!endBlock || (endBlock.size[1] > 1.5)) {
+    fails.push(`arena.${side}Sightline: end cover ${endBlock ? endBlock.size[1] : 'missing'} m tall hides the central tower from the published open spawn side`);
+  }
+}
+for (const [name, x, z, r] of [['southLane', 0, -18, 0.5], ['northLane', 0, 18, 0.5], ['eastLane', 15, 0, 0.5], ['westLane', -15, 0, 0.5], ['northEastGate', 10.6, -13, 0.5], ['southWestGate', -10.6, 13, 0.5]]) {
+  if (blocked(x, z, r)) fails.push(`arena.${name}: a collider blocks the open published ring at ${x},${z}`);
+}
+
 if (fails.length) {
   console.error(`MAP ROSTER FAIL (${fails.length})`);
   for (const f of fails) console.error(' - ' + f);
@@ -385,4 +611,4 @@ console.log(
   `MAP ROSTER OK: ${shipped.length} shipped maps joined by id to MAP_REFERENCE; ` +
     `${rivalsRows} RIVALS rows joined to their own wiki pages, with source, hazards, divergences and unpublished fields`,
 );
-console.log('NEXT: Crossroads complete; next unfinished map is Arena (its row still lacks the page\u2019s creator, gamemodes and named layout facts), then the Shooting Range (ziplines and weapon-switch targets).');
+console.log('NEXT: Arena complete; next unfinished map is the Shooting Range (ziplines and weapon-switch targets).');

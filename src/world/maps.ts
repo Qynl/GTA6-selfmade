@@ -1,13 +1,21 @@
 import * as THREE from 'three';
 import type { BoxDef, LadderDef, MapDef, MatKind, OobZone } from '../core/types';
-import { ARENA_BOT_BOUNDS, ARENA_BOT_SPAWN, ARENA_PLAYER_SPAWN, arenaLayout, buildArena } from './arena';
+import {
+  ARENA_BOT_BOUNDS,
+  ARENA_BOT_SPAWN,
+  ARENA_OPPONENT_YAW,
+  ARENA_PLAYER_SPAWN,
+  ARENA_PLAYER_YAW,
+  arenaLayout,
+  buildArena,
+} from './arena';
 import { addBox, flushBevelBatches, newContext } from './map';
 
 /**
  * The duel map registry.
  *
  * RIVALS opens every casual match with a map vote over a handful of real maps.
- * Arena is the default mirrored box; the three additions below are fan-built
+ * Arena is the published clean white grid box; the three additions below are
  * recreations of the other classic RIVALS layouts:
  *
  *  - CROSSROADS: the published RIVALS side view of the Classic 2006 homage:
@@ -1250,20 +1258,20 @@ function addDistant(
 }
 
 export function buildDuelMaps(scene: THREE.Scene): DuelMap[] {
-  // Arena is built by its own module (bevel modules + paver floor); wrap it in
-  // the same metadata shape the vote screen and duel flow use.
+  // Arena is built by its own module. The page's layout is a flat white grid
+  // box with angled cover and a central tower; there are no galleries or pads.
   const arenaMap = buildArena(scene);
   const arena: DuelMap = {
     id: 'arena',
     name: 'Arena',
-    tagline: 'Clean and mirrored, now twice the size. Two side galleries, a high route and a big central pavilion.',
+    tagline: 'Clean white grid, angled cover and the central tower from the published Arena.',
     difficulty: 'Easy',
     accent: '#ffc531',
     layout: arenaLayout(),
     spawn: [...ARENA_PLAYER_SPAWN],
-    spawnYaw: Math.PI,
+    spawnYaw: ARENA_PLAYER_YAW,
     opponentSpawn: [...ARENA_BOT_SPAWN],
-    opponentYaw: 0,
+    opponentYaw: ARENA_OPPONENT_YAW,
     botBounds: ARENA_BOT_BOUNDS,
     map: arenaMap,
   };

@@ -6,7 +6,6 @@ import { writeFileSync } from 'node:fs';
 
 for (const [entry, out] of [
   ['src/world/maps.ts', '/tmp/gen-maps.mjs'],
-  ['src/world/arena.ts', '/tmp/gen-arena.mjs'],
   ['src/world/map.ts', '/tmp/gen-mapmod.mjs'],
 ]) {
   execFileSync('npx', ['esbuild', entry, '--bundle', '--format=esm', '--platform=node', `--outfile=${out}`], {
@@ -30,7 +29,6 @@ const ctxStub = new Proxy(
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }) };
 
 const maps = await import('/tmp/gen-maps.mjs');
-const arena = await import('/tmp/gen-arena.mjs');
 const mapmod = await import('/tmp/gen-mapmod.mjs');
 
 const bounds = (b) => [b.max[0] - b.min[0], b.max[2] - b.min[2], b.min[1], b.max[1]];
@@ -45,12 +43,16 @@ maps.EXTRA_MAP_SPECS.forEach((m, i) => {
   });
 });
 {
-  const [width, depth, floor, ceiling] = bounds(arena.ARENA_BOT_BOUNDS);
+  // Read the built duel map, not the loose constants, so a disconnected Arena
+  // spawn or bot list cannot be frozen into the reference table.
+  const arenaBuilt = maps.buildDuelMaps({ add() {} }).find((m) => m.id === 'arena');
+  if (!arenaBuilt) fail('Arena was not returned by buildDuelMaps');
+  const [width, depth, floor, ceiling] = bounds(arenaBuilt.botBounds);
   entries.push({
     id: 'arena', name: 'Arena', rotation: 3, width, depth, floor, ceiling,
-    spawn: arena.ARENA_PLAYER_SPAWN, spawnYaw: 0,
-    opponentSpawn: arena.ARENA_BOT_SPAWN, opponentYaw: Math.PI,
-    botSpawns: [], objectives: [],
+    spawn: arenaBuilt.spawn, spawnYaw: arenaBuilt.spawnYaw,
+    opponentSpawn: arenaBuilt.opponentSpawn, opponentYaw: arenaBuilt.opponentYaw,
+    botSpawns: arenaBuilt.map.botSpawns, objectives: [],
   });
 }
 try {

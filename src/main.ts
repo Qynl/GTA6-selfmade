@@ -279,9 +279,9 @@ bots.setWorldRaycast((origin, dir, maxDist) => {
 });
 
 
-// Arena is mirror-symmetric: both fighters start on identical raised end pads
-// and look straight down the map. The central deck is the first piece of cover
-// and the landmark to orient by. Online matches always use Arena.
+// Arena's two team sides are open floor at the short ends. Both fighters look
+// straight down the map; the central tower with its doorway is the landmark to
+// orient by. Online matches always use Arena.
 const DUEL_SPAWN_PITCH = -0.03;
 
 const ONLINE_SPAWNS = [
