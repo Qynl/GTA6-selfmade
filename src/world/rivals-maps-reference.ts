@@ -52,6 +52,24 @@ export interface RivalsMapRow {
   publishedVariant?: string;
   /** True only when that variant is actually shipped here. */
   publishedVariantShipped?: boolean;
+  /** Every Arena-affecting published update number, for the wiring guard. */
+  publishedUpdateNumbers?: number[];
+  /** Repo-measured proportions from the published top-down; never a wiki size. */
+  modelProportions?: {
+    floorAspect: number;
+    endWidth: number;
+    endDepth: number;
+    sideWidth: number;
+    sideDepth: number;
+    towerWidth: number;
+    towerDepth: number;
+    gateWidth: number;
+    lWidth: number;
+    barLength: number;
+    barRotation: number;
+    wedgeLength: number;
+    wedgeRotation: number;
+  };
   /** How this repo's map differs from the page, and why. Never empty. */
   divergence: string;
   /** Fields the wiki does not publish for this map. Never empty. */
@@ -153,8 +171,24 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     publishedVariant:
       'Big Arena \u2014 a larger, more complicated mirrored version for larger teams, released in Update 1 and added to 1v1v1 in Update 5',
     publishedVariantShipped: false,
+    publishedUpdateNumbers: [1, 5, 6, 8, 11, 16, 17, 19, 24],
+    modelProportions: {
+      floorAspect: 0.7391304348,
+      endWidth: 0.2823529412,
+      endDepth: 0.07391304348,
+      sideWidth: 0.1588235294,
+      sideDepth: 0.06956521739,
+      towerWidth: 0.2058823529,
+      towerDepth: 0.152173913,
+      gateWidth: 0.1588235294,
+      lWidth: 0.1705882353,
+      barLength: 0.2705882353,
+      barRotation: 0.55,
+      wedgeLength: 0.2235294118,
+      wedgeRotation: -0.55,
+    },
     divergence:
-      'Shipped from the published top-down layout and side view: the flat white-grid box with four open white walls, the central 7 m square tower with its north-south doorway, and the twelve cover masses shown by the page (two L corners, two gated corners, two side blocks, two thin angled bars, two thick angled wedges and two end blocks). The 34 x 46 m floor and every coordinate are this repo\u2019s model; the page publishes no dimensions, spawn coordinates or cover sizes. This repo is a 1v1 duel sim, so Beginner 2v2, 2v2, Ranked 1v1/2v2 and larger teams are not selectable. There is no contract-reward or event-palette system: those published rewards and the Spooky/Festive recolours are recorded, not shipped. The page publishes no objective, capture, hazard, round timer, lives or round rules, so the standard first-to-five duel applies. The separate Big Arena variant is not shipped. No ramps, galleries or raised end pads are claimed.',
+      'Shipped from the published top-down layout and side view: the flat white-grid box with four open white walls, the central 7 m square tower with its one south-facing doorway, and the thirteen cover masses shown by the page (the tower plus two L corners, two gated corners, two side blocks, two thin angled bars, two thick angled wedges and two end blocks). The 34 x 46 m floor and every coordinate are this repo\u2019s model; the page publishes no dimensions, spawn coordinates or cover sizes. The model records the top-down fractions it was built from: end blocks 0.282 x 0.074 of the floor, side blocks 0.159 x 0.070, tower 0.206 x 0.152, gates 0.159 wide, L corners 0.171 wide, bars 0.271 long at 31.5 degrees and wedges 0.224 long at -31.5 degrees. This repo is a 1v1 duel sim, so Beginner 2v2, 2v2, Ranked 1v1/2v2 and larger teams are not selectable. There is no contract-reward or event-palette system: those published rewards and the Spooky/Festive recolours are recorded, not shipped. The page publishes no objective, capture, hazard, round timer, lives or round rules, so the standard first-to-five duel applies. The separate Big Arena variant is not shipped. No ramps, galleries or raised end pads are claimed.',
     unpublished:
       'map size, spawn coordinates, cover dimensions, wall height, objective/capture, round timers, lives, round rules, contract-reward implementation, Spooky/Festive palette implementation, Big Arena layout',
     note: 'The page has no Update sections; its trivia links Updates 6, 16 and 24 for the Halloween recolour and Updates 8 and 17 for the Festive recolour. Update 19 makes Arena the only Beginner-duel map. Update 11 removed Arena from Ranked 3v3. Big Arena has its own page and is not built here.',

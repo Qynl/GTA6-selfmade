@@ -68,52 +68,6 @@ const cover = (
   tag: `arena:${landmark}:${part}`,
 });
 
-/**
- * Every published cover mass, in absolute floor coordinates. The centre tower
- * is a 5.6 m square with a north-south tunnel: two side walls, two face
- * lintels and a flat roof. The other twelve masses form the two L corners, the
- * two gated corners, the two side blocks, the two thin angled bars, the two
- * thick angled wedges, and the two end blocks shown by the page.
- */
-const ARENA_COVER: readonly ArenaCoverBox[] = [
-  /* Centre tower: 7 x 7 m, 4.2 m tall, 4.2 m wide tunnel. */
-  cover('centreTower', 'westWall', -2.8, 2.1, 0, 1.4, 4.2, 7.0),
-  cover('centreTower', 'eastWall', 2.8, 2.1, 0, 1.4, 4.2, 7.0),
-  cover('centreTower', 'northLintel', 0, 3.4, -3.1, 4.2, 1.6, 0.8),
-  cover('centreTower', 'southLintel', 0, 3.4, 3.1, 4.2, 1.6, 0.8),
-  cover('centreTower', 'roof', 0, 4.0, 0, 7.0, 0.4, 7.0),
-
-  /* Two end blocks, at z = -14.5 and +14.5. */
-  cover('northBlock', 'block', 0, 0.7, -14.5, 8.0, 1.4, 3.4),
-  cover('southBlock', 'block', 0, 0.7, 14.5, 8.0, 1.4, 3.4, Math.PI),
-
-  /* Two side blocks, at x = -10.8 and +10.8. */
-  cover('westBlock', 'block', -10.8, 1.1, 0, 4.4, 2.2, 3.4),
-  cover('eastBlock', 'block', 10.8, 1.1, 0, 4.4, 2.2, 3.4),
-
-  /* Two tall L corners: north-west and its 180-degree copy south-east. */
-  cover('northWestL', 'wing', -13.2, 1.7, -13.4, 1.4, 3.4, 4.0),
-  cover('northWestL', 'base', -10.4, 0.6, -13.4, 4.4, 1.2, 4.0),
-  cover('southEastL', 'wing', 13.2, 1.7, 13.4, 1.4, 3.4, 4.0),
-  cover('southEastL', 'base', 10.4, 0.6, 13.4, 4.4, 1.2, 4.0),
-
-  /* Two gated corners: north-east and its 180-degree copy south-west. */
-  cover('northEastGate', 'westJamb', 8.6, 1.25, -13.0, 2.4, 2.5, 1.2),
-  cover('northEastGate', 'eastJamb', 12.6, 1.25, -13.0, 2.4, 2.5, 1.2),
-  cover('northEastGate', 'lintel', 10.6, 2.25, -13.0, 6.4, 0.5, 1.2),
-  cover('southWestGate', 'westJamb', -8.6, 1.25, 13.0, 2.4, 2.5, 1.2),
-  cover('southWestGate', 'eastJamb', -12.6, 1.25, 13.0, 2.4, 2.5, 1.2),
-  cover('southWestGate', 'lintel', -10.6, 2.25, 13.0, 6.4, 0.5, 1.2),
-
-  /* Two thin angled bars, 180 degrees apart. */
-  cover('northWestBar', 'bar', -6.4, 0.8, -7.2, 6.0, 1.6, 0.9, 0.55),
-  cover('southEastBar', 'bar', 6.4, 0.8, 7.2, 6.0, 1.6, 0.9, 0.55 + Math.PI),
-
-  /* Two thick angled wedges, 180 degrees apart. */
-  cover('northEastWedge', 'wedge', 6.4, 1.1, -7.2, 5.6, 2.2, 1.8, -0.55),
-  cover('southWestWedge', 'wedge', -6.4, 1.1, 7.2, 5.6, 2.2, 1.8, -0.55 + Math.PI),
-];
-
 export interface ArenaSpawn {
   x: number;
   y: number;
@@ -121,39 +75,82 @@ export interface ArenaSpawn {
   yaw: number;
 }
 
-/** The two published team sides: open floor at the short ends. */
-const SPAWNS: { player: ArenaSpawn; opponent: ArenaSpawn } = {
-  player: { x: 0, y: 0.02, z: -20, yaw: Math.PI },
-  opponent: { x: 0, y: 0.02, z: 20, yaw: 0 },
-};
-
-/** Open, cover-free bot lanes inside the same bounds. */
-const BOT_SPAWNS: [number, number, number][] = [
-  [0, 0, 18.6],
-  [0, 0, -18.6],
-  [7, 0, 18.6],
-  [-7, 0, 18.6],
-  [7, 0, -18.6],
-  [-7, 0, -18.6],
-  [13.6, 0, 8],
-  [-13.6, 0, 8],
-  [13.6, 0, -8],
-  [-13.6, 0, -8],
-  [0, 0, 10.8],
-  [0, 0, -10.8],
-  [6.4, 0, 0],
-  [-6.4, 0, 0],
-];
-
+/**
+ * Every published cover mass, in absolute floor coordinates. The centre tower
+ * is a solid 7 m square with one south-facing doorway: a solid north wall,
+ * two side walls, two south wall segments, a south lintel and a flat roof.
+ * The other twelve masses form the two L corners, the two gated corners, the
+ * two side blocks, the two thin angled bars, the two thick angled wedges, and
+ * the two end blocks shown by the page.
+ */
 export const ARENA_AREAS = {
   /** Floor rectangle, in metres. */
   floor: { width: 34, depth: 46 },
   wall: { height: 6, thickness: 0.7, ceiling: 12 },
   bounds: { min: [-16.2, 0, -22.2], max: [16.2, 11, 22.2] },
-  spawns: SPAWNS,
-  cover: ARENA_COVER,
-  botSpawns: BOT_SPAWNS,
-} as const;
+  /** The two published team sides: open floor at the short ends. */
+  spawns: {
+    player: { x: 0, y: 0.02, z: -20, yaw: Math.PI },
+    opponent: { x: 0, y: 0.02, z: 20, yaw: 0 },
+  },
+  cover: [
+    /* Centre tower: 7 x 7 m, 4.2 m tall, one 2.6 m south doorway. */
+    cover('centreTower', 'northWall', 0, 2.1, -3.1, 7.0, 4.2, 0.8),
+    cover('centreTower', 'westWall', -3.1, 2.1, 0, 0.8, 4.2, 7.0),
+    cover('centreTower', 'eastWall', 3.1, 2.1, 0, 0.8, 4.2, 7.0),
+    cover('centreTower', 'southWestWall', -2.4, 2.1, 3.1, 2.2, 4.2, 0.8),
+    cover('centreTower', 'southEastWall', 2.4, 2.1, 3.1, 2.2, 4.2, 0.8),
+    cover('centreTower', 'southLintel', 0, 3.4, 3.1, 2.6, 1.6, 0.8),
+    cover('centreTower', 'roof', 0, 4.0, 0, 7.0, 0.4, 7.0),
+
+    /* Two wide end blocks, measured at 28.2% of the 34 m floor width. */
+    cover('northBlock', 'block', 0, 0.7, -14.6, 9.6, 1.4, 3.4),
+    cover('southBlock', 'block', 0, 0.7, 14.6, 9.6, 1.4, 3.4, Math.PI),
+
+    /* Two side blocks, measured at 16% of the floor width. */
+    cover('westBlock', 'block', -10.8, 1.1, 0, 5.4, 2.2, 3.2),
+    cover('eastBlock', 'block', 10.8, 1.1, 0, 5.4, 2.2, 3.2),
+
+    /* Two tall L corners: 5.8 m total run, 180 degrees apart. */
+    cover('northWestL', 'wing', -13.3, 1.7, -13.4, 1.4, 3.4, 4.0),
+    cover('northWestL', 'base', -10.2, 0.6, -13.4, 4.0, 1.2, 4.0),
+    cover('southEastL', 'wing', 13.3, 1.7, 13.4, 1.4, 3.4, 4.0),
+    cover('southEastL', 'base', 10.2, 0.6, 13.4, 4.0, 1.2, 4.0),
+
+    /* Two gated corners: 5.4 m overall, 180 degrees apart. */
+    cover('northEastGate', 'westJamb', 8.6, 1.25, -13.0, 1.8, 2.5, 1.2),
+    cover('northEastGate', 'eastJamb', 12.4, 1.25, -13.0, 1.8, 2.5, 1.2),
+    cover('northEastGate', 'lintel', 10.5, 2.25, -13.0, 5.4, 0.5, 1.2),
+    cover('southWestGate', 'westJamb', -8.6, 1.25, 13.0, 1.8, 2.5, 1.2),
+    cover('southWestGate', 'eastJamb', -12.4, 1.25, 13.0, 1.8, 2.5, 1.2),
+    cover('southWestGate', 'lintel', -10.5, 2.25, 13.0, 5.4, 0.5, 1.2),
+
+    /* Two 9.2 m angled bars, 31.5 degrees, 180 degrees apart. */
+    cover('northWestBar', 'bar', -6.2, 0.8, -7.4, 9.2, 1.6, 0.9, 0.55),
+    cover('southEastBar', 'bar', 6.2, 0.8, 7.4, 9.2, 1.6, 0.9, 0.55 + Math.PI),
+
+    /* Two 7.6 m angled wedges, -31.5 degrees, 180 degrees apart. */
+    cover('northEastWedge', 'wedge', 6.2, 1.1, -7.4, 7.6, 2.2, 1.8, -0.55),
+    cover('southWestWedge', 'wedge', -6.2, 1.1, 7.4, 7.6, 2.2, 1.8, -0.55 + Math.PI),
+  ] as ArenaCoverBox[],
+  /** Open, cover-free bot lanes inside the same bounds. */
+  botSpawns: [
+    [0, 0, 18.6],
+    [0, 0, -18.6],
+    [7, 0, 18.6],
+    [-7, 0, 18.6],
+    [7, 0, -18.6],
+    [-7, 0, -18.6],
+    [13.6, 0, 8],
+    [-13.6, 0, 8],
+    [13.6, 0, -8],
+    [-13.6, 0, -8],
+    [0, 0, 10.8],
+    [0, 0, -10.8],
+    [6.4, 0, 0],
+    [-6.4, 0, 0],
+  ] as [number, number, number][],
+};
 
 /* Derived views of the owning record. Nothing here is a second source. */
 const HALF_X = ARENA_AREAS.floor.width / 2;
@@ -162,11 +159,19 @@ const WALL_H = ARENA_AREAS.wall.height;
 const WALL_T = ARENA_AREAS.wall.thickness;
 const CEILING = ARENA_AREAS.wall.ceiling;
 
-export const ARENA_PLAYER_SPAWN: readonly [number, number, number] = [SPAWNS.player.x, SPAWNS.player.y, SPAWNS.player.z];
-export const ARENA_BOT_SPAWN: readonly [number, number, number] = [SPAWNS.opponent.x, SPAWNS.opponent.y, SPAWNS.opponent.z];
-export const ARENA_PLAYER_YAW = SPAWNS.player.yaw;
-export const ARENA_OPPONENT_YAW = SPAWNS.opponent.yaw;
-export const ARENA_BOT_SPAWNS: readonly (readonly [number, number, number])[] = BOT_SPAWNS;
+export const ARENA_PLAYER_SPAWN: readonly [number, number, number] = [
+  ARENA_AREAS.spawns.player.x,
+  ARENA_AREAS.spawns.player.y,
+  ARENA_AREAS.spawns.player.z,
+];
+export const ARENA_BOT_SPAWN: readonly [number, number, number] = [
+  ARENA_AREAS.spawns.opponent.x,
+  ARENA_AREAS.spawns.opponent.y,
+  ARENA_AREAS.spawns.opponent.z,
+];
+export const ARENA_PLAYER_YAW = ARENA_AREAS.spawns.player.yaw;
+export const ARENA_OPPONENT_YAW = ARENA_AREAS.spawns.opponent.yaw;
+export const ARENA_BOT_SPAWNS: readonly (readonly [number, number, number])[] = ARENA_AREAS.botSpawns;
 export const ARENA_BOT_BOUNDS: { min: [number, number, number]; max: [number, number, number] } = {
   min: [...ARENA_AREAS.bounds.min] as [number, number, number],
   max: [...ARENA_AREAS.bounds.max] as [number, number, number],
@@ -223,7 +228,7 @@ export function arenaLayout(): BoxDef[] {
   box([0, CEILING + 0.1, 0], [spanX, 0.2, spanZ], { render: false, tag: 'arena:seal:roof' });
 
   /* The published cover, exactly as recorded in ARENA_AREAS. */
-  for (const piece of ARENA_COVER) {
+  for (const piece of ARENA_AREAS.cover) {
     const { landmark, part, ...def } = piece;
     out.push({ ...def, tag: `arena:${landmark}:${part}`, bevel: false });
   }

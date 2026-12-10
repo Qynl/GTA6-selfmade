@@ -89,7 +89,7 @@ for (const m of shipped) {
   if (!ref) { fails.push(`${m.id}: shipped map has no reference entry`); continue; }
   for (const field of Object.keys(ref)) {
     if (!same(m[field], ref[field])) {
-      fails.push(`${m.id}.${field}: expected ${JSON.stringify(ref[field])} actual ${JSON.stringify(m[field])}`);
+      fails.push(`${m.id}.${field}: shipped ${JSON.stringify(m[field])}, published reference ${JSON.stringify(ref[field])}`);
     }
   }
 }
@@ -422,10 +422,18 @@ if (!arenaRow.publishedAreas?.includes('central square tower') || !arenaRow.publ
 if (arenaRow.publishedAreas?.includes('side galleries') || arenaRow.publishedAreas?.includes('raised end pad')) {
   fails.push(`arena.areas: shipped the old side-gallery/raised-pad claim, but the published page shows none (${arenaRow.page})`);
 }
-for (const update of ['Update 1', 'Update 5', 'Update 6', 'Update 8', 'Update 11', 'Update 16', 'Update 17', 'Update 19', 'Update 24']) {
+const publishedArenaUpdates = [1, 5, 6, 8, 11, 16, 17, 19, 24];
+if (!sameNested(arenaRow.publishedUpdateNumbers, publishedArenaUpdates)) {
+  fails.push(`arena.updates.numbers: shipped ${JSON.stringify(arenaRow.publishedUpdateNumbers)}, published Arena-affecting set is ${JSON.stringify(publishedArenaUpdates)} (${arenaRow.page})`);
+}
+for (const number of publishedArenaUpdates) {
+  const update = `Update ${number}`;
   if (!arenaRow.publishedUpdates?.includes(update)) {
     fails.push(`arena.updates: shipped ${JSON.stringify(arenaRow.publishedUpdates)}, missing ${update} (${arenaRow.page})`);
   }
+}
+if (!arenaRow.publishedUpdates?.includes('outer walls')) {
+  fails.push(`arena.updates.outerWalls: shipped ${JSON.stringify(arenaRow.publishedUpdates)}, missing the Update 24 outer-wall bug (${arenaRow.page})`);
 }
 if (!arenaRow.publishedUpdates?.includes('Halloween') || !arenaRow.publishedUpdates?.includes('Festive')) {
   fails.push(`arena.updates.recolours: shipped ${JSON.stringify(arenaRow.publishedUpdates)}, must record the Halloween and Festive recolours (${arenaRow.page})`);
@@ -446,13 +454,13 @@ if (!arenaRow.unpublished?.includes('objective') || !arenaRow.unpublished?.inclu
 // The real wrapper must carry the same spawns, bounds and bot list as the
 // owning record, and the reference table must equal that real wrapper.
 if (!sameVec(arenaBuilt.spawn, [arenaArea.spawns.player.x, arenaArea.spawns.player.y, arenaArea.spawns.player.z])) {
-  fails.push(`arena.spawn: shipped ${JSON.stringify(arenaBuilt.spawn)}, expected ARENA_AREAS ${JSON.stringify([arenaArea.spawns.player.x, arenaArea.spawns.player.y, arenaArea.spawns.player.z])}`);
+  fails.push(`arena.spawn: shipped ${JSON.stringify(arenaBuilt.spawn)}, published page gives no spawn coordinate; expected ARENA_AREAS model ${JSON.stringify([arenaArea.spawns.player.x, arenaArea.spawns.player.y, arenaArea.spawns.player.z])}`);
 }
 if (!sameVec(arenaBuilt.opponentSpawn, [arenaArea.spawns.opponent.x, arenaArea.spawns.opponent.y, arenaArea.spawns.opponent.z])) {
   fails.push(`arena.opponentSpawn: shipped ${JSON.stringify(arenaBuilt.opponentSpawn)}, expected ARENA_AREAS ${JSON.stringify([arenaArea.spawns.opponent.x, arenaArea.spawns.opponent.y, arenaArea.spawns.opponent.z])}`);
 }
 if (!near(arenaBuilt.spawnYaw, arenaArea.spawns.player.yaw) || !near(arenaBuilt.opponentYaw, arenaArea.spawns.opponent.yaw)) {
-  fails.push(`arena.spawnYaw: shipped ${arenaBuilt.spawnYaw}/${arenaBuilt.opponentYaw}, expected ARENA_AREAS ${arenaArea.spawns.player.yaw}/${arenaArea.spawns.opponent.yaw}`);
+  fails.push(`arena.spawnYaw: shipped ${arenaBuilt.spawnYaw}/${arenaBuilt.opponentYaw}, published page gives no facing; expected ARENA_AREAS model ${arenaArea.spawns.player.yaw}/${arenaArea.spawns.opponent.yaw}`);
 }
 if (!sameVec(arenaBuilt.map.spawn, arenaBuilt.spawn)) {
   fails.push(`arena.mapSpawn: shipped ${JSON.stringify(arenaBuilt.map.spawn)}, expected ${JSON.stringify(arenaBuilt.spawn)}`);
@@ -473,7 +481,7 @@ if (!sameVec(arenaBuilt.botBounds.min, arena.ARENA_BOT_BOUNDS.min) || !sameVec(a
   fails.push(`arena.botBounds: shipped ${JSON.stringify(arenaBuilt.botBounds)}, expected ARENA_BOT_BOUNDS ${JSON.stringify(arena.ARENA_BOT_BOUNDS)}`);
 }
 if (arenaArea.floor.width !== 34 || arenaArea.floor.depth !== 46) {
-  fails.push(`arena.floor: shipped ${arenaArea.floor.width} x ${arenaArea.floor.depth} m, expected the 34 x 46 m model in the row`);
+  fails.push(`arena.floor: shipped ${arenaArea.floor.width} x ${arenaArea.floor.depth} m, published page gives no dimensions; expected the 34 x 46 m model in the row`);
 }
 const floorBox = arenaBuilt.map.boxes.find((b) => b.tag === 'arena:shell:floor');
 if (!floorBox || floorBox.size[0] !== 34 || floorBox.size[2] !== 46) {
@@ -500,12 +508,12 @@ if (!sameNested(refArena.botSpawns, arenaBuilt.map.botSpawns)) {
 // Every cover piece in the owning record must exist in both the pure layout and
 // the real map boxes, with the recorded position, size and facing.
 const expectedPieces = {
-  centreTower: 5, northBlock: 1, southBlock: 1, westBlock: 1, eastBlock: 1,
+  centreTower: 7, northBlock: 1, southBlock: 1, westBlock: 1, eastBlock: 1,
   northWestL: 2, southEastL: 2, northEastGate: 3, southWestGate: 3,
   northWestBar: 1, southEastBar: 1, northEastWedge: 1, southWestWedge: 1,
 };
-if (arenaArea.cover.length !== 23) {
-  fails.push(`arena.cover: shipped ${arenaArea.cover.length} cover boxes, expected 23 from the published top-down masses`);
+if (arenaArea.cover.length !== 25) {
+  fails.push(`arena.cover: shipped ${arenaArea.cover.length} cover boxes, published top-down shows 13 masses (25 boxes); expected 25`);
 }
 for (const [landmark, count] of Object.entries(expectedPieces)) {
   const actual = arenaArea.cover.filter((c) => c.landmark === landmark).length;
@@ -518,20 +526,69 @@ const shape = (landmark, part, w, d) => {
     fails.push(`arena.${landmark}.${part}: shipped ${b ? `${b.size[0]} x ${b.size[2]}` : 'none'} m, published top-down proportion is ${w} x ${d} m at this floor scale`);
   }
 };
-shape('centreTower', 'roof', 7.0, 7.0);
-shape('northBlock', 'block', 8.0, 3.4);
-shape('southBlock', 'block', 8.0, 3.4);
-shape('westBlock', 'block', 4.4, 3.4);
-shape('eastBlock', 'block', 4.4, 3.4);
-shape('northEastGate', 'lintel', 6.4, 1.2);
-shape('southWestGate', 'lintel', 6.4, 1.2);
-shape('northWestBar', 'bar', 6.0, 0.9);
-shape('southEastBar', 'bar', 6.0, 0.9);
-shape('northEastWedge', 'wedge', 5.6, 1.8);
-shape('southWestWedge', 'wedge', 5.6, 1.8);
+const pm = arenaRow.modelProportions;
+if (!pm) {
+  fails.push('arena.modelProportions: no measured top-down proportions in the row');
+}
+const fw = arenaArea.floor.width;
+const fd = arenaArea.floor.depth;
+const shapeModel = (landmark, part, wf, df) => {
+  if (!pm) return;
+  shape(landmark, part, wf(pm) * fw, df(pm) * fd);
+};
+shapeModel('centreTower', 'roof', (p) => p.towerWidth, (p) => p.towerDepth);
+shapeModel('northBlock', 'block', (p) => p.endWidth, (p) => p.endDepth);
+shapeModel('southBlock', 'block', (p) => p.endWidth, (p) => p.endDepth);
+shapeModel('westBlock', 'block', (p) => p.sideWidth, (p) => p.sideDepth);
+shapeModel('eastBlock', 'block', (p) => p.sideWidth, (p) => p.sideDepth);
+shapeModel('northEastGate', 'lintel', (p) => p.gateWidth, () => 1.2 / fd);
+shapeModel('southWestGate', 'lintel', (p) => p.gateWidth, () => 1.2 / fd);
+shapeModel('northWestBar', 'bar', (p) => p.barLength, () => 0.9 / fd);
+shapeModel('southEastBar', 'bar', (p) => p.barLength, () => 0.9 / fd);
+shapeModel('northEastWedge', 'wedge', (p) => p.wedgeLength, () => 1.8 / fd);
+shapeModel('southWestWedge', 'wedge', (p) => p.wedgeLength, () => 1.8 / fd);
+
+// The row records the measured top-down fractions. The built pieces must
+// reproduce them, so editing a model fraction moves the geometry or fails.
+if (pm) {
+  const checkProp = (label, get, expected) => {
+    const value = get();
+    if (value === null) {
+      fails.push(`arena.model.${label}: missing cover piece; cannot match the published top-down proportion`);
+    } else if (!near(value, expected)) {
+      fails.push(`arena.model.${label}: shipped ${value}, model from published top-down is ${expected}`);
+    }
+  };
+  const measure = (landmark, part, pick) => () => {
+    const b = sole(landmark, part);
+    return b ? pick(b) : null;
+  };
+  checkProp('floorAspect', () => fw / fd, pm.floorAspect);
+  checkProp('endWidth', measure('northBlock', 'block', (b) => b.size[0] / fw), pm.endWidth);
+  checkProp('endDepth', measure('northBlock', 'block', (b) => b.size[2] / fd), pm.endDepth);
+  checkProp('sideWidth', measure('westBlock', 'block', (b) => b.size[0] / fw), pm.sideWidth);
+  checkProp('sideDepth', measure('westBlock', 'block', (b) => b.size[2] / fd), pm.sideDepth);
+  checkProp('towerWidth', measure('centreTower', 'roof', (b) => b.size[0] / fw), pm.towerWidth);
+  checkProp('towerDepth', measure('centreTower', 'roof', (b) => b.size[2] / fd), pm.towerDepth);
+  checkProp('gateWidth', measure('northEastGate', 'lintel', (b) => b.size[0] / fw), pm.gateWidth);
+  checkProp('lWidth', measure('northWestL', 'base', (base) => {
+    const wing = sole('northWestL', 'wing');
+    if (!wing) return null;
+    return (base.pos[0] + base.size[0] / 2 - (wing.pos[0] - wing.size[0] / 2)) / fw;
+  }), pm.lWidth);
+  checkProp('barLength', measure('northWestBar', 'bar', (b) => b.size[0] / fw), pm.barLength);
+  checkProp('barRotation', measure('northWestBar', 'bar', (b) => b.rot[1]), pm.barRotation);
+  checkProp('wedgeLength', measure('northEastWedge', 'wedge', (b) => b.size[0] / fw), pm.wedgeLength);
+  checkProp('wedgeRotation', measure('northEastWedge', 'wedge', (b) => b.rot[1]), pm.wedgeRotation);
+}
 const floorMesh = arenaBuilt.map.group.getObjectByName('Arena Floor');
 if (!floorMesh) {
-  fails.push('arena.floorMesh: the rendered white grid floor is missing; only the invisible collider exists');
+  fails.push('arena.floorMesh: shipped no visible Arena Floor mesh, but the published Arena shows a white grid floor; only the invisible collider exists');
+} else {
+  const material = floorMesh.material;
+  if (!material || !material.map) {
+    fails.push('arena.floorTexture: shipped a visible Arena Floor with no grid texture map, but the published Arena floor is white grid tiles');
+  }
 }
 for (const piece of arenaArea.cover) {
   const pure = arenaPieceAt(piece.landmark, piece.part);
@@ -552,7 +609,7 @@ for (const piece of arenaArea.cover) {
 }
 // No visible roof and no coloured pad/trim material in the cover path.
 if (arenaBuilt.map.boxes.some((b) => b.render !== false && b.pos[1] - b.size[1] / 2 > 6)) {
-  fails.push('arena.coverRoof: a rendered mass sits above the 6 m wall, but the published Arena is open to the sky');
+  fails.push('arena.coverRoof: shipped a rendered mass above the 6 m wall, but the published Arena is open to the sky');
 }
 if (arenaBuilt.layout.some((b) => b.tag?.startsWith('arena:') && b.mat !== 'arena' && b.tag !== 'arena:shell:base')) {
   fails.push('arena.palette: a cover box is not plain white (arena material), published map is white');
@@ -588,7 +645,13 @@ for (const [index, [x, , z]] of arenaArea.botSpawns.entries()) {
   if (blocked(x, z, 0.5)) fails.push(`arena.botSpawn${index}: a collider blocks the open bot lane at ${x},${z}`);
 }
 if (blocked(0, 0, 0.55, 2.4)) {
-  fails.push('arena.centreDoor: the central tower doorway is blocked; the side view shows an open passage');
+  fails.push('arena.centreInterior: the central tower interior is blocked; the published tower is hollow behind its one door');
+}
+if (blocked(0, 3.5, 0.55, 2.4)) {
+  fails.push('arena.centreDoor: the south-facing tower doorway is blocked; the published side view shows one open door');
+}
+if (!blocked(0, -3.5, 0.55, 2.4)) {
+  fails.push('arena.centreNorthFace: the tower north face is open; the published tower has one south-facing doorway and a solid north wall');
 }
 // The published low end cover must not hide the central tower from the real
 // spawn eye line: a tall wall directly ahead would erase the defining landmark.
