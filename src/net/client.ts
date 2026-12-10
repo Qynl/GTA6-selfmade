@@ -7,6 +7,8 @@ export interface NetRemoteState {
   yaw: number;
   pitch: number;
   moving: boolean;
+  /** Riot Shield guard state, so the peer can see the block. */
+  blocking?: boolean;
   sliding: boolean;
   sprinting: boolean;
   alive: boolean;
@@ -59,7 +61,15 @@ export interface NetCallbacks {
   onShot: (shot: NetShot) => void;
   onAction: (kind: 'melee' | 'grenade') => void;
   onBoom: (pos: { x: number; y: number; z: number }) => void;
-  onDamaged: (hp: number, damage: number, head: boolean, name: string) => void;
+  onDamaged: (
+    hp: number,
+    damage: number,
+    head: boolean,
+    name: string,
+    slow?: number,
+    slowFactor?: number,
+    blocked?: boolean,
+  ) => void;
   onHitmark: (damage: number, head: boolean, hp: number) => void;
   onRoundEnd: (winner: number, scores: [number, number], reason: string) => void;
   onMatchEnd: (winner: number, scores: [number, number], forfeit: boolean) => void;
@@ -240,8 +250,20 @@ export class NetClient {
     });
   }
 
-  sendHit(damage: number, head: boolean): void {
-    this.send({ t: 'hit', damage: Math.max(1, Math.min(150, Math.round(damage))), head: !!head });
+  sendHit(
+    damage: number,
+    head: boolean,
+    extra?: { slow?: number; slowFactor?: number; x?: number; z?: number },
+  ): void {
+    const amount = Math.max(1, Math.min(150, Math.round(damage)));
+    const msg: Record<string, unknown> = { t: 'hit', damage: amount, head: !!head };
+    if (extra?.slow && extra.slow > 0) {
+      msg.slow = Math.min(4, extra.slow);
+      msg.slowFactor = Math.min(1, Math.max(0.2, extra.slowFactor ?? 0.45));
+    }
+    if (Number.isFinite(extra?.x)) msg.x = extra?.x;
+    if (Number.isFinite(extra?.z)) msg.z = extra?.z;
+    this.send(msg);
   }
 
   sendEmote(text: string): void {
@@ -354,6 +376,9 @@ export class NetClient {
           num(msg.damage),
           !!msg.head,
           str(msg.name, 'OPPONENT'),
+          num(msg.slow),
+          num(msg.slowFactor, 0.45),
+          msg.blocked === true,
         );
         break;
       case 'confirmed':

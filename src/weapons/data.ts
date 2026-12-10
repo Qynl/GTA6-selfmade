@@ -779,3 +779,26 @@ export function ammoText(w: WeaponStats, ammo: number, reserve: number): string 
 export function slotFor(id: WeaponId): WeaponSlot {
   return WEAPONS[id].slot;
 }
+
+/** Explicit ADS and behaviour data for every weapon. Gameplay reads these. */
+const THROWERS: WeaponId[] = ['grenade', 'flashbang', 'molotov', 'smoke', 'satchel', 'tripmine'];
+for (const w of Object.values(WEAPONS)) {
+  w.ads ??= w.slot === 'utility' || w.slot === 'melee' ? 'none' : w.scoped ? 'scope' : 'sights';
+  w.burn ??= false;
+  w.slow ??= false;
+  w.freeze ??= false;
+  w.heal ??= false;
+  w.throw ??= false;
+}
+WEAPONS.flamethrower.burn = true;
+WEAPONS.freezeRay.freeze = true;
+WEAPONS.freezeRay.ads = 'none';
+WEAPONS.freezeRay.slow = true;
+WEAPONS.medkit.heal = true;
+for (const id of THROWERS) WEAPONS[id].throw = true;
+WEAPONS.freezeRay.slowTime = 2;
+WEAPONS.freezeRay.slowFactor = 0.45;
+WEAPONS.medkit.healAmount = 35;
+WEAPONS.warHorn.healAmount = 20;
+WEAPONS.warHorn.refillGunsOnUse = true;
+WEAPONS.warHorn.heal = true;

@@ -66,6 +66,21 @@ export interface WeaponStats {
   id: WeaponId;
   name: string;
   slot: WeaponSlot;
+  /** ADS descriptor, filled for every weapon by normalizeWeaponData(). */
+  ads?: 'none' | 'sights' | 'scope';
+  /** Explicit behaviour flags, filled for every weapon by normalizeWeaponData(). */
+  burn?: boolean;
+  slow?: boolean;
+  freeze?: boolean;
+  heal?: boolean;
+  throw?: boolean;
+  /** Slow applied by freeze/slow gear, read by gameplay. */
+  slowTime?: number;
+  slowFactor?: number;
+  /** Health restored per heal use. */
+  healAmount?: number;
+  /** War Horn style use also tops up both guns. */
+  refillGunsOnUse?: boolean;
   keys: number;
   tier: 'Standard' | 'Prime' | 'Contraband';
   /** Close-range per-bullet (or per-pellet) body damage. */

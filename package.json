@@ -9,6 +9,7 @@
     "server": "node server/index.mjs",
     "build": "tsc --noEmit && vite build && node scripts/package-site.mjs",
     "typecheck": "tsc --noEmit",
+    "test:skins": "node scripts/skin-roster.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 4173"
   },
   "dependencies": {

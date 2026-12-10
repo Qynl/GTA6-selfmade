@@ -169,6 +169,10 @@ export class P2PSession {
   private lastHitAt = 0;
   private lastIncomingHitAt = 0;
   private _ping = 0;
+  /** Last known peer pose, used for the frontal shield check. */
+  private remote = { x: 0, z: 0, yaw: 0, blocking: false };
+  /** Our own last sent pose, so the host can judge its own guard. */
+  private self = { x: 0, z: 0, yaw: 0, blocking: false };
 
   private phase: 'idle' | 'freeze' | 'live' | 'end' | 'over' = 'idle';
   private round = 1;
@@ -263,6 +267,7 @@ export class P2PSession {
   }
 
   sendState(state: NetRemoteState): void {
+    this.self = { x: state.x, z: state.z, yaw: state.yaw, blocking: state.blocking === true };
     const now = performance.now();
     if (now - this.lastStateAt < 45) return;
     this.lastStateAt = now;
@@ -289,16 +294,33 @@ export class P2PSession {
     });
   }
 
-  sendHit(damage: number, head: boolean): void {
+  sendHit(
+    damage: number,
+    head: boolean,
+    extra?: { slow?: number; slowFactor?: number; x?: number; z?: number },
+  ): void {
     const now = performance.now();
     if (now - this.lastHitAt < 70) return;
     this.lastHitAt = now;
-    const amount = clamp(Math.round(damage), 1, MAX_DAMAGE);
+    const slow = extra?.slow && extra.slow > 0 ? Math.min(4, extra.slow) : 0;
+    const slowFactor = Math.min(1, Math.max(0.2, extra?.slowFactor ?? 0.45));
+    const raw = clamp(Math.round(damage), 1, MAX_DAMAGE);
     if (this.role === 'guest') {
-      this.sendOn('reliable', { t: 'hit', damage: amount, head: !!head });
+      this.sendOn('reliable', {
+        t: 'hit',
+        damage: raw,
+        head: !!head,
+        slow,
+        slowFactor,
+        x: extra?.x ?? this.self.x,
+        z: extra?.z ?? this.self.z,
+      });
       return;
     }
     if (this.role !== 'host' || this.phase !== 'live') return;
+    // The guest's shield may eat this hit; the host owns the HP number.
+    const blocked = this.blockedFront(this.remote, this.self);
+    const amount = blocked ? raw * 0.25 : raw;
     this.hp[1] = Math.max(0, this.hp[1] - amount);
     this.sendOn('reliable', {
       t: 'damaged',
@@ -306,9 +328,27 @@ export class P2PSession {
       damage: amount,
       head: !!head,
       name: this.hostName,
+      slow,
+      slowFactor,
+      blocked,
     });
     this.callbacks.onHitmark(amount, !!head, this.hp[1]);
     if (this.hp[1] <= 0) this.finishRound(0);
+  }
+
+  /** True when `target` faces the attacker and has the Riot Shield up. */
+  private blockedFront(
+    target: { x: number; z: number; yaw: number; blocking: boolean },
+    attacker: { x: number; z: number },
+  ): boolean {
+    if (!target.blocking) return false;
+    const dx = attacker.x - target.x;
+    const dz = attacker.z - target.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) return true;
+    const fx = -Math.sin(target.yaw);
+    const fz = -Math.cos(target.yaw);
+    return (fx * dx + fz * dz) / len > 0.26;
   }
 
   sendEmote(text: string): void {
@@ -608,6 +648,12 @@ export class P2PSession {
       case 'state': {
         if (this.role === 'host' && this.phase !== 'live' && this.phase !== 'freeze') return;
         if (this.role === 'guest' && this.phase !== 'live' && this.phase !== 'freeze') return;
+        this.remote = {
+          x: clamp(finite(msg.x), -40, 40),
+          z: clamp(finite(msg.z), -40, 40),
+          yaw: clamp(finite(msg.yaw), -20, 20),
+          blocking: msg.blocking === true,
+        };
         this.callbacks.onState({
           x: clamp(finite(msg.x), -40, 40),
           y: clamp(finite(msg.y), -6, 30),
@@ -644,11 +690,17 @@ export class P2PSession {
         const now = performance.now();
         if (now - this.lastIncomingHitAt < 70) return;
         this.lastIncomingHitAt = now;
-        const damage = clamp(Math.round(finite(msg.damage)), 1, MAX_DAMAGE);
+        const raw = clamp(Math.round(finite(msg.damage)), 1, MAX_DAMAGE);
         const head = msg.head === true;
+        const slow = clamp(finite(msg.slow), 0, 4);
+        const slowFactor = clamp(finite(msg.slowFactor, 0.45), 0.2, 1);
+        const attacker = { x: finite(msg.x, this.remote.x), z: finite(msg.z, this.remote.z) };
+        // Host-authoritative guard: our own shield, judged against the shooter.
+        const blocked = this.blockedFront(this.self, attacker);
+        const damage = blocked ? raw * 0.25 : raw;
         this.hp[0] = Math.max(0, this.hp[0] - damage);
         this.sendOn('reliable', { t: 'confirmed', damage, head, hp: this.hp[0] });
-        this.callbacks.onDamaged(this.hp[0], damage, head, this.guestName);
+        this.callbacks.onDamaged(this.hp[0], damage, head, this.guestName, slow, slowFactor, blocked);
         if (this.hp[0] <= 0) this.finishRound(1);
         break;
       }
@@ -661,6 +713,9 @@ export class P2PSession {
           finite(msg.damage),
           msg.head === true,
           cleanName(msg.name),
+          clamp(finite(msg.slow), 0, 4),
+          clamp(finite(msg.slowFactor, 0.45), 0.2, 1),
+          msg.blocked === true,
         );
         break;
       case 'action':

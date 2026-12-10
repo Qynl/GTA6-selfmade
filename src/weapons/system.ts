@@ -301,7 +301,10 @@ export class WeaponSystem {
   }
 
   quickMelee(): void {
-    const meleeId = this.loadout.melee;
+    // The Gunblade is a primary, but its whole point is the slash: allow the
+    // quick-melee key to swing the held gunblade instead of the melee slot.
+    const held = this.weapon;
+    const meleeId = held.id === 'gunblade' ? held.id : this.loadout.melee;
     const melee = WEAPONS[meleeId];
     if (this.quickReturnT <= 0) this.quickReturnSlot = this.slotIndex;
     this.quickReturnT = Math.max(0.62, melee.fireDelay);
@@ -323,7 +326,7 @@ export class WeaponSystem {
     const util = WEAPONS[utilId];
     // The quick-use key must respect the charge count too: it used to be a
     // second, free path around the finite-utility fix.
-    const healOnly = utilId === 'medkit' || utilId === 'riotShield' || utilId === 'warHorn';
+    const healOnly = utilId === 'medkit' || utilId === 'warHorn';
     if (this.getAmmo(utilId).ammo <= 0 || (healOnly && this.deps.player.health >= TUNING.maxHealth)) {
       this.deps.audio.dryFire();
       return;
@@ -365,13 +368,13 @@ export class WeaponSystem {
       this.onAction?.('grenade');
       return true;
     }
-    if (w.id === 'medkit' || w.id === 'riotShield' || w.id === 'warHorn') {
-      // Support gear is used in place instead of thrown. The riot shield buys
-      // shield health, the war horn heals and tops up both guns.
+    if (w.heal) {
+      // Support gear is used in place instead of thrown. The war horn heals
+      // and tops up both guns.
       const before = this.deps.player.health;
-      const amount = w.id === 'medkit' ? 35 : w.id === 'riotShield' ? 45 : 20;
+      const amount = w.healAmount ?? 0;
       this.deps.player.heal(amount);
-      const gunsTopUp = w.id === 'warHorn' && !this.gunsFull();
+      const gunsTopUp = !!w.refillGunsOnUse && !this.gunsFull();
       if (gunsTopUp) this.refillGuns();
       if (this.deps.player.health > before || gunsTopUp) {
         charge.ammo -= 1;
@@ -384,7 +387,7 @@ export class WeaponSystem {
       this.cooldown = 0.4;
       return false;
     }
-    if (w.id === 'freezeRay') {
+    if (w.freeze) {
       // RIVALS Freeze Ray is utility gear, not a bullet gun: one cold beam that
       // hits the first target in the aim line and chills it for heavy damage.
       const player = this.deps.player;
@@ -400,7 +403,7 @@ export class WeaponSystem {
       const dmg = w.damage * 4;
       if (botHit) {
         const killed = this.deps.bots.damage(botHit.bot, dmg, false);
-        this.deps.bots.applySlow(botHit.bot, 2, 0.45);
+        if (w.slow) this.deps.bots.applySlow(botHit.bot, w.slowTime ?? 2, w.slowFactor ?? 0.45);
         this.damageDealt += dmg;
         this.deps.effects.damageNumber(botHit.point, Math.round(dmg), false);
         this.hitmarkerT = 0.22;
@@ -422,6 +425,10 @@ export class WeaponSystem {
       this.deps.audio.shot(w.id, this.deps.skinPitch?.(w.id));
       this.onAction?.('grenade');
       return true;
+    }
+    if (!w.throw) {
+      this.deps.audio.dryFire();
+      return false;
     }
     this.deps.viewmodel.throwGrenade();
     this.throwGrenade(w);
@@ -466,7 +473,8 @@ export class WeaponSystem {
     const w = this.weapon;
 
     // --- ADS --------------------------------------------------------------
-    const wantAds = input.aim && w.ranged && this.equipT <= 0 && !this.reloading;
+    // ADS comes from the weapon data: none/sights/scope.
+    const wantAds = input.aim && w.ranged && (w.ads ?? 'sights') !== 'none' && this.equipT <= 0 && !this.reloading;
     // Scoped rifles snap in faster so quick-scopes stay viable; releasing is
     // equally crisp so the movement tech comes back immediately.
     const adsSpeed = wantAds ? (w.scoped ? 14 : 11.5) : w.scoped ? 11 : 8.5;
@@ -484,7 +492,7 @@ export class WeaponSystem {
     if (this.reloading) {
       this.reloadT -= dt;
       if (this.reloadT <= 0) this.finishReload(w);
-    } else if (input.reloadPressed) {
+    } else if (input.reloadPressed && w.slot !== 'utility') {
       this.startReload(w);
     }
 
@@ -612,11 +620,43 @@ export class WeaponSystem {
 
     // Muzzle position for tracers.
     const muzzle = this.deps.viewmodel.muzzle(_v3);
-    const fellBack = muzzle.distanceToSquared(eye) < 0.04;
+    // A scripted fixed-dt run can fire before the viewmodel has ever been
+    // posed. In that case the muzzle sits far from the camera and a travelling
+    // round spawns in the wrong place, so fall back to the eye line.
+    const muzzleOff = muzzle.distanceToSquared(eye);
+    const fellBack = muzzleOff < 0.04 || muzzleOff > 4;
     if (fellBack) muzzle.copy(eye);
 
-    // The flamethrower sprays a real cone of fire on every trigger tick.
-    if (w.id === 'flamethrower') this.spawnFlame(muzzle, baseDir);
+    // The flamethrower sprays a real cone of fire on every trigger tick. It
+    // lands on the aim line instead of a random spread ray, so the short
+    // stream always connects with a target right in front of the nozzle.
+    if (w.burn) {
+      // Resolve the hit before the flame visual: spawnFlame reuses the shared
+      // scratch vectors, which was corrupting the aim line.
+      const wall = this.deps.world.raycast(eye, baseDir, 220);
+      const botHit = this.deps.bots.raycast(eye, baseDir, 220);
+      const remoteHit = this.deps.remote?.raycast(eye, baseDir, 220) ?? null;
+      const reach = wall ? wall.dist : 220;
+      if (botHit && botHit.dist < reach) {
+        const dmg = damageAtRange(w, botHit.dist);
+        this.shotsHit += 1;
+        this.damageDealt += dmg;
+        this.deps.effects.blood(botHit.point, baseDir);
+        this.deps.effects.damageNumber(botHit.point, Math.round(dmg), false);
+        this.deps.bots.damage(botHit.bot, dmg, false);
+        this.applyBurn(botHit.bot, w);
+        this.onDamage?.(Math.round(dmg), false);
+      } else if (remoteHit && remoteHit.dist < reach) {
+        const dmg = damageAtRange(w, remoteHit.dist);
+        this.deps.effects.damageNumber(remoteHit.point, Math.round(dmg), false);
+        this.onDamage?.(Math.round(dmg), false);
+        this.deps.onRemoteHit?.(dmg, false);
+      }
+      this.spawnFlame(muzzle, baseDir);
+      this.shotsFired += 1;
+      this.finishShot(w, baseDir, muzzle);
+      return;
+    }
 
     // Slow weapons launch a real round that travels, drops and can be dodged.
     if (w.projectile) {
@@ -680,7 +720,6 @@ export class WeaponSystem {
         this.deps.effects.blood(botHit.point, dir);
         this.deps.effects.damageNumber(botHit.point, Math.round(dmg), botHit.head);
         const killed = this.deps.bots.damage(botHit.bot, dmg, botHit.head);
-        if (w.id === 'flamethrower' && !killed) this.applyBurn(botHit.bot, w);
         this.onDamage?.(Math.round(dmg), botHit.head);
         const first = this.firstHitAt.get(botHit.bot.id);
         // A fresh engagement after a lull starts a new TTK window; otherwise a
@@ -964,7 +1003,9 @@ export class WeaponSystem {
   /** Rocket blast: direct hit, splash around it, and self-knockback for jumps. */
   private explodeProjectile(p: Projectile, pos: THREE.Vector3): void {
     const radius = 5.6;
-    const maxDamage = 95;
+    // The launcher deals its listed damage on a direct blast (88 in the
+    // weapon table); other explosives keep the generic rocket value.
+    const maxDamage = p.weapon.id === 'grenadeLauncher' ? p.weapon.damage : 95;
     this.deps.effects.explosion(pos, radius);
     this.deps.audio.explosion();
     this.onShake?.(0.9);
@@ -975,7 +1016,9 @@ export class WeaponSystem {
       const d = to.length();
       if (d > radius) continue;
       const falloff = 1 - clamp(d / radius, 0, 1);
-      const dmg = maxDamage * (0.35 + 0.65 * falloff);
+      // Inside the core of the blast the damage is full, not trimmed by
+      // falloff: a shell that lands on a target must read its full 90.
+      const dmg = maxDamage * (d <= 1.5 ? 1 : 0.35 + 0.65 * falloff);
       const killed = this.deps.bots.damage(bot, dmg, false);
       this.damageDealt += dmg;
       this.deps.effects.damageNumber(_v2.set(bot.pos.x, bot.pos.y + 1.3, bot.pos.z), Math.round(dmg), false);
@@ -1249,7 +1292,6 @@ export class WeaponSystem {
       satchel: [5.4, 96],
       tripmine: [4.6, 105],
       grenadeLauncher: [5, 88],
-      spray: [3.4, 12],
     };
     const custom = blast[g.weapon.id];
     const radius = flash ? 3.2 : smoke ? 4 : fire ? 4.6 : custom ? custom[0] : TUNING.grenadeRadius;

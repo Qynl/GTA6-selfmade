@@ -619,6 +619,9 @@ export class BotManager implements BotManagerAPI {
     unit.e.deadT = 0;
     unit.e.hitFlash = 0;
     unit.e.aggro = false;
+    // A respawn must not inherit a chill from the life before it.
+    unit.slowT = 0;
+    unit.slowFactor = 1;
     unit.group.visible = this.enabled;
     unit.faceYaw = spawn.x > 0 ? -Math.PI / 2 : Math.PI / 2;
     unit.e.faceYaw = unit.faceYaw;

@@ -1,0 +1,91 @@
+// Map roster drift check: compares shipped map data to the frozen reference
+// table in src/world/map-reference.ts. Run: node scripts/map-roster.mjs
+import { execFileSync } from 'node:child_process';
+
+for (const [entry, out] of [
+  ['src/world/maps.ts', '/tmp/maps.mjs'],
+  ['src/world/arena.ts', '/tmp/arena.mjs'],
+  ['src/world/map-reference.ts', '/tmp/mapref.mjs'],
+  ['src/world/map.ts', '/tmp/mapmod.mjs'],
+]) {
+  execFileSync('npx', ['esbuild', entry, '--bundle', '--format=esm', '--platform=node', `--outfile=${out}`], {
+    stdio: 'inherit',
+  });
+}
+const maps = await import('/tmp/maps.mjs');
+const arena = await import('/tmp/arena.mjs');
+const { MAP_REFERENCE } = await import('/tmp/mapref.mjs');
+const mapmod = await import('/tmp/mapmod.mjs');
+// Minimal DOM for buildRange's canvas textures: every 2d call is a no-op.
+const ctxStub = new Proxy(
+  {},
+  {
+    get: (t, k) => (k in t ? t[k] : (t[k] = () => ctxStub)),
+    set: (t, k, v) => ((t[k] = v), true),
+  },
+);
+globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }) };
+
+const dimensions = (b) => [b.max[0] - b.min[0], b.max[2] - b.min[2], b.min[1], b.max[1]];
+const shipped = [];
+for (const [i, m] of maps.EXTRA_MAP_SPECS.entries()) {
+  const [width, depth, floor, ceiling] = dimensions(m.botBounds);
+  shipped.push({
+    id: m.id, name: m.name, rotation: i, width, depth, floor, ceiling,
+    spawn: m.spawn, spawnYaw: m.spawnYaw,
+    opponentSpawn: m.opponentSpawn, opponentYaw: m.opponentYaw,
+    botSpawns: m.botSpawns, objectives: [],
+  });
+}
+{
+  const [width, depth, floor, ceiling] = dimensions(arena.ARENA_BOT_BOUNDS);
+  shipped.push({
+    id: 'arena', name: 'Arena', rotation: 3, width, depth, floor, ceiling,
+    spawn: arena.ARENA_PLAYER_SPAWN, spawnYaw: 0,
+    opponentSpawn: arena.ARENA_BOT_SPAWN, opponentYaw: Math.PI,
+    botSpawns: [], objectives: [],
+  });
+}
+
+{
+  const range = mapmod.buildRange({ add() {} });
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (const b of range.boxes) {
+    for (let i = 0; i < 3; i++) {
+      lo[i] = Math.min(lo[i], b.pos[i] - b.size[i] / 2);
+      hi[i] = Math.max(hi[i], b.pos[i] + b.size[i] / 2);
+    }
+  }
+  shipped.push({
+    id: 'range', name: range.name, rotation: 4,
+    width: hi[0] - lo[0], depth: hi[2] - lo[2], floor: lo[1], ceiling: hi[1],
+    spawn: range.spawn, spawnYaw: 0,
+    opponentSpawn: range.spawn, opponentYaw: 0,
+    botSpawns: range.botSpawns, objectives: range.dummySpots,
+  });
+}
+
+const fails = [];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+for (const m of shipped) {
+  const ref = MAP_REFERENCE[m.id];
+  if (!ref) { fails.push(`${m.id}: shipped map has no reference entry`); continue; }
+  for (const field of Object.keys(ref)) {
+    if (!same(m[field], ref[field])) {
+      fails.push(`${m.id}.${field}: expected ${JSON.stringify(ref[field])} actual ${JSON.stringify(m[field])}`);
+    }
+  }
+}
+for (const id of Object.keys(MAP_REFERENCE)) {
+  if (!shipped.some((m) => m.id === id)) fails.push(`${id}: reference entry has no shipped map`);
+}
+
+if (fails.length) {
+  console.error(`MAP ROSTER FAIL (${fails.length})`);
+  for (const f of fails) console.error(' - ' + f);
+  process.exit(1);
+}
+console.log(
+  `MAP ROSTER OK: ${shipped.length} shipped maps joined by id to MAP_REFERENCE; compared id, name, rotation, width, depth, floor, ceiling, spawn+yaw, opponent spawn+yaw, bot spawns, objectives`,
+);

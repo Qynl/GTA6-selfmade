@@ -290,12 +290,17 @@ function applyHit(client, message) {
   const damage = clamp(Math.round(Number(message.damage)), 1, MAX_DAMAGE);
   if (!Number.isFinite(damage) || damage <= 0) return;
   const head = !!message.head;
+  // Forward the status the freeze ray and the riot shield add, so relay
+  // duels behave like direct P2P instead of only carrying damage.
+  const slow = clamp(Number(message.slow) || 0, 0, 5);
+  const slowFactor = clamp(Number(message.slowFactor) || 1, 0.2, 1);
+  const blocked = !!message.blocked;
   room.hp[target] = Math.max(0, room.hp[target] - damage);
 
   const shooter = room.players.find((p) => p.slot === client.slot);
   const victim = room.players.find((p) => p.slot === target);
   if (shooter) {
-    send(shooter, { t: 'confirmed', damage, head, hp: room.hp[target] });
+    send(shooter, { t: 'confirmed', damage, head, hp: room.hp[target], blocked });
   }
   if (victim) {
     send(victim, {
@@ -303,6 +308,9 @@ function applyHit(client, message) {
       hp: room.hp[target],
       damage,
       head,
+      slow,
+      slowFactor,
+      blocked,
       from: client.slot,
       name: shooter?.name ?? 'OPPONENT',
     });

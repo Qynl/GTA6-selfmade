@@ -82,6 +82,11 @@ export class Player {
 
   health: number = TUNING.maxHealth;
   alive = true;
+  /** Riot Shield guard: frontal damage is reduced while true. */
+  blocking = false;
+  /** Freeze Ray chill: seconds left and the movement multiplier. */
+  slowT = 0;
+  slowFactor = 1;
 
   /** Horizontal speed, useful for HUD + bob. */
   speed = 0;
@@ -198,8 +203,23 @@ export class Player {
     this.recoilYaw = clamp(this.recoilYaw, -0.4, 0.4);
   }
 
+  applySlow(seconds: number, factor = 0.45): void {
+    if (!this.alive) return;
+    this.slowT = Math.max(this.slowT, Math.max(0, seconds));
+    this.slowFactor = Math.min(this.slowFactor, Math.max(0.2, factor));
+  }
+
+  clearStatus(): void {
+    this.slowT = 0;
+    this.slowFactor = 1;
+    this.blocking = false;
+  }
+
   update(dt: number, input: InputSnapshot, mods: MoveMods): void {
     if (!this.alive) return;
+    this.slowT = Math.max(0, this.slowT - dt);
+    if (this.slowT <= 0) this.slowFactor = 1;
+    const chill = this.slowFactor;
 
     this.slideCooldown = Math.max(0, this.slideCooldown - dt);
     this.sinceJump += dt;
@@ -356,14 +376,14 @@ export class Player {
         // walkSpeed until Shift is held. It used to be read nowhere, so the
         // toggle in Settings did nothing.
         const runSpeed = mods.autoSprint || input.sprint ? TUNING.sprintSpeed : TUNING.walkSpeed;
-        const target = (this.crouching ? TUNING.walkSpeed : runSpeed) * mods.moveMult * wishScale;
+        const target = (this.crouching ? TUNING.walkSpeed : runSpeed) * mods.moveMult * wishScale * chill;
         this.accelerate(wx, wz, target, TUNING.groundAccel, dt);
       }
     } else if (this.sliding) {
       // Slide: one fixed burst on entry, then a linear drain back to run speed
       // over the slide. No ramp assist and no steering-only speed gain, so a
       // slide can never build up from the previous one.
-      const runTarget = TUNING.sprintSpeed * mods.moveMult;
+      const runTarget = TUNING.sprintSpeed * mods.moveMult * chill;
       const drain = (this.slideEntrySpeed - runTarget) / Math.max(0.01, TUNING.slideDuration);
       const newSpeed = Math.max(0, this.speed - drain * dt);
       if (this.speed > 0.001) {
@@ -398,7 +418,7 @@ export class Player {
       const tuck = this.airCrouching;
       if (hasWish) {
         const cap = tuck ? TUNING.airCrouchWishCap : TUNING.airWishCap;
-        const wishSpeed = Math.min(cap, TUNING.sprintSpeed * mods.moveMult);
+        const wishSpeed = Math.min(cap, TUNING.sprintSpeed * mods.moveMult * chill);
         const current = this.vel.x * wx + this.vel.z * wz;
         const add = wishSpeed - current;
         if (add > 0) {
@@ -704,6 +724,8 @@ export class Player {
     this.vel.set(0, 0, 0);
     this.health = TUNING.maxHealth;
     this.alive = true;
+    // A fresh life never inherits a chill or a raised guard.
+    this.clearStatus();
     this.onGround = false;
     this.sliding = false;
     this.crouching = false;

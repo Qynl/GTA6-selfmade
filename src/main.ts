@@ -321,8 +321,16 @@ const weapons = new WeaponSystem(
       return skin.id === 'standard' ? 1 : skinProfile(skin, id).audioPitch;
     },
     onRemoteHit: (damage, head) => {
-      online.killWeapon = weapons.snapshot().weapon.id;
-      net?.sendHit(damage, head);
+      const id = weapons.snapshot().weapon.id;
+      online.killWeapon = id;
+      // The Freeze Ray chill must reach the opponent's own movement, not just
+      // their health bar.
+      net?.sendHit(damage, head, {
+        slow: id === 'freezeRay' ? 2 : 0,
+        slowFactor: 0.45,
+        x: player.pos.x,
+        z: player.pos.z,
+      });
     },
   },
   settings.loadout,
@@ -359,6 +367,38 @@ const duel = {
   playerDied: false,
 };
 let spawnGuard = 0;
+
+// One deterministic simulation step. animate() and the __rivals.tick dev hook
+// both call this, so a fixed-dt run advances the game without the render loop.
+type SimInput = Parameters<typeof weapons.update>[1];
+let lastSimInput: SimInput | null = null;
+let scriptedSim = false;
+let frameCount = 0;
+function neutralInput(): SimInput {
+  return {
+    fire: false,
+    firePressed: false,
+    fireReleased: false,
+    aim: false,
+    reloadPressed: false,
+    quickMeleePressed: false,
+    quickUtilityPressed: false,
+    slotPressed: null,
+    wheel: 0,
+    mouseDX: 0,
+    mouseDY: 0,
+  } as SimInput;
+}
+function stepSim(dt: number, input: SimInput, adsScale = 1, advanceBots = true, advanceWeapons = true): void {
+  lastSimInput = input;
+  if (advanceWeapons) weapons.update(dt, input, adsScale);
+  // Lower the aim point while crouched/sliding so duels reward hitbox use.
+  const aimY = player.sliding ? 0.55 : player.crouching ? 0.75 : 1.15;
+  if (advanceBots) bots.update(dt, player.pos, player.alive, aimY);
+  // Spawn protection is part of the simulation: a fixed-dt run must clear it
+  // exactly like a rendered frame does.
+  if (advanceWeapons) spawnGuard = Math.max(0, spawnGuard - dt);
+}
 let localPauseStartedAt = 0;
 
 /* Cinematic timelines. */
@@ -956,16 +996,23 @@ bots.onBotShot = (from, to) => {
 
 bots.onPlayerHit = (damage, from) => {
   if (mode !== 'playing' || spawnGuard > 0) return;
-  player.takeDamage(damage);
-  hud.damageFlash(0.35 + damage / 100);
-  if (settings.damageFlash) hud.hitFlash();
-  audio.damageTaken();
-
   // Red arc pointing at the shooter, like Rivals' damage indicator.
   const away = Math.atan2(from.x - player.pos.x, from.z - player.pos.z);
   let rel = away - (player.yaw + Math.PI);
   while (rel > Math.PI) rel -= Math.PI * 2;
   while (rel < -Math.PI) rel += Math.PI * 2;
+  // A raised Riot Shield eats frontal hits only; shots from behind still land.
+  const guarded = player.blocking && Math.abs(rel) < 1.35;
+  const dealt = guarded ? damage * 0.25 : damage;
+  player.takeDamage(dealt);
+  hud.damageFlash(guarded ? 0.15 : 0.35 + dealt / 100);
+  if (settings.damageFlash) hud.hitFlash();
+  if (guarded) {
+    hud.toast('BLOCKED', false);
+    audio.hitmarker(false);
+  } else {
+    audio.damageTaken();
+  }
   hud.damageDirection(rel);
 
   if (!player.alive) {
@@ -1332,14 +1379,19 @@ function makeNetCallbacks(gen: number): NetCallbacks {
       const dist = p.distanceTo(player.eye(new THREE.Vector3()));
       if (settings.cameraShake) shake = Math.min(1.4, shake + Math.max(0, 0.9 - dist * 0.05));
     },
-    onDamaged: (hp, damage, head, name) => {
+    onDamaged: (hp, damage, head, name, slow = 0, slowFactor = 0.45, blocked = false) => {
       if (!live() || !online.active) return;
       if (online.phase !== 'live') return;
       online.hp = Math.max(0, hp);
       player.health = online.hp;
-      hud.damageFlash(0.35 + damage / 130);
+      if (slow > 0) {
+        player.applySlow(slow, slowFactor);
+        hud.toast('CHILLED', false);
+      }
+      if (blocked) hud.toast('BLOCKED', false);
+      hud.damageFlash(blocked ? 0.15 : 0.35 + damage / 130);
       if (settings.damageFlash) hud.hitFlash();
-      audio.damageTaken();
+      if (!blocked) audio.damageTaken();
       const from = netOpponent?.position ?? player.pos;
       const away = Math.atan2(from.x - player.pos.x, from.z - player.pos.z);
       let rel = away - (player.yaw + Math.PI);
@@ -1579,6 +1631,7 @@ function beginOnlineSession(): void {
   netGhost.alive = true;
   syncNetGhost();
   player.respawn(new THREE.Vector3(spawn.x, spawn.y, spawn.z));
+  player.clearStatus();
   player.yaw = spawn.yaw;
   player.pitch = DUEL_SPAWN_PITCH;
   player.respawnYaw = spawn.yaw;
@@ -1612,6 +1665,7 @@ function applyOnlineRound(
   const remoteSpawn =
     spawns?.[online.slot === 0 ? 1 : 0] ?? ONLINE_SPAWNS[online.slot === 0 ? 1 : 0] ?? ONLINE_SPAWNS[1];
   player.respawn(new THREE.Vector3(spawn.x, spawn.y, spawn.z));
+  player.clearStatus();
   player.yaw = spawn.yaw;
   player.respawnYaw = spawn.yaw;
   player.pitch = DUEL_SPAWN_PITCH;
@@ -1653,6 +1707,7 @@ function sendNetState(): void {
     yaw: player.yaw,
     pitch: player.pitch,
     moving: speed > 0.6,
+    blocking: player.blocking,
     sliding: player.sliding,
     sprinting: player.sprinting,
     alive: player.alive && online.hp > 0,
@@ -2461,7 +2516,7 @@ function frame(now: number): void {
       syncNetGhost();
       // Keep the equipped viewmodel in its normal local pose while the round
       // card is up; skipping this leaves the weapon at the camera origin.
-      weapons.update(dt, { ...snap, fire: false, firePressed: false, fireReleased: false, aim: false, reloadPressed: false, quickMeleePressed: false, quickUtilityPressed: false, slotPressed: null, wheel: 0, mouseDX: 0, mouseDY: 0 }, 1);
+      stepSim(dt, { ...snap, ...neutralInput() }, 1, false);
       updatePlayingCamera(dt);
       effects.update(dt, camera);
       sendNetState();
@@ -2475,7 +2530,7 @@ function frame(now: number): void {
 
     // Pre-round loadout: world frozen, round clock stopped, picker owns input.
     if (duel.active && duel.phase === 'loadout') {
-      weapons.update(dt, { ...snap, fire: false, firePressed: false, fireReleased: false, aim: false, reloadPressed: false, quickMeleePressed: false, quickUtilityPressed: false, slotPressed: null, wheel: 0, mouseDX: 0, mouseDY: 0 }, 1);
+      stepSim(dt, { ...snap, ...neutralInput() }, 1, false);
       updatePlayingCamera(dt);
       effects.update(dt, camera);
       hud.update(buildHudState(snap));
@@ -2490,7 +2545,7 @@ function frame(now: number): void {
       duel.freezeT = Math.max(0, duel.freezeT - dt);
       // Same as the online freeze: tick the viewmodel without accepting fire
       // or reload edges while the round card is up.
-      weapons.update(dt, { ...snap, fire: false, firePressed: false, fireReleased: false, aim: false, reloadPressed: false, quickMeleePressed: false, quickUtilityPressed: false, slotPressed: null, wheel: 0, mouseDX: 0, mouseDY: 0 }, 1);
+      stepSim(dt, { ...snap, ...neutralInput() }, 1, false);
       updatePlayingCamera(dt);
       effects.update(dt, camera);
       hud.update(buildHudState(snap));
@@ -2554,12 +2609,12 @@ function frame(now: number): void {
       if (left <= 0) endDuelByTime();
     }
 
-    weapons.update(dt, snap, adsScale);
-    // Lower the aim point while crouched/sliding so duels reward hitbox use.
-    const aimY = player.sliding ? 0.55 : player.crouching ? 0.75 : 1.15;
-    bots.update(dt, player.pos, player.alive, aimY);
+    // Riot Shield guard: hold aim with the shield out to raise it.
+    player.blocking = player.alive && snap.aim && weapons.weapon.id === 'riotShield';
+    frameCount += 1;
+    if (!scriptedSim) stepSim(dt, snap, adsScale);
     if (online.active) sendNetState();
-    spawnGuard = Math.max(0, spawnGuard - dt);
+
 
     updatePlayingCamera(dt);
     effects.update(dt, camera);
@@ -2642,7 +2697,7 @@ function frame(now: number): void {
       effects.update(dt, camera);
     } else {
       duel.roundTimer = Math.max(0, duel.roundTimer - dt);
-      if (!duel.playerDied) bots.update(dt, player.pos, false, 1.15);
+      if (!duel.playerDied) stepSim(dt, neutralInput(), 1, true, false);
       effects.update(dt, camera);
       if (duel.roundTimer <= 0) beginNextDuelRound();
     }
@@ -2870,6 +2925,10 @@ declare global {
       teleport: (x: number, y: number, z: number) => void;
       damagePlayer: (n: number) => void;
       benchFrame: (n?: number) => { frames: number; ms: number; fps: number };
+      tick: (n?: number, dt?: number) => number;
+      releaseSim: () => void;
+      frames: () => number;
+      scripted: () => boolean;
     };
   }
 }
@@ -2892,6 +2951,25 @@ if (import.meta.env.DEV) {
   duel,
   online,
   start: () => startSession(true),
+  tick: (n = 1, dt = 1 / 60) => {
+    // Works on a fresh page: seed a neutral input when no frame has run yet.
+    const input = lastSimInput ?? neutralInput();
+    // The scripted run takes ownership of the simulation so the render loop
+    // cannot add extra steps and inflate damage or timers.
+    scriptedSim = true;
+    let stepped = 0;
+    for (let i = 0; i < n; i++) {
+      stepSim(dt, input);
+      stepped += 1;
+    }
+    return stepped;
+  },
+  releaseSim: () => {
+    scriptedSim = false;
+    lastSimInput = null;
+  },
+  frames: () => frameCount,
+  scripted: () => scriptedSim,
   startDuel: () => startDuel(),
   mode: () => mode,
   teleport: (x, y, z) => player.setPosition(x, y, z),
