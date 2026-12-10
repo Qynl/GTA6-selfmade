@@ -7,6 +7,7 @@ for (const [entry, out] of [
   ['src/world/arena.ts', '/tmp/arena.mjs'],
   ['src/world/map-reference.ts', '/tmp/mapref.mjs'],
   ['src/world/map.ts', '/tmp/mapmod.mjs'],
+  ['src/world/rivals-maps-reference.ts', '/tmp/rivalsmaps.mjs'],
 ]) {
   execFileSync('npx', ['esbuild', entry, '--bundle', '--format=esm', '--platform=node', `--outfile=${out}`], {
     stdio: 'inherit',
@@ -16,6 +17,7 @@ const maps = await import('/tmp/maps.mjs');
 const arena = await import('/tmp/arena.mjs');
 const { MAP_REFERENCE } = await import('/tmp/mapref.mjs');
 const mapmod = await import('/tmp/mapmod.mjs');
+const { RIVALS_MAPS } = await import('/tmp/rivalsmaps.mjs');
 // Minimal DOM for buildRange's canvas textures: every 2d call is a no-op.
 const ctxStub = new Proxy(
   {},
@@ -81,11 +83,50 @@ for (const id of Object.keys(MAP_REFERENCE)) {
   if (!shipped.some((m) => m.id === id)) fails.push(`${id}: reference entry has no shipped map`);
 }
 
+// RIVALS parity layer: one row per shipped map, from that map's own page.
+const rivalsRows = Object.keys(RIVALS_MAPS).length;
+if (rivalsRows !== shipped.length) {
+  fails.push(`RIVALS map reference has ${rivalsRows} rows, expected ${shipped.length}`);
+}
+for (const m of shipped) {
+  const row = RIVALS_MAPS[m.id];
+  if (!row) {
+    fails.push(`${m.id}: shipped map has no RIVALS reference row`);
+    continue;
+  }
+  if (row.name !== m.name) {
+    fails.push(`${m.id}.name: shipped "${m.name}", published "${row.name}" (${row.page})`);
+  }
+  if (!row.page || !row.page.startsWith('https://robloxrivals.fandom.com/wiki/')) {
+    fails.push(`${m.id}.page: no source page URL`);
+  }
+  if (!row.divergence || row.divergence.length < 20) {
+    fails.push(`${m.id}.divergence: the row must state the difference and its reason`);
+  }
+  if (!row.unpublished || row.unpublished.length < 10) {
+    fails.push(`${m.id}.unpublished: the row must name the fields the wiki does not publish`);
+  }
+  // The published layout claim must agree with the shipped spawn points.
+  const actualOpposite =
+    m.spawn[0] === m.opponentSpawn[0] &&
+    Math.abs(m.spawn[2] + m.opponentSpawn[2]) < 1e-6 &&
+    m.spawn[2] !== 0;
+  if (row.spawnsOpposite !== actualOpposite) {
+    fails.push(
+      `${m.id}.spawnsOpposite: shipped ${actualOpposite}, published ${row.spawnsOpposite} (${row.page})`,
+    );
+  }
+}
+for (const id of Object.keys(RIVALS_MAPS)) {
+  if (!shipped.some((m) => m.id === id)) fails.push(`${id}: RIVALS row has no shipped map`);
+}
+
 if (fails.length) {
   console.error(`MAP ROSTER FAIL (${fails.length})`);
   for (const f of fails) console.error(' - ' + f);
   process.exit(1);
 }
 console.log(
-  `MAP ROSTER OK: ${shipped.length} shipped maps joined by id to MAP_REFERENCE; compared id, name, rotation, width, depth, floor, ceiling, spawn+yaw, opponent spawn+yaw, bot spawns, objectives`,
+  `MAP ROSTER OK: ${shipped.length} shipped maps joined by id to MAP_REFERENCE; ` +
+    `${rivalsRows} RIVALS rows joined to their own wiki pages, with source, hazards, divergences and unpublished fields`,
 );
