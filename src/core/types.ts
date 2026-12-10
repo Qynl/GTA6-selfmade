@@ -82,6 +82,9 @@ export interface WeaponStats {
   smokeRadius?: number;
   /** Smoke cloud lifetime in seconds. */
   smokeTime?: number;
+  /** Subspace Tripmine blast radius in metres and armed lifetime in seconds. */
+  tripRadius?: number;
+  tripLife?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;

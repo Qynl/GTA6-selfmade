@@ -1254,7 +1254,7 @@ export class WeaponSystem {
     // Each throwable has its own fuse: satchels are short, the launcher lobs a
     // slow round, and the subspace mine waits until someone walks into it.
     const fuse =
-      w.id === 'tripmine' ? 9 : w.id === 'satchel' ? 3.2 : w.id === 'grenadeLauncher' ? 2.2 : TUNING.grenadeFuse;
+      w.id === 'tripmine' ? (w.tripLife ?? 60) : w.id === 'satchel' ? 3.2 : w.id === 'grenadeLauncher' ? 2.2 : TUNING.grenadeFuse;
     this.grenades.push({
       mesh,
       vel,

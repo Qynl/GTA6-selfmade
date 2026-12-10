@@ -15,6 +15,8 @@ export interface RivalsItemRow {
   shippedKeys: number;
   currency: string;
   publishedDamage: number | null;
+  publishedTripRadiusStuds: number | null;
+  publishedTripLife: number | null;
   publishedSmokeRadiusStuds: number | null;
   publishedSmokeTime: number | null;
   publishedFreezeTime: number | null;
@@ -35,6 +37,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Grenade"],
     publishedCost: "Free (0 {{Key", publishedKeys: 0, shippedKeys: 0, currency: "keys",
     publishedDamage: 75,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -48,6 +51,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Freeze Ray"],
     publishedCost: "45 {{Key", publishedKeys: 45, shippedKeys: 45, currency: "keys",
     publishedDamage: 0,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: 4, publishedSlowTime: 2.5,
     publishedHealLong: null, publishedHealTime: null,
@@ -61,6 +65,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Flashbang"],
     publishedCost: "15 {{Key", publishedKeys: 15, shippedKeys: 15, currency: "keys",
     publishedDamage: null,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -74,6 +79,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Molotov"],
     publishedCost: "25 {{Key", publishedKeys: 25, shippedKeys: 25, currency: "keys",
     publishedDamage: 45,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -87,6 +93,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Smoke Grenade"],
     publishedCost: "10 {{Key", publishedKeys: 10, shippedKeys: 10, currency: "keys",
     publishedDamage: null,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: 24, publishedSmokeTime: 15,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -100,6 +107,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Medkit"],
     publishedCost: "300 {{Key", publishedKeys: 300, shippedKeys: 300, currency: "keys",
     publishedDamage: null,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: 70, publishedHealTime: 5.25,
@@ -113,6 +121,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Jump Pad"],
     publishedCost: "9 {{Jump_Shards", publishedKeys: 9, shippedKeys: 30, currency: "jump shards",
     publishedDamage: null,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -126,6 +135,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Grappler"],
     publishedCost: "575{{Key", publishedKeys: 575, shippedKeys: 575, currency: "keys",
     publishedDamage: null,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -139,6 +149,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Warpstone"],
     publishedCost: "400 {{Key", publishedKeys: 400, shippedKeys: 400, currency: "keys",
     publishedDamage: null,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -152,6 +163,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Satchel"],
     publishedCost: "35 {{Key", publishedKeys: 35, shippedKeys: 35, currency: "keys",
     publishedDamage: 25,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -165,6 +177,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Subspace Tripmine"],
     publishedCost: "250 {{Key", publishedKeys: 250, shippedKeys: 250, currency: "keys",
     publishedDamage: 150,
+    publishedTripRadiusStuds: 12, publishedTripLife: 60,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
@@ -178,6 +191,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: War Horn"],
     publishedCost: "30 {{Key", publishedKeys: 30, shippedKeys: 30, currency: "keys",
     publishedDamage: null,
+    publishedTripRadiusStuds: null, publishedTripLife: null,
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
