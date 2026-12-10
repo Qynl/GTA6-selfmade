@@ -32,6 +32,12 @@ export interface RivalsMapRow {
   gamemodes?: string;
   /** Published creator credit. */
   creator?: string;
+  /** Published source game and named areas, when the page names them. */
+  classicSource?: string;
+  publishedAreas?: string;
+  publishedRewards?: string;
+  publishedHiddenCow?: boolean;
+  publishedJumpShard?: boolean;
   /** Published landmark or spawn-layout claim, when it is checkable. */
   publishedBus?: boolean;
   publishedBusText?: string;
@@ -56,10 +62,24 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     difficulty: 'Medium',
     spawnsOpposite: true,
     hazards: '',
+    creator: '@ShadowTrojan',
+    gamemodes: '1v1, 2v2, 3v3, 1v1v1, 2v2v2, Ranked 2v2, 3v3',
+    classicSource:
+      'Classic: Crossroads (2006), which the page says it faithfully recreates; several areas were modified to suit a fast-paced battleground (page Overview).',
+    publishedAreas:
+      'white stepped platform with the large RIVALS sign; hidden cow on a white-tiled floor beside a green wall; blue-and-white tower; gray dark-roofed building; white drum building; yellow vehicle; red arch; large green hills',
+    publishedRewards:
+      '10 rounds: 1 Key; 40: Charm Capsule; 100: Wrap Box; 300: Finisher Pack; 600: 4 Keys; 1,000: Diorama Crossroads Charm for all weapons',
+    publishedNotes:
+      'the page says the map is particularly favored by players who use high-mobility movement techniques',
+    publishedHiddenCow: true,
+    publishedJumpShard: true,
     divergence:
-      'The page says the layout recreates Classic: Crossroads (2006); this repo\u2019s Crossroads is an original layout with its own 52 x 52 m bounds.',
-    unpublished: 'map size, spawn coordinates, round timers, cover positions',
-    note: 'The page publishes no numeric geometry, so every dimension here is this repo\u2019s own model.',
+      'Shipped from the published side view and the hidden-cow gallery image: the white stepped platform and its large RIVALS sign, the hidden cow on a white-tiled floor beside a green wall, the blue-and-white tower, the gray dark-roofed building, the white drum building, the yellow vehicle, the red arch and the large green hills. The page publishes no floor plan, dimensions, spawn coordinates or landmark sizes, so the 52 x 52 m bounds and the coordinates here are this repo\u2019s model. The page says areas were modified; the early Classic hospital/playground and green ramp are therefore not shipped. The 1v1 sim has no collectible system, so the Jump Shard is scenery (Maps page). The page publishes no objective, capture, round timer, lives or round rules, so the standard first-to-five duel applies. Contract rewards and the published 2v2+ team modes are not modelled.',
+    unpublished:
+      'map size, spawn coordinates, exact floor plan and landmark dimensions, vehicle details, objective/capture, round timers, lives, round rules, reward implementation',
+    note:
+      'The page has no Update sections. The hidden cow is in the gallery; the Jump Shard is on the Maps page. It is a direct homage to Classic: Crossroads and has a larger Big Crossroads variant.',
   },
   docks: {
     name: 'Docks',

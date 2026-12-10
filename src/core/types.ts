@@ -199,6 +199,7 @@ export type MatKind =
   | 'accent'
   | 'pad'
   | 'red'
+  | 'blue'
   | 'arena'
   | 'arenaDark'
   // Extra-map palette: solid, cheap materials that read at a distance.

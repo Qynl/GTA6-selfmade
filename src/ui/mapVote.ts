@@ -45,6 +45,7 @@ const MATERIAL_COLOR: Record<MatKind, RGB> = {
   accent: [255, 185, 43],
   pad: [255, 178, 44],
   red: [184, 61, 55],
+  blue: [49, 95, 158],
   grass: [108, 153, 84],
   asphalt: [70, 76, 86],
   brick: [156, 83, 71],

@@ -22,7 +22,7 @@ export const MAP_REFERENCE: Record<string, MapReferenceEntry> = {
     width: 52, depth: 52, floor: 0, ceiling: 9,
     spawn: [0,0.02,-23.4], spawnYaw: 3.141592653589793,
     opponentSpawn: [0,0.02,23.4], opponentYaw: 0,
-    botSpawns: [[0,0,12.4],[0,0,-12.4],[-4.4,0,3.6],[4.4,0,-3.6],[-11.2,0,0],[11.2,0,0],[-4.6,0,17.2],[4.6,0,-17.2],[-18,0,8],[18,0,-8],[-22.6,0,-8],[22.6,0,8],[-22.6,0,8],[22.6,0,-8]], objectives: [],
+    botSpawns: [[0,0,16.5],[0,0,-16.5],[-8,0,0],[10,0,0],[-6,0,-14],[7,0,15],[-17,0,0],[14,0,5],[-20,0,4],[19,0,-8],[-4,0,-20],[4,0,20]], objectives: [],
   },
   "docks": {
     id: "docks", name: "Docks", rotation: 1,

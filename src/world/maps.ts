@@ -10,8 +10,10 @@ import { addBox, flushBevelBatches, newContext } from './map';
  * Arena is the default mirrored box; the three additions below are fan-built
  * recreations of the other classic RIVALS layouts:
  *
- *  - CROSSROADS: the 2006 Roblox intersection. Grass, a grey road cross, four
- *    brick buildings, parked cars and trees. Fast and open with strong cover.
+ *  - CROSSROADS: the published RIVALS side view of the Classic 2006 homage:
+ *    the white stepped platform with its RIVALS sign, the hidden cow's tiled
+ *    corner, the blue-and-white tower, the gray hall, the white drum, the
+ *    yellow vehicle and the big green hills.
  *  - DOCKS: a concrete quay in open water, four warehouses, containers, a
  *    loading dock and a harbour crane. Tight lanes and roof-height sightlines.
  *  - BRIDGE: a mirrored road bridge over a river, steel trusses, a central
@@ -340,7 +342,14 @@ function addSign(
   g.lineWidth = 10;
   g.strokeRect(14, 14, 484, 228);
   g.fillStyle = fg;
-  g.font = 'bold 74px "Trebuchet MS", Arial, sans-serif';
+  // Long titles must fit the 512 px panel instead of being cropped at both
+  // edges.
+  let titlePx = 74;
+  g.font = `bold ${titlePx}px "Trebuchet MS", Arial, sans-serif`;
+  while (titlePx > 42 && g.measureText(text).width > 452) {
+    titlePx -= 2;
+    g.font = `bold ${titlePx}px "Trebuchet MS", Arial, sans-serif`;
+  }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 256, 106);
@@ -468,176 +477,164 @@ function car(out: BoxDef[], x: number, z: number, rot: number, bodyMat: MatKind)
 
 const CROSS_HALF = 27;
 
+/**
+ * Crossroads, rebuilt from the published RIVALS gallery side view rather than
+ * the early Classic backstory: the white stepped platform with the large RIVALS
+ * sign, the hidden cow on a white-tiled floor beside a green wall, the
+ * blue-and-white tower, the gray dark-roofed building, the white drum building,
+ * the yellow vehicle, the red arch and the big green hills. The page publishes
+ * no floor plan or dimensions; these coordinates are this repo's model.
+ */
+export const CROSSROADS_AREAS = {
+  steps: { x: -14, z: 13.5, w: 8, d: 7, rise: 3.2, platformZ: 20, platformW: 10, platformD: 6 },
+  sign: { x: -14, z: 10.5, y: 6.4, w: 8, h: 2.6 },
+  cow: { x: -9.6, z: 9.0 },
+  tower: { x: 3, z: 12, w: 4, d: 4, h: 8.2 },
+  hall: { x: 13, z: 12, w: 9, d: 7, h: 4.6 },
+  drum: { x: -12, z: 2, r: 2.7, h: 3.6 },
+  vehicle: { x: 4, z: 3 },
+  arch: { x: -4, z: 6 },
+  shard: { x: 13, z: -23 },
+  hills: [
+    [-21, -6, 5.5, 3.8],
+    [21.5, 4, 5.0, 4.4],
+    [-24, 20, 3.5, 2.6],
+    [18, 22, 4.5, 2.8],
+    [22, -19, 4.5, 2.8],
+    [-22, -21, 4.2, 2.4],
+  ] as Array<[number, number, number, number]>,
+};
+
+export const CROSSROADS_TEXT = {
+  sign: 'RIVALS',
+  sub: 'CROSSROADS · CLASSIC 2006',
+  crossroads: 'CROSSROADS',
+};
+
+/** A terraced green hill from the published side view. */
+function classicHill(out: BoxDef[], x: number, z: number, r: number, h: number): void {
+  const layers = 4;
+  for (let i = 0; i < layers; i++) {
+    const rr = r * (1 - i * 0.22);
+    const y = (h / layers) * i;
+    box(out, [x, y + h / layers / 2, z], [rr * 2, h / layers, rr * 2], 'grass', {
+      rot: [0, i % 2 === 0 ? 0 : Math.PI / 4, 0],
+    });
+  }
+}
+
+/** The white stepped platform in the side view, with room for the RIVALS sign. */
+function classicSteps(out: BoxDef[]): void {
+  const a = CROSSROADS_AREAS.steps;
+  stairsRun(out, a.x, a.z, a.w, a.d, a.rise, 0, 'tile', 'pos', null);
+  block(out, a.x, a.platformZ, a.platformW, a.platformD, 0.3, 'trim', a.rise);
+  block(out, a.x - a.w / 2 - 0.2, a.z, 0.4, a.d, a.rise + 0.2, 'trim');
+  block(out, a.x + a.w / 2 + 0.2, a.z, 0.4, a.d, a.rise + 0.2, 'trim');
+  // Two thin posts support the two-sided RIVALS board. The faces sit just
+  // outside the posts, so neither spawn sees a mirrored back.
+  for (const px of [a.x - 4, a.x + 4]) {
+    block(out, px, CROSSROADS_AREAS.sign.z, 0.4, 0.4, 5.15, 'trim');
+  }
+}
+
+/** The hidden cow's corner: white tile, a green wall and a white ceiling. */
+function classicCowCorner(out: BoxDef[]): void {
+  const c = CROSSROADS_AREAS.cow;
+  block(out, c.x, c.z, 5.2, 4.4, 0.12, 'tile');
+  block(out, c.x + 2.9, c.z, 0.4, 4.4, 3.0, 'grass');
+  block(out, c.x - 0.4, c.z, 6.4, 5.2, 0.25, 'trim', 2.55);
+  for (const [px, pz] of [
+    [c.x - 2.4, c.z - 1.9],
+    [c.x + 1.2, c.z - 1.9],
+  ] as Array<[number, number]>) {
+    block(out, px, pz, 0.18, 0.18, 2.6, 'trim');
+  }
+}
+
+/** The tall blue-and-white tower at the centre of the published view. */
+function classicTower(out: BoxDef[]): void {
+  const a = CROSSROADS_AREAS.tower;
+  for (let i = 0; i < 7; i++) {
+    block(out, a.x, a.z, a.w, a.d, 1.15, i % 2 === 0 ? 'blue' : 'trim', i * 1.15);
+  }
+  block(out, a.x, a.z, a.w + 0.4, a.d + 0.4, 0.3, 'trim', 8.05);
+  block(out, a.x, a.z, 1.0, 1.0, 0.5, 'metal', 8.35);
+  // A dark doorway panel on the south face.
+  box(out, [a.x, 1.2, a.z - a.d / 2 - 0.03], [1.4, 2.2, 0.05], 'arenaDark', { collide: false });
+}
+
+/** The gray building with the dark roof. */
+function classicHall(out: BoxDef[]): void {
+  const a = CROSSROADS_AREAS.hall;
+  building(out, a.x, a.z, a.w, a.d, a.h, 'stone', 'north', 'roof');
+  block(out, a.x - 3.0, a.z + 2.7, 1.0, 1.0, 1.2, 'metal', a.h + 0.3);
+}
+
+/** The white drum building, approximated with eight panels and a flat roof. */
+function classicDrum(out: BoxDef[]): void {
+  const a = CROSSROADS_AREAS.drum;
+  for (let i = 0; i < 8; i++) {
+    if (i === 4) continue; // south doorway
+    const ang = (i * Math.PI) / 4;
+    box(out, [a.x + Math.sin(ang) * a.r, a.h / 2, a.z + Math.cos(ang) * a.r], [2.4, a.h, 0.5], 'trim', {
+      rot: [0, ang, 0],
+    });
+  }
+  block(out, a.x, 0.08, 5.0, 5.0, 0.16, 'tile');
+  block(out, a.x, a.h + 0.15, 5.4, 5.4, 0.3, 'trim');
+}
+
+/** The yellow vehicle parked in the middle of the view. */
+function classicVehicle(out: BoxDef[]): void {
+  const a = CROSSROADS_AREAS.vehicle;
+  box(out, [a.x, 0.95, a.z], [2.2, 1.15, 4.2], 'accent');
+  box(out, [a.x, 1.68, a.z + 0.5], [1.9, 0.9, 2.0], 'accent');
+  box(out, [a.x, 1.7, a.z - 1.5], [1.9, 0.7, 0.1], 'arenaDark');
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      block(out, a.x + sx * 1.15, a.z + sz * 1.3, 0.45, 0.45, 0.7, 'arenaDark');
+    }
+  }
+}
+
+/** The red arch and slide from the published playground corner. */
+function classicArch(out: BoxDef[]): void {
+  const a = CROSSROADS_AREAS.arch;
+  for (const sx of [-1.9, 1.9]) {
+    block(out, a.x + sx, a.z, 0.5, 0.5, 3.0, 'red');
+  }
+  block(out, a.x, a.z, 4.3, 0.5, 0.5, 'red', 2.75);
+  box(out, [a.x, 1.25, a.z + 2.3], [1.2, 0.22, 3.4], 'red', { rot: [Math.atan2(1.2, 3.0), 0, 0] });
+}
+
+/** The Jump Shard plinth; there is no collectible system, so it is scenery. */
+function classicShard(out: BoxDef[]): void {
+  const a = CROSSROADS_AREAS.shard;
+  box(out, [a.x, 0.02, a.z], [4.4, 0.03, 4.4], 'roof', { collide: false });
+  block(out, a.x, a.z, 1.0, 1.0, 0.5, 'stone');
+  block(out, a.x, a.z, 0.35, 0.35, 1.4, 'pad', 0.5, { glow: 1 });
+}
+
 export function crossroadsLayout(): BoxDef[] {
   const out: BoxDef[] = [];
   seal(out, CROSS_HALF, CROSS_HALF);
+  block(out, 0, 0, 53, 53, 1.0, 'grass', -1.0);
+  // Pale crossroads through the green field.
+  decal(out, 0, 0, 9, 51, 'stone', 0.02);
+  decal(out, 0, 0, 51, 9, 'stone', 0.02);
+  decal(out, 0, 0, 21, 21, 'stone', 0.03);
 
-  // Grass baseplate with a stone rim, then the asphalt cross.
-  box(out, [0, -0.5, 0], [CROSS_HALF * 2, 1, CROSS_HALF * 2], 'grass');
-  box(out, [0, 0.01, 0], [CROSS_HALF * 2, 0.03, 14], 'asphalt', { collide: false });
-  box(out, [0, 0.012, 0], [14, 0.03, CROSS_HALF * 2], 'asphalt', { collide: false });
-  // Kerbs and lane paint.
-  for (const s of [-1, 1]) {
-    box(out, [0, 0.05, s * 7.25], [CROSS_HALF * 2, 0.1, 0.5], 'stone', { collide: false });
-    box(out, [s * 7.25, 0.05, 0], [0.5, 0.1, CROSS_HALF * 2], 'stone', { collide: false });
-    decal(out, 0, s * 17.5, 0.2, 7.6, 'accent', 0.04);
-    decal(out, s * 17.5, 0, 7.6, 0.2, 'accent', 0.04);
-  }
-  for (let i = -4; i <= 4; i++) {
-    decal(out, i * 4.8, 0, 2.4, 0.16, 'trim', 0.045);
-    decal(out, 0, i * 4.8, 0.16, 2.4, 'trim', 0.045);
-  }
-  // Zebra crossings at the intersection.
-  for (const s of [-1, 1]) {
-    for (let i = -3; i <= 3; i++) {
-      decal(out, i * 1.5, s * 8.9, 0.7, 2.6, 'trim', 0.045);
-      decal(out, s * 8.9, i * 1.5, 2.6, 0.7, 'trim', 0.045);
-    }
-  }
+  classicSteps(out);
+  classicCowCorner(out);
+  classicTower(out);
+  classicHall(out);
+  classicDrum(out);
+  classicVehicle(out);
+  classicArch(out);
+  classicShard(out);
+  for (const [hx, hz, hr, hh] of CROSSROADS_AREAS.hills) classicHill(out, hx, hz, hr, hh);
 
-  // Central plaza: a real two-tier fountain. The rim is cover; the water is a
-  // landmark you can call out from either spawn, and the open ring around it
-  // keeps the crossing clear.
-  block(out, 0, 0, 7.6, 7.6, 0.4, 'stone');
-  // Rim walls, 0.55 m above the plinth.
-  block(out, 0, -3.5, 7.6, 0.6, 0.55, 'stone', 0.4);
-  block(out, 0, 3.5, 7.6, 0.6, 0.55, 'stone', 0.4);
-  block(out, -3.5, 0, 0.6, 6.4, 0.55, 'stone', 0.4);
-  block(out, 3.5, 0, 0.6, 6.4, 0.55, 'stone', 0.4);
-  block(out, 0, 0, 6.4, 6.4, 0.34, 'water', 0.4, { collide: false });
-  // Centrepiece: a stone pedestal and two bowls.
-  block(out, 0, 0, 1.5, 1.5, 1.0, 'stone', 0.4);
-  block(out, 0, 0, 2.9, 2.9, 0.18, 'stone', 1.4);
-  block(out, 0, 0, 0.8, 0.8, 0.8, 'stone', 1.58);
-  block(out, 0, 0, 1.8, 1.8, 0.14, 'stone', 2.38);
-  for (const s of [-1, 1]) {
-    block(out, s * 1.2, 0, 0.1, 0.1, 1.0, 'glass', 2.45, { collide: false });
-    block(out, 0, s * 1.2, 0.1, 0.1, 1.0, 'glass', 2.45, { collide: false });
-  }
-  // Bench ring and four plaza trees.
-  for (const s of [-1, 1]) {
-    block(out, s * 5.0, 0, 2.6, 0.7, 0.55, 'stone');
-    block(out, 0, s * 5.0, 0.7, 2.6, 0.55, 'stone');
-  }
-  for (const [tx, tz] of [
-    [-5.6, -5.6],
-    [5.6, -5.6],
-    [-5.6, 5.6],
-    [5.6, 5.6],
-  ] as Array<[number, number]>) {
-    tree(out, tx, tz, 0.8);
-  }
-
-  // Four corner buildings. Brick on the north side, stone on the south, so the
-  // two spawn views do not look identical even though the routes are.
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const cx = sx * 13.1;
-      const cz = sz * 13.1;
-      building(
-        out,
-        cx,
-        cz,
-        10,
-        8.6,
-        6.1,
-        sz > 0 ? 'brick' : 'stone',
-        sz > 0 ? 'south' : 'north',
-        'roof',
-      );
-      // Awning over the door: a coloured slab and two posts.
-      block(out, cx, cz - sz * 4.6, 5.0, 1.8, 0.3, 'roof', 3.1, { collide: false });
-      for (const ox of [-2.2, 2.2]) {
-        block(out, cx + ox, cz - sz * 5.3, 0.2, 0.2, 3.0, 'metal');
-      }
-      // Planter beside each building.
-      block(out, cx + sx * 4.2, cz - sz * 6.2, 2.6, 1.4, 0.7, 'stone');
-      block(out, cx + sx * 4.2, cz - sz * 6.2, 2.2, 1.0, 0.3, 'grass', 0.7, { collide: false });
-      tree(out, cx + sx * 4.2, cz - sz * 6.2, 0.72);
-      // Rooftop clutter: an AC unit and a crate. Both are cover up there.
-      block(out, cx + sx * 1.8, cz + sz * 2.4, 2.4, 1.5, 1.1, 'metal', 6.4);
-      block(out, cx - sx * 2.8, cz - sz * 2.6, 1.4, 1.4, 1.2, 'arenaDark', 6.4);
-      block(out, cx - sx * 2.8, cz - sz * 2.6, 1.5, 1.5, 0.08, 'trim', 7.6, { collide: false });
-    }
-  }
-
-  // Outer city blocks: four more buildings in the new ring between the old
-  // corner shops and the hedge. They give the map a second street loop, extra
-  // doorways to fight through and rooftop cover, without walling off the roads.
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const ox = sx * 22.4;
-      const oz = sz * 22.4;
-      building(out, ox, oz, 7.2, 7.2, 5.0, sz > 0 ? 'brick' : 'stone', sz > 0 ? 'north' : 'south', 'roof');
-      // Low planter and a tree on the corner facing the road, so the new ring
-      // has cover at ground level as well.
-      block(out, ox - sx * 4.4, oz, 1.6, 3.2, 0.9, 'stone');
-      block(out, ox - sx * 4.4, oz, 1.3, 2.9, 0.25, 'grass', 0.9, { collide: false });
-      tree(out, ox - sx * 4.4, oz + sz * 2.6, 0.68);
-    }
-  }
-
-  // Two rooftop routes, one beside each spawn. A stepped stone stair on the
-  // outer edge climbs to a roof at 6.4 m; the stair is 0.36 m per step so it
-  // is a route, not a wall. The other two roofs get a water tank and vents.
-  stairsRun(out, -19.0, -12.2, 1.8, 8.8, 6.4, 0, 'stone', 'neg', 'neg');
-  block(out, -19.0, -16.9, 1.8, 1.4, 6.55, 'stone', 0, { uv: 2 });
-  stairsRun(out, 19.0, 12.2, 1.8, 8.8, 6.4, 0, 'stone', 'pos', 'pos');
-  block(out, 19.0, 16.9, 1.8, 1.4, 6.55, 'stone', 0, { uv: 2 });
-  // Water tank on the north-west roof (landmark seen from the south spawn).
-  block(out, -13.1, 15.0, 2.6, 2.6, 1.8, 'metal', 6.4);
-  block(out, -13.1, 15.0, 2.8, 2.8, 0.14, 'trim', 8.2, { collide: false });
-  for (const s of [-1, 1]) {
-    block(out, -13.1 + s * 0.9, 13.9, 0.22, 0.22, 1.4, 'metal', 6.4);
-  }
-  // Stair landing markers, so the route reads from the ground.
-  for (const s of [-1, 1]) {
-    block(out, s * 19.0, s * 6.9, 1.8, 0.22, 0.06, 'pad', 0.02, { collide: false, glow: 1 });
-  }
-
-  // Bus shelters on the grass verges, clear of the road and the crossing.
-  for (const s of [-1, 1]) {
-    const bx = s * 10.6;
-    for (const bz of [-3.2, 3.2]) {
-      block(out, bx, bz, 3.4, 0.18, 2.5, 'metal', 0, { collide: false });
-      block(out, bx, bz, 3.6, 1.8, 0.14, 'roof', 2.55);
-      block(out, bx, bz + 0.9, 2.8, 0.6, 0.45, 'stone');
-      for (const px of [-1.6, 1.6]) {
-        block(out, bx + px, bz, 0.14, 0.14, 2.6, 'metal');
-      }
-    }
-  }
-
-  // Parked cars: cover on the road, never blocking the crossing. The truck is
-  // the north-road landmark; the centre lane stays open on both approaches.
-  car(out, 0, 5.4, 0, 'red');
-  car(out, -5.6, 0, Math.PI / 2, 'metal');
-  car(out, 5.4, -8.6, 0, 'accent');
-  car(out, -13.4, 9.2, 0.18, 'arenaDark');
-  truck(out, 3.0, 12.8, 0);
-  // Jersey barriers shape a slide lane on each approach, with a 5 m gap in the
-  // middle. They are low enough to slide-jump over and high enough for cover.
-  for (const sz of [-1, 1]) {
-    for (const sx of [-1, 1]) {
-      block(out, sx * 4.6, sz * 10.6, 3.2, 0.7, 0.95, 'stone');
-      block(out, sx * 4.6, sz * 10.6, 3.3, 0.8, 0.12, 'trim', 0.95, { collide: false });
-    }
-  }
-
-  // Street trees on the grass verges.
-  for (const [tx, tz] of [
-    [-18.2, -18.2],
-    [18.2, -18.2],
-    [-18.2, 18.2],
-    [18.2, 18.2],
-    [-18.2, 4.2],
-    [18.2, -4.2],
-  ] as Array<[number, number]>) {
-    tree(out, tx, tz);
-  }
-
-  // Hedge line on the boundary, with a stone cap at the road mouths. It hides
-  // the sealed edge without turning the map into a walled garden.
+  // Boundary hedge with open road mouths.
   for (let i = -5; i <= 5; i++) {
     if (Math.abs(i) <= 1) continue;
     block(out, i * 4, -CROSS_HALF + 0.6, 3.6, 1.0, 1.05, 'grass');
@@ -645,46 +642,35 @@ export function crossroadsLayout(): BoxDef[] {
     block(out, -CROSS_HALF + 0.6, i * 4, 1.0, 3.6, 1.05, 'grass');
     block(out, CROSS_HALF - 0.6, i * 4, 1.0, 3.6, 1.05, 'grass');
   }
-  // Low stone barriers across the four road exits (the "map edge" read).
   for (const s of [-1, 1]) {
     block(out, 0, s * (CROSS_HALF - 0.5), 14.6, 0.9, 0.9, 'stone');
     block(out, s * (CROSS_HALF - 0.5), 0, 0.9, 14.6, 0.9, 'stone');
+    block(out, 0, s * 23.4, 7.0, 2.2, 0.18, 'stone');
+    decal(out, 0, s * 23.15, 6.2, 0.12, 'pad', 0.19);
   }
 
-  // Street lamps and traffic lights at the intersection. The lamps aim into
-  // the road so the crossing reads at night-lit contrast without fog.
-  for (const [lx, lz, dir] of [
-    [-9.6, -9.6, 1],
-    [9.6, -9.6, -1],
-    [-9.6, 9.6, 1],
-    [9.6, 9.6, -1],
-  ] as Array<[number, number, number]>) {
-    lampPost(out, lx, lz, 5.4, dir * 1.3);
+  for (const [lx, lz] of [
+    [-8, -19],
+    [8, -19],
+    [-20, 8],
+    [20, -4],
+  ] as Array<[number, number]>) {
+    lampPost(out, lx, lz, 4.6, lx > 0 ? -1.2 : 1.2);
   }
   for (const [tx, tz] of [
-    [-7.9, -7.9],
-    [7.9, -7.9],
-    [-7.9, 7.9],
-    [7.9, 7.9],
+    [-6, -17],
+    [7, -16],
+    [18, -8],
+    [-18, 4],
+    [-8, 20],
+    [10, 7],
+    [20, -2],
+    [-16, -16],
   ] as Array<[number, number]>) {
-    trafficLight(out, tx, tz, tx > 0 ? -2.4 : 2.4, 0);
+    tree(out, tx, tz, 0.8);
   }
-  // Four road lamps on the long approaches.
-  for (const [lx, lz] of [
-    [-10.2, 15.2],
-    [10.2, -15.2],
-    [-10.2, -15.2],
-    [10.2, 15.2],
-  ] as Array<[number, number]>) {
-    lampPost(out, lx, lz, 5.0, lx > 0 ? -1.2 : 1.2);
-  }
-  // Map billboard on the north edge, facing the south spawn. The panel is a
-  // decor sign; the frame and posts are real collision.
-  billboardFrame(out, -9.0, 26.3, 9.0);
-
   return out;
 }
-
 /* -------------------------------------------------------------------------- */
 /* DOCKS                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -1285,49 +1271,89 @@ export function buildDuelMaps(scene: THREE.Scene): DuelMap[] {
 }
 
 export const CROSSROADS_SPEC: MapSpec = {
-    id: 'crossroads',
-    name: 'Crossroads',
-    tagline: 'Classic Roblox intersection. Cars, brick and open roads.',
-    difficulty: 'Easy',
-    accent: '#7fd06a',
-    layout: crossroadsLayout(),
-    spawn: [0, 0.02, -23.4],
-    spawnYaw: Math.PI,
-    opponentSpawn: [0, 0.02, 23.4],
-    opponentYaw: 0,
-    botSpawns: [
-      [0, 0, 12.4],
-      [0, 0, -12.4],
-      [-4.4, 0, 3.6],
-      [4.4, 0, -3.6],
-      [-11.2, 0, 0],
-      [11.2, 0, 0],
-      [-4.6, 0, 17.2],
-      [4.6, 0, -17.2],
-      [-18.0, 0, 8.0],
-      [18.0, 0, -8.0],
-      [-22.6, 0, -8.0],
-      [22.6, 0, 8.0],
-      [-22.6, 0, 8.0],
-      [22.6, 0, -8.0],
-    ],
-    botBounds: { min: [-CROSS_HALF + 1, 0, -CROSS_HALF + 1], max: [CROSS_HALF - 1, 9, CROSS_HALF - 1] },
-    decor: (group) => {
-      addDistant(group, [
-        { pos: [-46, 3, -34], size: [30, 6, 18], color: 0x4f7a42 },
-        { pos: [48, 2, 30], size: [26, 4, 22], color: 0x557f45 },
-        { pos: [40, 8, -44], size: [18, 16, 14], color: 0x8a9099 },
-        { pos: [-40, 6, 42], size: [16, 12, 16], color: 0x9c5246 },
-        { pos: [44, 3, -18], size: [14, 5, 10], color: 0x6f8f5a },
-      ]);
-      addSign(group, 'CROSSROADS', 'DOWNTOWN · 03', -9.0, 5.45, 26.25, Math.PI, 9.0, 4.4, '#111722', '#7fd06a');
-      addThemeLights(group, 0xd9e8ff, 0x596a4a, [
-        [-9.6, 4.8, -9.6, 26, 0xffd9a0],
-        [9.6, 4.8, 9.6, 26, 0xffd9a0],
-        [-10.2, 4.4, 15.2, 20, 0xffd9a0],
-        [10.2, 4.4, -15.2, 20, 0xffd9a0],
-      ]);
-    },
+  id: 'crossroads',
+  name: 'Crossroads',
+  tagline: 'RIVALS steps, blue tower and green hills from the published Crossroads view.',
+  difficulty: 'Medium',
+  accent: '#7fd06a',
+  layout: crossroadsLayout(),
+  spawn: [0, 0.02, -23.4],
+  spawnYaw: Math.PI,
+  opponentSpawn: [0, 0.02, 23.4],
+  opponentYaw: 0,
+  botSpawns: [
+    [0, 0, 16.5],
+    [0, 0, -16.5],
+    [-8, 0, 0],
+    [10, 0, 0],
+    [-6, 0, -14],
+    [7, 0, 15],
+    [-17, 0, 0],
+    [14, 0, 5],
+    [-20, 0, 4],
+    [19, 0, -8],
+    [-4, 0, -20],
+    [4, 0, 20],
+  ],
+  botBounds: { min: [-CROSS_HALF + 1, 0, -CROSS_HALF + 1], max: [CROSS_HALF - 1, 9, CROSS_HALF - 1] },
+  decor: (group) => {
+    addDistant(group, [
+      { pos: [-44, 2, -40], size: [30, 8, 22], color: 0x4f7a42 },
+      { pos: [46, 1, 34], size: [26, 6, 20], color: 0x557f45 },
+      { pos: [40, 5, -44], size: [18, 12, 16], color: 0x6f8f5a },
+      { pos: [-42, 4, 40], size: [18, 10, 18], color: 0x5d7a4a },
+    ]);
+    // Boundary signs face both spawns.
+    addSign(group, CROSSROADS_TEXT.crossroads, CROSSROADS_TEXT.sub, 0, 4.6, -26.2, 0, 9.6, 2.4, '#1b2416', '#d7e6a8');
+    addSign(group, CROSSROADS_TEXT.crossroads, CROSSROADS_TEXT.sub, 0, 4.6, 26.2, Math.PI, 9.6, 2.4, '#1b2416', '#d7e6a8');
+    // The large RIVALS sign on the white stepped platform from the side view.
+    // Two faces, just outside the posts: south and north spawn both read it.
+    addSign(group, CROSSROADS_TEXT.sign, CROSSROADS_TEXT.sub, CROSSROADS_AREAS.sign.x, CROSSROADS_AREAS.sign.y, CROSSROADS_AREAS.sign.z - 0.2, Math.PI, CROSSROADS_AREAS.sign.w, CROSSROADS_AREAS.sign.h, '#101010', '#ffd23a');
+    addSign(group, CROSSROADS_TEXT.sign, CROSSROADS_TEXT.sub, CROSSROADS_AREAS.sign.x, CROSSROADS_AREAS.sign.y, CROSSROADS_AREAS.sign.z + 0.2, 0, CROSSROADS_AREAS.sign.w, CROSSROADS_AREAS.sign.h, '#101010', '#ffd23a');
+    // The hidden cow, in the published white-tile / green-wall corner beside it.
+    const cow = new THREE.Group();
+    cow.name = 'crossroads-cow';
+    cow.position.set(CROSSROADS_AREAS.cow.x, 0, CROSSROADS_AREAS.cow.z);
+    const white = new THREE.MeshLambertMaterial({ color: 0xf2efe6 });
+    const dark = new THREE.MeshLambertMaterial({ color: 0x22242a });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.75, 1.5), white);
+    body.position.set(0, 0.8, 0);
+    cow.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.55, 0.55), white);
+    head.position.set(0, 1.0, -0.85);
+    cow.add(head);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.22), dark);
+    snout.position.set(0, 0.9, -1.1);
+    cow.add(snout);
+    for (const sx of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.12), white);
+      horn.position.set(sx * 0.2, 1.35, -0.7);
+      cow.add(horn);
+    }
+    for (const [px, pz, s] of [
+      [-0.32, 0.15, 0.38],
+      [0.28, -0.25, 0.32],
+      [0.0, 0.38, 0.24],
+    ] as Array<[number, number, number]>) {
+      const patch = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.8, 0.02), dark);
+      patch.position.set(px, 0.88, pz);
+      cow.add(patch);
+    }
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), dark);
+        leg.position.set(sx * 0.4, 0.25, sz * 0.5);
+        cow.add(leg);
+      }
+    }
+    group.add(cow);
+    addThemeLights(group, 0xe6f0ff, 0x5a6a42, [
+      [-14, 6.4, 13, 34, 0xffe1a8],
+      [3, 8.0, 12, 30, 0x9fc4ff],
+      [13, 4.8, 12, 26, 0xffd9a0],
+      [-9.6, 2.2, 9, 18, 0xffd9a0],
+    ]);
+  },
 };
 
 export const DOCKS_SPEC: MapSpec = {
@@ -1439,15 +1465,21 @@ export const BRIDGE_SPEC: MapSpec = {
       // The yellow centre bus carries the published Korean greeting.
       addSign(group, BRIDGE_TEXT.bus, BRIDGE_TEXT.setting, 1.34, 1.62, 0, Math.PI / 2, 3.8, 1.1, '#f2c400', '#14120a');
       addSign(group, BRIDGE_TEXT.bus, BRIDGE_TEXT.setting, -1.34, 1.62, 0, -Math.PI / 2, 3.8, 1.1, '#f2c400', '#14120a');
-      // Branded roadside barriers at both spawns (panel faces the deck).
+      // Branded roadside barriers at both spawns. Each is a two-sided board,
+      // so the branding reads from the deck and from its own spawn.
       for (const sz of [-1, 1]) {
         addSign(group, 'PROPERTY OF', 'SENSEI & CO', -2.6, 0.55, sz * 21.24, sz > 0 ? Math.PI : 0, 2.6, 0.7, '#171a12', '#ffd23a');
+        addSign(group, 'PROPERTY OF', 'SENSEI & CO', -2.6, 0.55, sz * 21.28, sz > 0 ? 0 : Math.PI, 2.6, 0.7, '#171a12', '#ffd23a');
       }
-      // The published Sensei-side guide sign and a highway sign to Seoul on each
-      // portal, each facing its own spawn so the text is never mirrored.
+      // The published Sensei-side guide sign, two-sided for the spawn and deck.
       addSign(group, BRIDGE_TEXT.guide, 'ALLY SIDE · TRAINING GROUNDS', -6.6, 1.55, -20.0, 0, 3.0, 1.2, '#1c1a0c', '#ffd23a');
+      addSign(group, BRIDGE_TEXT.guide, 'ALLY SIDE · TRAINING GROUNDS', -6.6, 1.55, -20.04, Math.PI, 3.0, 1.2, '#1c1a0c', '#ffd23a');
+      // A highway sign to Seoul on each portal. Back-to-back faces keep the
+      // text readable from the deck and from that portal's spawn.
       addSign(group, BRIDGE_TEXT.highway, 'HANGANG · 2 km', 0, 6.55, -11.02, Math.PI, 4.2, 1.2, '#101820', '#e8f2ff');
+      addSign(group, BRIDGE_TEXT.highway, 'HANGANG · 2 km', 0, 6.55, -10.98, 0, 4.2, 1.2, '#101820', '#e8f2ff');
       addSign(group, BRIDGE_TEXT.highway, 'HANGANG · 2 km', 0, 6.55, 11.02, 0, 4.2, 1.2, '#101820', '#e8f2ff');
+      addSign(group, BRIDGE_TEXT.highway, 'HANGANG · 2 km', 0, 6.55, 10.98, Math.PI, 4.2, 1.2, '#101820', '#e8f2ff');
       addThemeLights(group, 0xcadcf0, 0x3e4b58, [
         [-7.2, 7.4, 11, 24, 0xffb47a],
         [7.2, 7.4, -11, 24, 0xffb47a],

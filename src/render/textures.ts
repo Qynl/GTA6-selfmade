@@ -342,6 +342,34 @@ function redTexture(): THREE.Texture {
   return finish(c);
 }
 
+function blueTexture(): THREE.Texture {
+  const S = 256;
+  const c = makeCanvas(S);
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#315f9e';
+  ctx.fillRect(0, 0, S, S);
+  // Painted plank/brick courses, so a blue wall reads as built, not plastic.
+  ctx.strokeStyle = 'rgba(24,48,86,0.55)';
+  ctx.lineWidth = 5;
+  for (let y = 0; y <= S; y += 32) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(S, y);
+    ctx.stroke();
+    const off = (y / 32) % 2 === 0 ? 0 : 32;
+    for (let x = off; x <= S; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + 32);
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let i = 0; i < 8; i++) ctx.fillRect(0, i * 34, S, 2);
+  grain(ctx, S, S, 10);
+  return finish(c);
+}
+
 function trimTexture(): THREE.Texture {
   const S = 256;
   const c = makeCanvas(S);
@@ -475,6 +503,9 @@ export function getTexture(kind: TexKind): THREE.Texture {
       break;
     case 'red':
       tex = redTexture();
+      break;
+    case 'blue':
+      tex = blueTexture();
       break;
     case 'concrete':
       tex = concreteTexture();
