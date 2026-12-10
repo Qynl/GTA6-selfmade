@@ -30,6 +30,13 @@ for (const w of shipped) {
     fails.push(`${w.id}.cost: shipped ${w.keys} keys, published ${row.publishedKeys} keys, divergence not stated (${row.page})`);
   }
   if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
+  const STUDS_TO_METRES = 0.28;
+  if (row.publishedSmokeRadiusStuds !== null && (w.smokeRadius === undefined || Math.abs(w.smokeRadius - row.publishedSmokeRadiusStuds * STUDS_TO_METRES) > 1e-6)) {
+    fails.push(`${w.id}.smokeRadius: shipped ${w.smokeRadius} m, published ${(row.publishedSmokeRadiusStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedSmokeRadiusStuds} studs x 0.28) (${row.page})`);
+  }
+  if (row.publishedSmokeTime !== null && row.publishedSmokeTime !== w.smokeTime) {
+    fails.push(`${w.id}.smokeTime: shipped ${w.smokeTime} s, published ${row.publishedSmokeTime} s (${row.page})`);
+  }
   if (row.publishedFreezeTime !== null && row.publishedFreezeTime !== w.freezeTime) {
     fails.push(`${w.id}.freezeTime: shipped ${w.freezeTime} s, published ${row.publishedFreezeTime} s (${row.page})`);
   }

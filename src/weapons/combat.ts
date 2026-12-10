@@ -45,7 +45,7 @@ export function blastProfile(w: WeaponStats): BlastProfile {
   };
   const custom = table[w.id];
   if (w.id === 'flashbang') return { radius: 3.2, maxDamage: 0, core: false };
-  if (w.id === 'smoke') return { radius: 4, maxDamage: 0, core: false };
+  if (w.id === 'smoke') return { radius: w.smokeRadius ?? 4, maxDamage: 0, core: false };
   if (w.id === 'warpstone') return { radius: TUNING.grenadeRadius, maxDamage: 0, core: false };
   if (w.id === 'molotov') return { radius: 4.6, maxDamage: 62, core: false };
   if (custom) return { radius: custom[0], maxDamage: custom[1], core: false };

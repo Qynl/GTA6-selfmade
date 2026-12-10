@@ -1352,7 +1352,7 @@ export class WeaponSystem {
     }
     if (smoke) {
       // A real expanding cloud that fades; smoke never damages or shoves.
-      this.spawnSmoke(pos);
+      this.spawnSmoke(pos, g.weapon.smokeTime ?? 4.2, g.weapon.smokeRadius ?? 4);
       return;
     }
     if (warp) {
@@ -1507,7 +1507,7 @@ export class WeaponSystem {
   }
 
   /** Expanding, fading smoke cloud built from a few translucent shells. */
-  private spawnSmoke(pos: THREE.Vector3): void {
+  private spawnSmoke(pos: THREE.Vector3, lifeSeconds: number, radius: number): void {
     for (let i = 0; i < 5; i++) {
       const mesh = new THREE.Mesh(
         new THREE.IcosahedronGeometry(1, 1),
@@ -1517,7 +1517,7 @@ export class WeaponSystem {
       mesh.position.set(pos.x + Math.cos(a) * 0.5, pos.y + 0.45 + (i % 2) * 0.45, pos.z + Math.sin(a) * 0.5);
       mesh.scale.setScalar(0.4);
       this.deps.scene.add(mesh);
-      this.puffs.push({ mesh, life: 4.2, max: 4.2, grow: 0.9 + i * 0.12 });
+      this.puffs.push({ mesh, life: lifeSeconds, max: lifeSeconds, grow: radius * 0.55 + i * 0.12 });
     }
   }
 

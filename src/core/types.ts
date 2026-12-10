@@ -78,6 +78,10 @@ export interface WeaponStats {
   slowTime?: number;
   /** Freeze duration applied by freeze gear (Freeze Ray). */
   freezeTime?: number;
+  /** Smoke cloud radius in metres (converted from the page's studs). */
+  smokeRadius?: number;
+  /** Smoke cloud lifetime in seconds. */
+  smokeTime?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;
