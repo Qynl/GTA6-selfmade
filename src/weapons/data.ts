@@ -806,6 +806,7 @@ WEAPONS.molotov.fireRadius = 4.48;
 WEAPONS.molotov.fireTime = 7;
 WEAPONS.molotov.fireDps = 25;
 WEAPONS.molotov.fireTick = 0.5;
+WEAPONS.jumpPad.padLifetime = 90;
 WEAPONS.freezeRay.slowFactor = 0.45;
 WEAPONS.medkit.healAmount = 25;
 WEAPONS.medkit.healLong = 70;

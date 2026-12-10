@@ -121,6 +121,8 @@ export class WeaponSystem {
   private firstHitAt = new Map<number, number>();
   private elapsed = 0;
   private grenades: Grenade[] = [];
+  /** Placed Jump Pads: launch zone for any player, until the page lifetime. */
+  private pads: { pos: THREE.Vector3; until: number; next: number }[] = [];
   private projectiles: Projectile[] = [];
   private projectileGeo = new Map<string, THREE.BufferGeometry>();
   private projectileMats = new Map<string, THREE.MeshStandardMaterial>();
@@ -373,6 +375,13 @@ export class WeaponSystem {
       const dir = this.deps.player.aimDirection(_v2);
       const forward = w.id === 'jumpPad' ? 6.4 : w.id === 'grappler' ? 9.5 : 8.0;
       const up = w.id === 'jumpPad' ? 13.2 : w.id === 'grappler' ? 10.5 : 4.2;
+      if (w.id === 'jumpPad') {
+        this.pads.push({
+          pos: this.deps.player.pos.clone(),
+          until: this.elapsed + (w.padLifetime ?? 90),
+          next: this.elapsed + 0.8,
+        });
+      }
       this.deps.player.addImpulse(_v3.set(dir.x * forward, up, dir.z * forward));
       charge.ammo -= 1;
       this.cooldown = w.fireDelay;
@@ -572,6 +581,7 @@ export class WeaponSystem {
     this.updateHealPool(dt);
     this.checkPortals();
     this.updatePuffs(dt);
+    this.updatePads();
 
     // --- viewmodel --------------------------------------------------------
     this.deps.viewmodel.update(dt, this.viewstate());
@@ -1326,6 +1336,24 @@ export class WeaponSystem {
       }
     }
     this.grenades = this.grenades.filter((g) => g.alive);
+  }
+
+  /** Placed Jump Pads launch anyone who steps on them for their lifetime. */
+  private updatePads(): void {
+    if (this.pads.length === 0) return;
+    for (const pad of this.pads) {
+      if (this.elapsed >= pad.until) continue;
+      if (this.elapsed < pad.next) continue;
+      const p = this.deps.player.pos;
+      const dx = p.x - pad.pos.x;
+      const dz = p.z - pad.pos.z;
+      if (dx * dx + dz * dz > 1.1 * 1.1) continue;
+      this.deps.player.addImpulse(_v3.set(0, 13.2, 0));
+      this.deps.audio.jump();
+      pad.next = this.elapsed + 0.6;
+      this.onAction?.('grenade');
+    }
+    this.pads = this.pads.filter((p) => this.elapsed < p.until);
   }
 
   private detonate(g: Grenade): void {

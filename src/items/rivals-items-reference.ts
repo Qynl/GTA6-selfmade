@@ -15,6 +15,9 @@ export interface RivalsItemRow {
   shippedKeys: number;
   currency: string;
   publishedDamage: number | null;
+  publishedJumpShards: number | null;
+  publishedPadLifetime: number | null;
+  publishedJumpPadAmmo: number | null;
   publishedFireRadiusStuds: number | null;
   publishedFireTime: number | null;
   publishedFireDps: number | null;
@@ -45,6 +48,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Grenade"],
     publishedCost: "Free (0 {{Key", publishedKeys: 0, shippedKeys: 0, currency: "keys",
     publishedDamage: 75,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -62,6 +66,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Freeze Ray"],
     publishedCost: "45 {{Key", publishedKeys: 45, shippedKeys: 45, currency: "keys",
     publishedDamage: 0,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -79,6 +84,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Flashbang"],
     publishedCost: "15 {{Key", publishedKeys: 15, shippedKeys: 15, currency: "keys",
     publishedDamage: null,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: 3, publishedFlashFuse: 1.5, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -96,6 +102,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Molotov"],
     publishedCost: "25 {{Key", publishedKeys: 25, shippedKeys: 25, currency: "keys",
     publishedDamage: 45,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: 16, publishedFireTime: 7, publishedFireDps: 25,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -113,6 +120,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Smoke Grenade"],
     publishedCost: "10 {{Key", publishedKeys: 10, shippedKeys: 10, currency: "keys",
     publishedDamage: null,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -130,6 +138,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Medkit"],
     publishedCost: "300 {{Key", publishedKeys: 300, shippedKeys: 300, currency: "keys",
     publishedDamage: null,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -147,6 +156,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Jump Pad"],
     publishedCost: "9 {{Jump_Shards", publishedKeys: 9, shippedKeys: 30, currency: "jump shards",
     publishedDamage: null,
+    publishedJumpShards: 9, publishedPadLifetime: 90, publishedJumpPadAmmo: 3,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -154,7 +164,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     publishedSmokeRadiusStuds: null, publishedSmokeTime: null,
     publishedFreezeTime: null, publishedSlowTime: null,
     publishedHealLong: null, publishedHealTime: null,
-    publishedCooldown: 0.5, publishedAmmo: 3, fieldNote: "cooldown 0.50 s, ammo 3, lifetime 90 s",
+    publishedCooldown: 0.5, publishedAmmo: 3, fieldNote: "Cost is 9 Jump Shards, a different currency from keys, so the 30-key price is deliberately not equal to 9. Lifetime 90 s and ammo 3 from the infobox; Update 13 raised max ammo 1 -> 2, so infobox 3 and update 2 disagree (infobox used).",
     divergence: "Currency mismatch: the page's infobox prices it at 9 {{Jump_Shards, not keys; this repo charges 30 keys. Documented as a currency mismatch, not forced to equal. Other fields are this repo's tuning.",
   },
   "grappler": {
@@ -164,6 +174,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Grappler"],
     publishedCost: "575{{Key", publishedKeys: 575, shippedKeys: 575, currency: "keys",
     publishedDamage: null,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -181,6 +192,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Warpstone"],
     publishedCost: "400 {{Key", publishedKeys: 400, shippedKeys: 400, currency: "keys",
     publishedDamage: null,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: 0.25, publishedWarpDelay: 30,
@@ -198,6 +210,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Satchel"],
     publishedCost: "35 {{Key", publishedKeys: 35, shippedKeys: 35, currency: "keys",
     publishedDamage: 25,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -215,6 +228,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: Subspace Tripmine"],
     publishedCost: "250 {{Key", publishedKeys: 250, shippedKeys: 250, currency: "keys",
     publishedDamage: 150,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,
@@ -232,6 +246,7 @@ export const RIVALS_ITEMS: Record<string, RivalsItemRow> = {
     queries: ["exact title read: War Horn"],
     publishedCost: "30 {{Key", publishedKeys: 30, shippedKeys: 30, currency: "keys",
     publishedDamage: null,
+    publishedJumpShards: null, publishedPadLifetime: null, publishedJumpPadAmmo: null,
     publishedFireRadiusStuds: null, publishedFireTime: null, publishedFireDps: null,
     publishedFlashTime: null, publishedFlashFuse: null, publishedFlashRadiusStuds: null,
     publishedWarpHitboxStuds: null, publishedWarpDelay: null,

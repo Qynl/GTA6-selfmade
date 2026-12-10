@@ -34,6 +34,15 @@ for (const w of shipped) {
   if (row.publishedFlashFuse !== null && row.publishedFlashFuse !== w.flashFuse) {
     fails.push(`${w.id}.flashFuse: shipped ${w.flashFuse} s, published ${row.publishedFlashFuse} s (${row.page})`);
   }
+  if (row.publishedJumpShards !== null && !row.fieldNote.includes(`${row.publishedJumpShards} Jump Shards`)) {
+    fails.push(`${w.id}.cost: the page price is ${row.publishedJumpShards} Jump Shards but the row does not cite it (${row.page})`);
+  }
+  if (row.publishedPadLifetime !== null && row.publishedPadLifetime !== w.padLifetime) {
+    fails.push(`${w.id}.padLifetime: shipped ${w.padLifetime} s, published ${row.publishedPadLifetime} s (${row.page})`);
+  }
+  if (row.publishedJumpPadAmmo !== null && row.publishedJumpPadAmmo !== w.magSize) {
+    fails.push(`${w.id}.magSize: shipped ${w.magSize}, published ${row.publishedJumpPadAmmo} (${row.page})`);
+  }
   if (row.publishedFireRadiusStuds !== null && (w.fireRadius === undefined || Math.abs(w.fireRadius - row.publishedFireRadiusStuds * STUDS_TO_METRES) > 1e-6)) {
     fails.push(`${w.id}.fireRadius: shipped ${w.fireRadius} m, published ${(row.publishedFireRadiusStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedFireRadiusStuds} studs x 0.28) (${row.page})`);
   }
@@ -45,6 +54,15 @@ for (const w of shipped) {
   }
   if (row.publishedFlashTime !== null && !/blind/i.test(row.fieldNote)) {
     fails.push(`${w.id}.flashTime: shipped ${w.flashTime} s, published ${row.publishedFlashTime} s, source text missing from the row (${row.page})`);
+  }
+  if (row.publishedJumpShards !== null && !row.fieldNote.includes(`${row.publishedJumpShards} Jump Shards`)) {
+    fails.push(`${w.id}.cost: the page price is ${row.publishedJumpShards} Jump Shards but the row does not cite it (${row.page})`);
+  }
+  if (row.publishedPadLifetime !== null && row.publishedPadLifetime !== w.padLifetime) {
+    fails.push(`${w.id}.padLifetime: shipped ${w.padLifetime} s, published ${row.publishedPadLifetime} s (${row.page})`);
+  }
+  if (row.publishedJumpPadAmmo !== null && row.publishedJumpPadAmmo !== w.magSize) {
+    fails.push(`${w.id}.magSize: shipped ${w.magSize}, published ${row.publishedJumpPadAmmo} (${row.page})`);
   }
   if (row.publishedFireRadiusStuds !== null && (w.fireRadius === undefined || Math.abs(w.fireRadius - row.publishedFireRadiusStuds * STUDS_TO_METRES) > 1e-6)) {
     fails.push(`${w.id}.fireRadius: shipped ${w.fireRadius} m, published ${(row.publishedFireRadiusStuds * STUDS_TO_METRES).toFixed(2)} m (${row.publishedFireRadiusStuds} studs x 0.28) (${row.page})`);

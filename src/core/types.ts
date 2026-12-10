@@ -98,6 +98,8 @@ export interface WeaponStats {
   fireTime?: number;
   fireDps?: number;
   fireTick?: number;
+  /** Jump Pad lifetime in seconds (page infobox). */
+  padLifetime?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;
