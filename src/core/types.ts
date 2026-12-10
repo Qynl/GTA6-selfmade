@@ -249,6 +249,8 @@ export interface OobZone {
   max: [number, number];
   seconds: number;
   beeps: number;
+  /** When true the rectangle is the playable area, so OUTSIDE it is OOB. */
+  invert?: boolean;
 }
 
 export interface MapDef {

@@ -154,6 +154,42 @@ if (dockRow.publishedTerminal !== undefined && dockRow.publishedTerminal !== !!d
   fails.push(`docks.terminal: shipped ${!!dockOob}, published ${dockRow.publishedTerminal} (${dockRow.page})`);
 }
 
+// Bridge: the published out-of-bounds rule and centre landmarks must match.
+const bridgeRow = RIVALS_MAPS.bridge;
+const bridgeOob = maps.BRIDGE_OOB;
+const bridgeShip = shipped.find((m) => m.id === 'bridge');
+if (bridgeRow.publishedOobSeconds !== undefined && bridgeRow.publishedOobSeconds !== bridgeOob.seconds) {
+  fails.push(`bridge.oobSeconds: shipped ${bridgeOob.seconds} s, published ${bridgeRow.publishedOobSeconds} s (${bridgeRow.page})`);
+}
+if (bridgeRow.publishedOobBeeps !== undefined && bridgeRow.publishedOobBeeps !== bridgeOob.beeps) {
+  fails.push(`bridge.oobBeeps: shipped ${bridgeOob.beeps}, published ${bridgeRow.publishedOobBeeps} (${bridgeRow.page})`);
+}
+const bridgeBoxes = maps.bridgeLayout();
+const busInLayout = bridgeBoxes.some(
+  (b) =>
+    b.pos[0] === maps.BRIDGE_BUS.x &&
+    b.pos[2] === maps.BRIDGE_BUS.z &&
+    Math.abs(b.size[0] - maps.BRIDGE_BUS.width) < 1e-6 &&
+    Math.abs(b.size[2] - maps.BRIDGE_BUS.length) < 1e-6,
+);
+if (bridgeRow.publishedBus !== undefined && bridgeRow.publishedBus !== busInLayout) {
+  fails.push(`bridge.bus: shipped ${busInLayout} (centre box ${maps.BRIDGE_BUS.width} x ${maps.BRIDGE_BUS.length}), published ${bridgeRow.publishedBus} (${bridgeRow.page})`);
+}
+const sidesShipped =
+  !!bridgeRow.publishedSides &&
+  bridgeRow.publishedSides.includes(maps.BRIDGE_SIDES.ally) &&
+  bridgeRow.publishedSides.includes(maps.BRIDGE_SIDES.enemy);
+if (bridgeRow.publishedSides !== undefined && !sidesShipped) {
+  fails.push(`bridge.sides: shipped ${JSON.stringify(maps.BRIDGE_SIDES)}, published ${bridgeRow.publishedSides} (${bridgeRow.page})`);
+}
+const spawnBetween =
+  !!bridgeShip &&
+  bridgeShip.spawn[0] > maps.BRIDGE_SPAWN_PROPS.barrierX &&
+  bridgeShip.spawn[0] < maps.BRIDGE_SPAWN_PROPS.pillarX;
+if (bridgeRow.publishedSpawnBetween !== undefined && bridgeRow.publishedSpawnBetween !== spawnBetween) {
+  fails.push(`bridge.spawnBetween: shipped ${spawnBetween}, published ${bridgeRow.publishedSpawnBetween} (pillar x ${maps.BRIDGE_SPAWN_PROPS.pillarX}, barrier x ${maps.BRIDGE_SPAWN_PROPS.barrierX}) (${bridgeRow.page})`);
+}
+
 if (fails.length) {
   console.error(`MAP ROSTER FAIL (${fails.length})`);
   for (const f of fails) console.error(' - ' + f);
@@ -163,4 +199,4 @@ console.log(
   `MAP ROSTER OK: ${shipped.length} shipped maps joined by id to MAP_REFERENCE; ` +
     `${rivalsRows} RIVALS rows joined to their own wiki pages, with source, hazards, divergences and unpublished fields`,
 );
-console.log('NEXT: Docks complete; next unfinished map is Bridge (published 4 s / 7 beeps out-of-bounds kill and the bus landmark).');
+console.log('NEXT: Bridge complete; next unfinished map is Crossroads (the page\u2019s Classic: Crossroads recreation is still this repo\u2019s own layout), then the Shooting Range (ziplines and weapon-switch targets).');

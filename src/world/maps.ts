@@ -956,6 +956,25 @@ export function docksLayout(): BoxDef[] {
 const BRIDGE_HALF_X = 10.5;
 const BRIDGE_HALF_Z = 24;
 
+/** Bridge's published out-of-bounds rule: the deck is playable, everything
+ * outside it is the OOB area. 4 s and 7 beeps, exactly as the page states. */
+export const BRIDGE_OOB: OobZone = {
+  min: [-BRIDGE_HALF_X - 0.1, -BRIDGE_HALF_Z],
+  max: [BRIDGE_HALF_X + 0.1, BRIDGE_HALF_Z],
+  seconds: 4,
+  beeps: 7,
+  invert: true,
+};
+
+/** The published centre landmark: a yellow bus with "안녕하세요" on its side. */
+export const BRIDGE_BUS = { x: 0, z: 0, width: 2.6, length: 8.4, height: 2.1 };
+
+/** Each spawn sits between a pillar (east) and a roadside barrier (west). */
+export const BRIDGE_SPAWN_PROPS = { pillarX: 2.6, barrierX: -2.6 };
+
+/** The two published team sides. */
+export const BRIDGE_SIDES = { ally: 'SENSEI & CO', enemy: 'ENEMY' };
+
 export function bridgeLayout(): BoxDef[] {
   const out: BoxDef[] = [];
   seal(out, BRIDGE_HALF_X + 2.0, BRIDGE_HALF_Z + 1.5);
@@ -1016,18 +1035,29 @@ export function bridgeLayout(): BoxDef[] {
     }
   }
 
-  // Central gantry: two columns, a crossbeam, a raised toll island and a booth.
+  // Central gantry: two columns and a crossbeam. The published yellow bus is
+  // the centre landmark, so the old toll island and booth are gone.
   for (const sx of [-1, 1]) {
     block(out, sx * 5.1, 0, 0.9, 0.9, 7.4, 'metal');
     block(out, sx * 5.1, 0, 1.8, 1.8, 0.7, 'stone');
   }
   box(out, [0, 7.6, 0], [11.4, 1.1, 1.1], 'metal');
   block(out, 0, 0, 1.8, 1.0, 0.8, 'accent', 7.1, { collide: false });
-  block(out, 0, 0, 7.6, 5.2, 0.32, 'stone');
-  block(out, 0, 0, 6.8, 4.4, 0.08, 'trim', 0.32, { collide: false });
-  building(out, 0, 0, 3.2, 2.8, 2.7, 'stone', 'east', 'roof');
-  // The booth walls are double-built by `building`; keep the island low so it
-  // reads as a toll booth rather than a second tower.
+  // The bus: body, window bands, wheels, bumpers and lights. It is real cover
+  // in the middle of the deck, exactly where the page puts it.
+  block(out, BRIDGE_BUS.x, BRIDGE_BUS.z, BRIDGE_BUS.width, BRIDGE_BUS.length, BRIDGE_BUS.height, 'accent', 0.35);
+  for (const sx of [-1, 1]) {
+    block(out, sx * 1.31, 0, 0.04, 6.6, 0.72, 'glass', 1.18, { collide: false });
+    for (const sz of [-1, 1]) {
+      box(out, [sx * 1.28, 0.42, sz * 2.6], [0.24, 0.7, 0.7], 'arenaDark', { collide: false });
+    }
+    box(out, [sx * 1.3, 0.55, -4.2], [0.28, 0.22, 0.16], 'pad', { collide: false, glow: 1 });
+  }
+  for (const sz of [-1, 1]) {
+    box(out, [0, 1.25, sz * 4.21], [2.2, 0.72, 0.04], 'glass', { collide: false });
+    block(out, 0, sz * 4.3, 2.4, 0.18, 0.28, 'arenaDark', 0.35);
+  }
+  block(out, 0, 0, 2.3, 7.8, 0.12, 'trim', 2.45, { collide: false });
   for (const s of [-1, 1]) {
     block(out, s * 4.3, 0, 1.4, 1.4, 1.1, 'arenaDark');
   }
@@ -1071,8 +1101,9 @@ export function bridgeLayout(): BoxDef[] {
       block(out, sx * 4.4, sz * 4.6, 2.5, 0.7, 0.1, 'trim', 0.85, { collide: false });
     }
   }
-  // Traffic cones along the centre, small and non-blocking.
+  // Traffic cones along the centre, small and non-blocking, outside the bus.
   for (let i = -5; i <= 5; i++) {
+    if (Math.abs(i * 2.6) < 5) continue;
     box(out, [0, 0.18, i * 2.6], [0.22, 0.36, 0.22], 'accent', { collide: false });
   }
   // Portal warning lamps.
@@ -1090,11 +1121,19 @@ export function bridgeLayout(): BoxDef[] {
     block(out, 0, sz * 23.4, 4.2, 0.3, 0.3, 'metal', 4.2, { collide: false });
   }
 
-  // Spawn pads on the land at both ends.
+  // Spawn pads on the land at both ends, each between a pillar and a roadside
+  // barrier (the page's spawn description).
   for (const sz of [-1, 1]) {
     block(out, 0, sz * 21.6, 7.0, 3.2, 0.28, 'stone');
     decal(out, 0, sz * 21.6, 5.4, 0.16, 'accent', 0.34);
     decal(out, 0, sz * 21.6, 0.16, 2.4, 'accent', 0.34);
+    block(out, BRIDGE_SPAWN_PROPS.pillarX, sz * 21.6, 0.9, 0.9, 2.6, 'metal');
+    block(out, BRIDGE_SPAWN_PROPS.barrierX, sz * 21.6, 3.0, 0.7, 0.85, 'stone');
+    // Warning stripe at the published out-of-bounds line.
+    decal(out, 0, sz * 24.4, 12, 0.4, 'pad', 0.04);
+    for (const sx of [-1, 1]) {
+      block(out, sx * 3.4, sz * 24.2, 0.22, 0.22, 3.6, 'metal');
+    }
   }
 
   return out;
@@ -1284,9 +1323,10 @@ export const BRIDGE_SPEC: MapSpec = {
     id: 'bridge',
     name: 'Bridge',
     tagline: 'Mirrored road bridge over a river. Hold the centre gantry.',
-    difficulty: 'Medium',
+    difficulty: 'Easy',
     accent: '#ff8a5c',
     layout: bridgeLayout(),
+    oob: BRIDGE_OOB,
     spawn: [0, 0.3, -21.6],
     spawnYaw: Math.PI,
     opponentSpawn: [0, 0.3, 21.6],
@@ -1322,7 +1362,12 @@ export const BRIDGE_SPEC: MapSpec = {
         { pos: [46, 8, 30], size: [12, 22, 12], color: 0x505b6a },
       ]);
       addSign(group, 'BRIDGE', 'RIVER CROSSING · 01', 0, 7.55, -0.62, Math.PI, 5.6, 1.6, '#121a22', '#ff8a5c');
-      addSign(group, 'BRIDGE', 'SOUTH GATE', 0, 5.1, -24.4, 0, 5.0, 2.1, '#121a22', '#ff8a5c');
+      // The two published team sides, with the page's exact labels.
+      addSign(group, BRIDGE_SIDES.ally, 'TRAINING GROUNDS · ALLY SIDE', 0, 3.6, -24.2, 0, 6.8, 2.6, '#1c1a0c', '#ffd23a');
+      addSign(group, BRIDGE_SIDES.enemy, 'TRAINING GROUNDS · ENEMY SIDE', 0, 3.6, 24.2, Math.PI, 6.8, 2.6, '#1c0c1c', '#c47bff');
+      // The yellow centre bus carries the published Korean greeting.
+      addSign(group, '안녕하세요', 'SEOUL · HANGANG', 1.34, 1.62, 0, Math.PI / 2, 3.8, 1.1, '#f2c400', '#14120a');
+      addSign(group, '안녕하세요', 'SEOUL · HANGANG', -1.34, 1.62, 0, -Math.PI / 2, 3.8, 1.1, '#f2c400', '#14120a');
       addThemeLights(group, 0xcadcf0, 0x3e4b58, [
         [-7.2, 7.4, 11, 24, 0xffb47a],
         [7.2, 7.4, -11, 24, 0xffb47a],

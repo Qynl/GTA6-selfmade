@@ -12,6 +12,8 @@ export interface MoveMods {
   doubleJump: boolean;
   /** Scythe: a second jump in the air becomes a hard upward dash. */
   airDash: boolean;
+  /** While an out-of-bounds countdown runs, a fall must not auto-respawn. */
+  noRescue?: boolean;
   /** Auto-sprint setting. */
   autoSprint: boolean;
   /** Easy slide setting: one tap of crouch while moving slides. */
@@ -692,8 +694,9 @@ export class Player {
     this.recoilPitch = damp(this.recoilPitch, 0, recovery, dt);
     this.recoilYaw = damp(this.recoilYaw, 0, recovery * 0.9, dt);
 
-    // World bounds safety net.
-    if (this.pos.y < -18) this.respawn();
+    // World bounds safety net. A player who fell out of the map during an
+    // out-of-bounds countdown keeps falling so the published 4 s kill can land.
+    if (this.pos.y < -18 && !mods.noRescue) this.respawn();
   }
 
   /**

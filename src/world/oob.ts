@@ -25,12 +25,18 @@ export class OutOfBounds {
     this.beeps = 0;
   }
 
-  update(dt: number, pos: { x: number; z: number }): OobStep {
-    const inside =
+  /** Docks marks the bad rectangle; Bridge marks the playable deck. */
+  isOutside(pos: { x: number; z: number }): boolean {
+    const within =
       pos.x >= this.zone.min[0] &&
       pos.x <= this.zone.max[0] &&
       pos.z >= this.zone.min[1] &&
       pos.z <= this.zone.max[1];
+    return this.zone.invert ? !within : within;
+  }
+
+  update(dt: number, pos: { x: number; z: number }): OobStep {
+    const inside = this.isOutside(pos);
     if (!inside) {
       this.reset();
       return { inside: false, left: 0, beep: false, died: false };

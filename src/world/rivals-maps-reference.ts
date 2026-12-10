@@ -32,6 +32,10 @@ export interface RivalsMapRow {
   gamemodes?: string;
   /** Published creator credit. */
   creator?: string;
+  /** Published landmark or spawn-layout claim, when it is checkable. */
+  publishedBus?: boolean;
+  publishedSpawnBetween?: boolean;
+  publishedSides?: string;
   /** How this repo's map differs from the page, and why. Never empty. */
   divergence: string;
   /** Fields the wiki does not publish for this map. Never empty. */
@@ -80,11 +84,18 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     page: WIKI + 'Bridge',
     difficulty: 'Easy',
     spawnsOpposite: true,
-    hazards: 'out-of-bounds kill after 4 seconds (7 beeps)',
+    hazards:
+      'out-of-bounds kill after 4 seconds (7 beeps); the warning text turns red as the timer runs down; yellow centre bus landmark',
+    publishedOobSeconds: 4,
+    publishedOobBeeps: 7,
+    publishedBus: true,
+    publishedSpawnBetween: true,
+    publishedSides: 'SENSEI & CO (Ally Side) and ENEMY (Enemy Side)',
+    creator: '@GreatGuyBoom',
     divergence:
-      'This repo\u2019s Bridge keeps the narrow 20.2 x 47.2 m road and opposing spawns but has no out-of-bounds kill timer or warning screen.',
-    unpublished: 'map size, spawn coordinates',
-    note: 'The page has no metrics box; the category navigation lists Bridge under Easy.',
+      'This repo is a 1v1 duel sim, not the published multi-team rotation. The mirrored deck, the centre yellow bus with its Korean greeting, the pillar-and-barrier spawns, the Sensei & Co / Enemy side signs and the 4 s / 7 beeps out-of-bounds kill are modelled. The exact out-of-bounds footprint and the bus dimensions are this repo\u2019s model; the page publishes neither.',
+    unpublished: 'map size, spawn coordinates, exact out-of-bounds geometry, bus dimensions',
+    note: 'The page has no Update sections and publishes no capture objective, so the standard 1v1 duel applies; it calls Bridge the 14th map and credits @GreatGuyBoom.',
   },
   arena: {
     name: 'Arena',
