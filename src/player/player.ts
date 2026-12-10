@@ -113,6 +113,8 @@ export class Player {
   private jumpCutT = 0;
   /** Damped vertical position used by the camera only (stairs stay smooth). */
   private viewY = 0;
+  /** Last surface height the capsule stood on. Bounds the step-up height. */
+  private groundY = 0;
 
   events: PlayerEvents = {};
 
@@ -123,6 +125,7 @@ export class Player {
     this.spawn.copy(spawnPos);
     this.pos.copy(spawnPos);
     this.viewY = spawnPos.y;
+    this.groundY = spawnPos.y;
     this.eyeCurrent = TUNING.eyeStand;
   }
 
@@ -488,32 +491,7 @@ export class Player {
     const wantedLen = Math.hypot(wantedX, wantedZ);
     const movedLen = Math.hypot(movedX, movedZ);
     if (this.onGround && wantedLen > 0.001 && movedLen < wantedLen - 0.0015) {
-      // The capsule stops a radius short of a ledge, so a probe under its own
-      // centre never sees the step. Lift, then look just past the front edge
-      // first, and only then at this frame's own advance.
-      const dirX = wantedX / wantedLen;
-      const dirZ = wantedZ / wantedLen;
-      const stepPos = _step.copy(this.pos);
-      stepPos.y += TUNING.stepHeight;
-      const maxStepUp = this.pos.y + TUNING.stepHeight + 0.03;
-      const probes: Array<[number, number, boolean]> = [
-        [this.pos.x + dirX * radius, this.pos.z + dirZ * radius, true],
-        [prevX + wantedX, prevZ + wantedZ, false],
-      ];
-      for (const [tx, tz, requireRise] of probes) {
-        stepPos.x = tx;
-        stepPos.z = tz;
-        if (this.world.overlaps(stepPos, height, radius)) continue;
-        // Drop back down onto the step surface.
-        const ground = this.world.groundHit(stepPos, radius, TUNING.stepHeight + 0.12);
-        if (!ground || ground.normal.y <= 0.5 || ground.point.y > maxStepUp) continue;
-        // The front-edge probe only moves the capsule when it really climbs;
-        // otherwise the old one-frame advance is the fallback.
-        if (requireRise && ground.point.y <= this.pos.y + 0.02) continue;
-        stepPos.y = ground.point.y + 0.002;
-        this.pos.copy(stepPos);
-        break;
-      }
+      this.tryStepUp(wantedX / wantedLen, wantedZ / wantedLen, wantedLen, height, radius);
     }
 
     // Ground probe / snap.
@@ -522,6 +500,7 @@ export class Player {
     if (ground && walkable && this.vel.y <= 0.5) {
       this.pos.y = ground.point.y + 0.002;
       this.onGround = true;
+      this.groundY = this.pos.y;
       this.groundNormal.copy(ground.normal);
       if (this.vel.y < 0) {
         if (!this.wasOnGround) this.fallVy = -this.vel.y;
@@ -573,6 +552,12 @@ export class Player {
       }
     }
 
+    // The ground snap can drop the capsule beside a shallow ledge whose face
+    // it still overlaps. Never end a frame inside geometry.
+    for (let i = 0; i < 3 && this.world.overlaps(this.pos, this.capsuleHeight, radius); i++) {
+      this.world.resolveCapsule(this.pos, this.capsuleHeight, radius, 2);
+    }
+
     // --- bookkeeping ------------------------------------------------------
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.sprinting = this.onGround && hasWish && this.speed > TUNING.sprintSpeed * 0.7;
@@ -606,6 +591,39 @@ export class Player {
 
     // World bounds safety net.
     if (this.pos.y < -18) this.respawn();
+  }
+
+  /**
+   * Climb a ledge no higher than TUNING.stepHeight.
+   *
+   * The capsule stops a radius short of the face, so a probe under its own
+   * centre never sees the step. This sweeps forward while lifted, takes the
+   * first column whose floor is a real rise within the budget, and only moves
+   * when the capsule fits at that height. A frame that finds no step keeps the
+   * resolved position; it never pushes into the ledge and lets the solver
+   * bounce the player back out.
+   */
+  private tryStepUp(
+    dirX: number,
+    dirZ: number,
+    wantedLen: number,
+    height: number,
+    radius: number,
+  ): void {
+    const lift = TUNING.stepHeight + 0.06;
+    const maxY = this.groundY + TUNING.stepHeight + 0.001;
+    const reach = radius + Math.min(0.35, Math.max(0.12, wantedLen));
+    for (let d = radius * 0.5; d <= reach + 1e-9; d += 0.06) {
+      _step.set(this.pos.x + dirX * d, this.pos.y + lift, this.pos.z + dirZ * d);
+      if (this.world.overlaps(_step, height, radius)) continue;
+      const ground = this.world.groundHit(_step, radius, lift + 0.12);
+      if (!ground || ground.normal.y <= 0.5) continue;
+      if (ground.point.y > maxY || ground.point.y <= this.groundY + 0.02) continue;
+      _step.y = ground.point.y + 0.002;
+      if (this.world.overlaps(_step, height, radius)) continue;
+      this.pos.copy(_step);
+      return;
+    }
   }
 
   private accelerate(wx: number, wz: number, wishSpeed: number, accel: number, dt: number): void {
@@ -696,6 +714,7 @@ export class Player {
   place(pos: THREE.Vector3): void {
     this.pos.copy(pos);
     this.viewY = pos.y;
+    this.groundY = pos.y;
     this.vel.set(0, 0, 0);
     this.speed = 0;
     this.onGround = false;
@@ -732,6 +751,7 @@ export class Player {
   respawn(pos?: THREE.Vector3): void {
     this.pos.copy(pos ?? this.spawn);
     this.viewY = this.pos.y;
+    this.groundY = this.pos.y;
     this.yaw = this.respawnYaw;
     this.vel.set(0, 0, 0);
     this.health = TUNING.maxHealth;
@@ -780,6 +800,7 @@ export class Player {
   setPosition(x: number, y: number, z: number): void {
     this.pos.set(x, y, z);
     this.viewY = y;
+    this.groundY = y;
     this.vel.set(0, 0, 0);
   }
 

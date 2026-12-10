@@ -74,4 +74,7 @@ if (fails.length) {
   for (const f of fails) console.error(' - ' + f);
   process.exit(1);
 }
-console.log(`WEAPON ROSTER OK: ${ids.length} weapons, all slots, stats and RIVALS values agree`);
+console.log(
+  `WEAPON ROSTER OK: ${ids.length} weapons, all slots and stats valid; ` +
+    `${Object.keys(expected).length} sampled RIVALS damage/slot values match (wiki values, not full parity)`,
+);

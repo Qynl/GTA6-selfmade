@@ -303,18 +303,112 @@ const run = (p, frames, input, m, onFrame) => {
     `vy ${before.toFixed(2)} -> ${p.vel.y.toFixed(2)} m/s`);
 }
 
-// 5i. Step-up climbs a kerb and a tall wall still blocks.
-{
-  const p = new Player(floor([{ pos: [0, 0.15, -8], size: [8, 0.3, 12] }]), spawn());
-  run(p, 90, baseInput({ forward: 1 }), mods());
-  invariant('step-up climbs a 0.3 m kerb', near(p.pos.y, 0.3, 0.03) && p.pos.z < -2.6,
+// 5i. Step-up honours TUNING.stepHeight across a height matrix, never embeds
+// the capsule on any frame, and a wall above the budget still blocks.
+const kerb = (h, depth = 12) =>
+  floor([{ pos: [0, h / 2, -2 - depth / 2], size: [8, h, depth] }]);
+for (const h of [0.1, 0.2, 0.3, 0.36, 0.4, 0.42]) {
+  const world = kerb(h);
+  const p = new Player(world, spawn());
+  let embedded = 0;
+  run(p, 90, baseInput({ forward: 1 }), mods(), () => {
+    if (world.overlaps(p.pos, p.capsuleHeight, TUNING.playerRadius)) embedded++;
+  });
+  invariant(`step-up climbs a ${h} m kerb`, near(p.pos.y, h, 0.03) && p.pos.z < -2.6,
     `y ${p.pos.y.toFixed(3)} z ${p.pos.z.toFixed(2)}`);
+  invariant(`no embedding on a ${h} m kerb`, embedded === 0, `${embedded} frames embedded`);
+}
+for (const h of [0.5, 0.6]) {
+  const world = kerb(h);
+  const p = new Player(world, spawn());
+  run(p, 90, baseInput({ forward: 1 }), mods());
+  invariant(`a ${h} m wall is above the step budget`, p.pos.y < 0.05 && p.pos.z > -1.9,
+    `y ${p.pos.y.toFixed(3)} z ${p.pos.z.toFixed(2)}`);
+}
+{
+  // A 0.12 m deep curb must be stepped over, not used as a wedge.
+  const world = kerb(0.3, 0.12);
+  const p = new Player(world, spawn());
+  let embedded = 0;
+  let firstBad = '';
+  run(p, 90, baseInput({ forward: 1 }), mods(), (frame) => {
+    if (world.overlaps(p.pos, p.capsuleHeight, TUNING.playerRadius)) {
+      embedded++;
+      if (!firstBad) firstBad = `first at frame ${frame}: y ${p.pos.y.toFixed(3)} z ${p.pos.z.toFixed(3)}`;
+    }
+  });
+  invariant('a shallow kerb does not trap the run', p.pos.z < -2.5 && p.pos.y < 0.05,
+    `y ${p.pos.y.toFixed(3)} z ${p.pos.z.toFixed(2)}`);
+  invariant('no embedding on a shallow kerb', embedded === 0, `${embedded} frames embedded, ${firstBad}`);
 }
 {
   const p = new Player(floor([{ pos: [0, 1.2, -8], size: [8, 2.4, 12] }]), spawn());
   run(p, 90, baseInput({ forward: 1 }), mods());
   invariant('a tall wall still blocks', p.pos.z > -1.8 && p.pos.y < 0.1,
     `y ${p.pos.y.toFixed(3)} z ${p.pos.z.toFixed(2)}`);
+}
+
+// 5j. Sprint switch and direction scaling.
+{
+  const p = new Player(floor(), spawn());
+  run(p, 400, baseInput({ forward: 1 }), mods({ autoSprint: false }));
+  invariant('auto sprint off walks', near(p.speed, TUNING.walkSpeed, 0.02),
+    `speed ${p.speed.toFixed(3)} vs walkSpeed ${TUNING.walkSpeed} m/s`);
+
+  const q = new Player(floor(), spawn());
+  run(q, 400, baseInput({ forward: 1, sprint: true }), mods({ autoSprint: false }));
+  invariant('shift restores the run', near(q.speed, live.runTerminal, 0.02),
+    `speed ${q.speed.toFixed(3)} vs model ${live.runTerminal} m/s`);
+
+  const b = new Player(floor(), spawn());
+  run(b, 400, baseInput({ forward: -1 }), mods());
+  invariant('backing up is slower',
+    near(b.speed, TUNING.sprintSpeed * TUNING.backwardSpeedScale, 0.02),
+    `speed ${b.speed.toFixed(3)} vs ${(TUNING.sprintSpeed * TUNING.backwardSpeedScale).toFixed(3)} m/s`);
+
+  const s = new Player(floor(), spawn());
+  run(s, 400, baseInput({ right: 1 }), mods());
+  invariant('strafing is slower',
+    near(s.speed, TUNING.sprintSpeed * TUNING.strafeSpeedScale, 0.02),
+    `speed ${s.speed.toFixed(3)} vs ${(TUNING.sprintSpeed * TUNING.strafeSpeedScale).toFixed(3)} m/s`);
+}
+
+// 5k. Coyote time: a jump just after leaving a ledge fires, a late one does not.
+const ledgeWorld = () => new CollisionWorld([{ pos: [0, -1, 10], size: [400, 2, 20] }]);
+const ledgeJump = (waitFrames) => {
+  const p = new Player(ledgeWorld(), new THREE.Vector3(0, 0.002, 16));
+  let left = -1;
+  for (let i = 0; i < 600 && left < 0; i++) {
+    p.update(dt, baseInput({ forward: 1 }), mods());
+    if (!p.onGround) left = i;
+  }
+  for (let i = 0; i < waitFrames; i++) p.update(dt, baseInput({ forward: 1 }), mods());
+  const before = p.vel.y;
+  p.update(dt, baseInput({ forward: 1, jump: true, jumpPressed: true }), mods());
+  return { before, after: p.vel.y };
+};
+{
+  const early = ledgeJump(1);
+  invariant('coyote jump fires just off a ledge', early.after > 5,
+    `vy ${early.after.toFixed(2)} m/s`);
+  const late = ledgeJump(30);
+  invariant('the coyote window expires', late.after < late.before,
+    `vy ${late.before.toFixed(2)} -> ${late.after.toFixed(2)} m/s`);
+}
+
+// 5l. Jump height matches the derived apex.
+{
+  const p = new Player(floor(), spawn());
+  run(p, 20, baseInput(), mods());
+  const y0 = p.pos.y;
+  let peak = y0;
+  p.update(dt, baseInput({ jump: true, jumpPressed: true }), mods());
+  for (let i = 0; i < 200 && !p.onGround; i++) {
+    p.update(dt, baseInput({ jump: true }), mods());
+    peak = Math.max(peak, p.pos.y);
+  }
+  invariant('jump apex matches the model', near(peak - y0, live.jumpApex, 0.06),
+    `${(peak - y0).toFixed(3)} m vs ${live.jumpApex} m`);
 }
 
 /* -------------------------------------------------------------------------- */

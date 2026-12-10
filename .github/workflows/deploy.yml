@@ -30,6 +30,17 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+
+      # The four frozen rosters gate the publish, so a silent edit to a weapon,
+      # a map, a skin or the movement tuning cannot reach the live site.
+      - name: Check the frozen rosters
+        run: |
+          set -euo pipefail
+          node scripts/weapon-roster.mjs
+          node scripts/map-roster.mjs
+          node scripts/skin-roster.mjs
+          node scripts/movement-roster.mjs
+
       - run: npm run build
 
       - name: Commit the built site to gh-pages
