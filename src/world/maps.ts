@@ -10,6 +10,16 @@ import {
   buildArena,
 } from './arena';
 import { addBox, flushBevelBatches, newContext, RANGE_AREAS, rangeDuelDecor, rangeLayout } from './map';
+import {
+  BIGARENA_AREAS,
+  BIGARENA_BOT_BOUNDS,
+  BIGARENA_BOT_SPAWN,
+  BIGARENA_OPPONENT_YAW,
+  BIGARENA_PLAYER_SPAWN,
+  BIGARENA_PLAYER_YAW,
+  addBigArenaFloor,
+  bigArenaLayout,
+} from './bigArena';
 
 /**
  * The duel map registry.
@@ -1517,4 +1527,23 @@ export const RANGE_SPEC: MapSpec = {
   decor: rangeDuelDecor,
 };
 
-export const EXTRA_MAP_SPECS: readonly MapSpec[] = [CROSSROADS_SPEC, DOCKS_SPEC, BRIDGE_SPEC, RANGE_SPEC];
+export const BIGARENA_SPEC: MapSpec = {
+  id: 'bigArena',
+  name: 'Big Arena',
+  tagline: 'Larger mirrored Arena with a two-door gate, raised blocks and ramps from the published Big Arena.',
+  difficulty: 'Easy',
+  accent: '#e8d47a',
+  layout: bigArenaLayout(),
+  spawn: [...BIGARENA_PLAYER_SPAWN],
+  spawnYaw: BIGARENA_PLAYER_YAW,
+  opponentSpawn: [...BIGARENA_BOT_SPAWN],
+  opponentYaw: BIGARENA_OPPONENT_YAW,
+  botSpawns: BIGARENA_AREAS.botSpawns.map(([x, y, z]) => [x, y, z] as Vec3),
+  botBounds: {
+    min: [...BIGARENA_BOT_BOUNDS.min] as Vec3,
+    max: [...BIGARENA_BOT_BOUNDS.max] as Vec3,
+  },
+  decor: addBigArenaFloor,
+};
+
+export const EXTRA_MAP_SPECS: readonly MapSpec[] = [CROSSROADS_SPEC, DOCKS_SPEC, BRIDGE_SPEC, RANGE_SPEC, BIGARENA_SPEC];

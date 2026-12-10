@@ -1,0 +1,68 @@
+Big Arena — published front-view measurements
+===============================================
+
+Source image: evidence/big-arena-page.webp
+Image size: 625 x 387 px. The arena scene occupies y=0..315; the title strip
+occupies y=315..387 and is not measured. The yellow frame is soft, so the
+visible arena band is x=0..610 and the measured band is 590 px +/- 15 px.
+Ruler: 25 px grid, then 10 px on the central crop.
+Structure tolerance: +/- 8 px. Height tolerance: +/- 6 px. Width tolerance:
++/- 15 px on the cropped, perspective view.
+
+The page publishes one front view, no top-down and no dimensions. The floor is
+cropped and seen in perspective, so every fraction below is the repo's model
+of the visible image, not a published size.
+
+Readings
+--------
+Field                  Pixel reading              Pixels   Fraction   Built
+central gate width     x=205..410                 205      0.3475     25.0169 m
+side block width       x=0..205 and x=410..610    205      0.3475     25.0169 m
+front low wall width   x=180..455                 275      0.4661     33.5593 m
+back block width       x=60..245 and x=365..590   185      0.3136     22.5763 m
+central gate height    y=90..150 (cap top to base) 60     0.1017      7.0 m built
+central gate opening   y=150..205                  55     0.0932      5.5 m model
+
+Derived with the 72 m model floor
+---------------------------------
+scale                 = 72 / 590 = 0.1220338983 m/px
+central gate width    = 205 * 0.1220338983 = 25.016949 m
+side block width      = 205 * 0.1220338983 = 25.016949 m
+front wall width      = 275 * 0.1220338983 = 33.559322 m
+back block width      = 185 * 0.1220338983 = 22.576271 m
+central gate height   =  60 * 0.1220338983 =  7.322034 m measured
+built cap top         =  7.000000 m, 0.322 m below the measured upper edge
+door opening          =  55 * 0.1220338983 =  6.711864 m measured proxy
+built opening         =  5.500000 m, a labelled model choice
+
+Built fractions (floor width 72 m)
+----------------------------------
+central gate width    25.016949 / 72 = 0.3474576271
+side block width      25.016949 / 72 = 0.3474576271
+front wall width      33.559322 / 72 = 0.4661016949
+back block width      22.576271 / 72 = 0.3135593220
+central gate height    7.000000 / 72 = 0.0972222222
+wall height            8.000000 / 72 = 0.1111111111
+spawn offset          36.000000 / 72 = 0.5000000000
+platform level         3.100000 / 72 = 0.0430555556
+bar length            10.000000 / 72 = 0.1388888889
+
+Named model choices (not measurement claims)
+--------------------------------------------
+- Floor depth 84 m and floor aspect 72 x 84: the front view gives no depth.
+- Every block depth, the 8 m wall and the 16 m ceiling.
+- The 5.5 m door opening: the 55 px reading crosses the perspective floor
+  edge, so it is not used as a dimension.
+- The four ramps: the page names ramps but publishes no run, rise or angle.
+- The 3.1 m platform decks and their positions.
+- The two rotated bars, 10 m long at -0.42 rad: the front view shows no
+  readable rotated bar, so this is labelled model cover.
+- Spawn coordinates: the page gives none. The two team ends are mirrored at
+  z=+/-36 m.
+- The low front wall height 1.8 m: its 100 px front face is perspective, not
+  a readable height.
+
+Published fields (wiki Maps list; the Big Arena page itself gives no values)
+----------------------------------------------------------------------------
+creator @Nosniy; difficulty Easy; modes 3v3, 4v4, 5v5, 1v1v1, 2v2v2,
+Ranked 3v3, Gun Game, Team Deathmatch, Free For All, any special gamemode.

@@ -14,6 +14,8 @@ export interface RivalsMapRow {
   name: string;
   /** The map page this row was read from. */
   page: string;
+  /** The wiki list page that publishes creator, difficulty or modes. */
+  publishedListPage?: string;
   difficulty?: 'Easy' | 'Medium' | 'Hard';
   /** Published layout claim: the two duel spawns face each other. */
   spawnsOpposite: boolean;
@@ -54,6 +56,35 @@ export interface RivalsMapRow {
   publishedVariantShipped?: boolean;
   /** Every Arena-affecting published update number, for the wiring guard. */
   publishedUpdateNumbers?: number[];
+  /** Raw pixel readings from the published Big Arena front view. */
+  bigArenaMeasured?: {
+    image: string;
+    imageSize: [number, number];
+    visibleArenaWidthPx: number;
+    widthTolerancePx: number;
+    centralGateWidthPx: number;
+    sideBlockWidthPx: number;
+    frontWallWidthPx: number;
+    backBlockWidthPx: number;
+    centralGateHeightPx: number;
+    pixelTolerancePx: number;
+    note: string;
+  };
+  bigArenaMeasurementNotes?: string;
+  bigArenaModelBasis?: string;
+  bigArenaModelProportions?: {
+    floorAspect: number;
+    centralGateWidth: number;
+    sideBlockWidth: number;
+    frontWallWidth: number;
+    backBlockWidth: number;
+    centralGateHeight: number;
+    wallHeight: number;
+    spawnOffset: number;
+    platformLevel: number;
+    barLength: number;
+    barRotation: number;
+  };
   /** Raw pixel readings from the published side image; never a wiki size. */
   rangeMeasured?: {
     image: string;
@@ -293,5 +324,56 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     unpublished:
       'map size, top-down layout, full floor span, spawn coordinates, cover dimensions, wall height, arch size, bar length, wedge angle, target placement, wire damage, round timers, large-team mode implementation, update changes',
     note: 'The page publishes only a side view and an icon; it has no top-down, no dimensions and no Update section. The committed pixel readings are in evidence/range-measurements.txt; they are repo measurements, not published numbers.',
+  },
+  bigArena: {
+    name: 'Big Arena',
+    page: WIKI + 'Big_Arena',
+    publishedListPage: WIKI + 'Maps#Big_Arena',
+    difficulty: 'Easy',
+    spawnsOpposite: true,
+    hazards: '',
+    creator: '@Nosniy',
+    gamemodes:
+      '3v3, 4v4, 5v5, 1v1v1, 2v2v2, Ranked 3v3, Gun Game, Team Deathmatch, Free For All, Any special gamemode (juggernaut, etc.)',
+    publishedAreas:
+      'the Big Arena page publishes one front view: a two-door central gate under a flat cap, two large side blocks with raised tops, two back blocks, a low front wall, a white grid floor and surrounding walls; the prose says larger and more complicated than Arena, mirrored, with more walls and ramps',
+    publishedNotes:
+      'the Big Arena page says larger teams in Duels; the wiki Maps list adds creator @Nosniy, difficulty Easy and the 3v3 to 5v5, 1v1v1, 2v2v2, Ranked 3v3, Gun Game, Team Deathmatch, Free For All and special-mode list',
+    bigArenaMeasured: {
+      image: 'evidence/big-arena-page.webp',
+      imageSize: [625, 387],
+      visibleArenaWidthPx: 590,
+      widthTolerancePx: 15,
+      centralGateWidthPx: 205,
+      sideBlockWidthPx: 205,
+      frontWallWidthPx: 275,
+      backBlockWidthPx: 185,
+      centralGateHeightPx: 60,
+      pixelTolerancePx: 8,
+      note:
+        'front-view readings x=0..610 for the arena band, y=0..315 above the title strip; the floor is cropped and seen in perspective, so the 590 px width is a visible-width model, not a published floor size',
+    },
+    bigArenaMeasurementNotes:
+      'Measured on evidence/big-arena-page.webp at 625 x 387 with a 25 px ruler. Central gate x=205..410 and y=90..150; side blocks x=0..205 and x=410..610; front low wall x=180..455; back blocks x=60..245 and x=365..590. The gate, side-block, front-wall and back-block widths are used directly. The gate height 60 px is used; its 55 px door opening is not used because the perspective makes the floor edge ambiguous, so the 5.5 m opening is a labelled model choice. The page publishes no top-down, so floor depth, side/back block depth, ramps, platform heights and the two rotated bars are model choices, not measurements. The visible arena width is 590 px +/- 15 because the frame edge is soft; every fraction is the repo model, never a published number.',
+    bigArenaModelBasis:
+      'repo model derived from measured pixels in evidence/big-arena-page.webp: 205 px central gate, 205 px side blocks, 275 px front wall, 185 px back blocks and 60 px central gate height, each divided by the 590 px visible arena width with +/-8 px structure tolerance (visible width +/-15 px); the floor is cropped and perspective, so these are model fractions, not published dimensions',
+    bigArenaModelProportions: {
+      floorAspect: 0.8571428571,
+      centralGateWidth: 0.3474576271,
+      sideBlockWidth: 0.3474576271,
+      frontWallWidth: 0.4661016949,
+      backBlockWidth: 0.313559322,
+      centralGateHeight: 0.09722222222,
+      wallHeight: 0.1111111111,
+      spawnOffset: 0.5,
+      platformLevel: 0.04305555556,
+      barLength: 0.1388888889,
+      barRotation: -0.42,
+    },
+    divergence:
+      'Shipped from the one published front view and the wiki Maps fields: the larger mirrored white-grid box with the two-door central gate, two side blocks with raised decks, two back blocks, a low front wall, four ramps, two rotated bars, two inner crates and the surrounding walls. The pixel readings are in evidence/big-arena-measurements.txt: gate 205 px, side blocks 205 px, front wall 275 px, back blocks 185 px and gate height 60 px on a 590 px visible width. Divided into the 72 m model floor, the gate and side blocks are 25.02 m, the front wall 33.56 m, the back blocks 22.58 m and the gate top 7.0 m. The 72 x 84 m floor, every depth, the 8 m wall, the 5.5 m door opening, the platform heights, the ramps and both bar angles are repo model choices, because the page publishes no dimensions and no top-down. The page publishes no spawn coordinates; the two team ends are mirrored at z=+/-36. This is a 1v1 duel sim, so the published 3v3 to 5v5, 1v1v1, 2v2v2, Ranked 3v3, Gun Game, Team Deathmatch, Free For All and special modes are recorded, not selectable in the local vote. No hazards are published and none are modelled.',
+    unpublished:
+      'map size, top-down layout, full floor span, spawn coordinates, block depths, wall height, door opening height, platform heights, ramp run/rise, rotated-cover angles, round timers, lives, round rules, large-team mode implementation',
+    note: 'The Big Arena page publishes only one front view and no dimensions or Update section; the wiki Maps list supplies the creator, difficulty and mode list. The committed pixel readings are in evidence/big-arena-measurements.txt.',
   },
 };

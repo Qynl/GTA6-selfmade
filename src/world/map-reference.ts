@@ -38,6 +38,13 @@ export const MAP_REFERENCE: Record<string, MapReferenceEntry> = {
     opponentSpawn: [0,0.3,21.6], opponentYaw: 0,
     botSpawns: [[0,0,16.4],[0,0,-16.4],[-6.4,0,8.6],[6.4,0,-8.6],[-6.6,0,-2.6],[5.6,0,2.2],[0,0,5.2],[0,0,-5.2],[-3.6,0,18.8],[3.6,0,-18.8]], objectives: [],
   },
+  "bigArena": {
+    id: "bigArena", name: "Big Arena", rotation: 4,
+    width: 72, depth: 84, floor: 0, ceiling: 16,
+    spawn: [0,0.02,-36], spawnYaw: 3.141592653589793,
+    opponentSpawn: [0,0.02,36], opponentYaw: 0,
+    botSpawns: [[0,0,30],[0,0,-30],[-22,0,24],[22,0,24],[-22,0,-24],[22,0,-24],[-32,0,0],[32,0,0],[-18,0,8],[18,0,8],[-18,0,-8],[18,0,-8],[0,0,12],[0,0,-12]], objectives: [],
+  },
   "arena": {
     id: "arena", name: "Arena", rotation: 3,
     width: 32.4, depth: 44.4, floor: 0, ceiling: 11,

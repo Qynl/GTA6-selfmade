@@ -1,0 +1,53 @@
+=== dimension (exit 1) ===
+MAP ROSTER FAIL (1)
+ - big-arena.model.centralGateWidth: shipped 0.3333333333333333, expected BIGARENA_AREAS model 0.3474576271
+
+=== creator (exit 1) ===
+MAP ROSTER FAIL (1)
+ - big-arena.creator: shipped "@NotNosniy", published @Nosniy (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+
+=== coversize (exit 1) ===
+MAP ROSTER FAIL (1)
+ - big-arena.model.barLength: shipped 0.125, expected BIGARENA_AREAS model 0.1388888889
+
+=== rotation (exit 1) ===
+MAP ROSTER FAIL (1)
+ - big-arena.model.barRotation: shipped -0.1, expected BIGARENA_AREAS model -0.42
+
+=== published (exit 1) ===
+MAP ROSTER FAIL (1)
+ - big-arena.difficulty: shipped Easy, published Hard (https://robloxrivals.fandom.com/wiki/Maps#Big_Arena)
+
+=== floor (exit 1) ===
+MAP ROSTER FAIL (1)
+ - big-arena.floorMesh: no visible Big Arena Floor mesh in the built map
+
+=== constant (exit 1) ===
+MAP ROSTER FAIL (2)
+ - big-arena.cover.missing: backBlockE.body missing from the built layout
+ - big-arena.model.missing: a measured or rotated piece is missing from the built layout
+
+=== spawn (exit 1) ===
+MAP ROSTER FAIL (3)
+ - bigArena.opponentSpawn: shipped [0,0.02,35], frozen repo reference [0,0.02,36]
+ - bigArena.spawnsOpposite: shipped false, published true (https://robloxrivals.fandom.com/wiki/Big_Arena)
+ - big-arena.model.spawnOffset: shipped 0.4861111111111111, expected BIGARENA_AREAS model 0.5
+
+=== builder (exit 1) ===
+MAP ROSTER FAIL (26)
+ - big-arena.layout: buildDuelMaps layout diverged from bigArenaLayout(), so the scene is not consuming the constants module
+ - big-arena.cover.centralGate.westPier: missing from buildDuelMaps
+ - big-arena.cover.centralGate.centrePier: missing from buildDuelMaps
+ - big-arena.cover.centralGate.eastPier: missing from buildDuelMaps
+ - big-arena.cover.centralGate.cap: missing from buildDuelMaps
+ - big-arena.cover.centralGate.westLintel: missing from buildDuelMaps
+ - big-arena.cover.centralGate.eastLintel: missing from buildDuelMaps
+ - big-arena.cover.sideBlockW.body: missing from buildDuelMaps
+ - big-arena.cover.sideBlockE.body: missing from buildDuelMaps
+ - big-arena.cover.sideBlockW.deck: missing from buildDuelMaps
+ - big-arena.cover.sideBlockE.deck: missing from buildDuelMaps
+ - big-arena.cover.backBlockW.body: missing from buildDuelMaps
+ - big-arena.cover.backBlockE.body: missing from buildDuelMaps
+
+Restored after every case: src/world/bigArena.ts, src/world/rivals-maps-reference.ts and src/world/maps.ts are byte-identical to the workspace (cmp OK).
+Final restore check after the dead-builder cleanup: src/world/bigArena.ts, src/world/rivals-maps-reference.ts and src/world/maps.ts match the restored copy (cmp OK).

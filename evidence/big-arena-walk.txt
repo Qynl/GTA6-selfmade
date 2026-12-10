@@ -1,0 +1,60 @@
+Big Arena opponent-side walk — real browser
+============================================
+
+Browser: headless Chromium 131.0.6778.33, 640 x 360, software WebGL.
+Map: Big Arena, selected from the sixth vote card.
+Opponent spawn: (0, 0.02, 36), yaw 0 (faces -z toward the two-door gate).
+Bounds check: every point is inside the 72 x 84 m floor and the +/-36 x,
++/-42 z wall envelope.
+
+One continuous real-time run. No teleport after the spawn. Real KeyD, KeyW
+and KeyA were held through the real input, collision and round systems.
+
+start              t = 48320.9 ms   (0.000, 0.002, 36.000)
+KeyD right         t = 57832.9 ms   (25.484, 0.002, 36.000)
+KeyW main          t = 65842.9 ms   (26.046, 0.021, 24.915)
+KeyA to centre     t = 75348.8 ms   (0.430, 0.002, 24.928)
+KeyW gate front    t = 81355.9 ms   (-0.133, 0.002, 8.953)
+KeyD to door       t = 83962.5 ms   (5.719, 0.002, 8.354)
+KeyW through gate  t = 92467.9 ms   (6.282, 0.002, -4.640)
+KeyA past crate    t = 95474.8 ms   (2.860, 0.002, -4.676)
+KeyW south lane    t = 98478.3 ms   (2.788, 0.002, -12.737)
+KeyD to bar lane   t = 102982.3 ms  (12.748, 0.002, -13.336)
+KeyW into bar      t = 108487.5 ms  (13.378, 0.002, 0.835)
+
+Result: the player went around the front wall, crossed the centre line,
+passed through the west door of the two-door gate, cleared the inner crate,
+entered the rotated-cover lane and met barNE. The x shift from 12.748 to
+13.378 and the stop at z=0.835 are the rotation-aware slide against the
+angled bar; the bar has a solid rotated footprint. The whole route stayed
+inside the floor and wall bounds.
+
+Round label
+-----------
+The HUD DOM for Big Arena read:
+  #cineTitle  = "ROUND 1 LOST"
+  #cineKicker = "BIG ARENA · TIME UP"
+  #cineSub    = "0 — 1"
+The map label is Big Arena on the opponent-side round. The title card is
+verified from the HUD DOM; the fresh screenshot evidence/big-arena-round.png
+is letterboxed and does not show the card.
+
+Visual evidence
+---------------
+- evidence/big-arena-spawn.png: opponent spawn at z=+36, white grid floor,
+  the two-door gate, side blocks and surrounding walls in the distance.
+- evidence/big-arena-route.png: the central gate and the two capped doorways
+  from the approach.
+- evidence/big-arena-gate.png: the two-door gate close up, central pier,
+  cap and both openings.
+- evidence/big-arena-walk.png: the real-time walk at the rotated bar.
+- evidence/big-arena-round.png: round state; letterboxed.
+
+Not visually inspected
+----------------------
+- The top surfaces of the side and back platform decks.
+- Every one of the four ramps from above; only the gate approach and the
+  bar lane were seen close up.
+- The two inner crates from above.
+- A fresh visible title card in a screenshot; the HUD DOM text is verified,
+  the screenshot is not.

@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 for (const [entry, out] of [
   ['src/world/maps.ts', '/tmp/maps.mjs'],
   ['src/world/arena.ts', '/tmp/arena.mjs'],
+  ['src/world/bigArena.ts', '/tmp/bigarena.mjs'],
   ['src/world/map-reference.ts', '/tmp/mapref.mjs'],
   ['src/world/map.ts', '/tmp/mapmod.mjs'],
   ['src/world/rivals-maps-reference.ts', '/tmp/rivalsmaps.mjs'],
@@ -16,6 +17,7 @@ for (const [entry, out] of [
 }
 const maps = await import('/tmp/maps.mjs');
 const arena = await import('/tmp/arena.mjs');
+const bigArena = await import('/tmp/bigarena.mjs');
 const { MAP_REFERENCE } = await import('/tmp/mapref.mjs');
 const mapmod = await import('/tmp/mapmod.mjs');
 const { RIVALS_MAPS } = await import('/tmp/rivalsmaps.mjs');
@@ -43,6 +45,7 @@ for (const [i, m] of maps.EXTRA_MAP_SPECS.entries()) {
 }
 let arenaBuilt;
 let rangeBuilt;
+let bigArenaBuilt;
 let builtDuelMaps = [];
 {
   // Use the real duel-map wrapper: this catches a spawn, yaw or bot list that
@@ -51,8 +54,13 @@ let builtDuelMaps = [];
   builtDuelMaps = maps.buildDuelMaps({ add() {} });
   arenaBuilt = builtDuelMaps.find((m) => m.id === 'arena');
   rangeBuilt = builtDuelMaps.find((m) => m.id === 'range');
+  bigArenaBuilt = builtDuelMaps.find((m) => m.id === 'bigArena');
   if (!rangeBuilt) {
     console.error('MAP ROSTER FAIL (1)\n - range: buildDuelMaps did not return Range');
+    process.exit(1);
+  }
+  if (!bigArenaBuilt) {
+    console.error('MAP ROSTER FAIL (1)\n - big-arena: buildDuelMaps did not return Big Arena');
     process.exit(1);
   }
   if (!arenaBuilt) {
@@ -942,6 +950,155 @@ if (!rangeBuilt) {
   }
 }
 
+// Big Arena: one constants module, one builder, one frozen row. Every cover
+// piece, shell, spawn, rotation and measured fraction is checked against the
+// owning record; deleting or renaming a constant fails here.
+const bigArenaRow = RIVALS_MAPS['bigArena'];
+if (!bigArenaRow) {
+  fails.push('big-arena: no RIVALS reference row');
+} else {
+  if (bigArenaRow.name !== bigArenaBuilt.name) {
+    fails.push(`big-arena.name: shipped ${JSON.stringify(bigArenaBuilt.name)}, published ${JSON.stringify(bigArenaRow.name)} (${bigArenaRow.page})`);
+  }
+  if (bigArenaRow.creator !== '@Nosniy') {
+    fails.push(`big-arena.creator: shipped ${JSON.stringify(bigArenaRow.creator)}, published @Nosniy (${bigArenaRow.publishedListPage})`);
+  }
+  if (bigArenaRow.difficulty !== 'Easy' || bigArenaBuilt.difficulty !== 'Easy') {
+    fails.push(`big-arena.difficulty: shipped ${bigArenaBuilt.difficulty}, published ${bigArenaRow.difficulty} (${bigArenaRow.publishedListPage})`);
+  }
+  for (const mode of ['3v3', '4v4', '5v5', '1v1v1', '2v2v2', 'Ranked 3v3', 'Gun Game', 'Team Deathmatch', 'Free For All', 'Any special gamemode']) {
+    if (!bigArenaRow.gamemodes?.includes(mode)) {
+      fails.push(`big-arena.gamemodes: shipped ${JSON.stringify(bigArenaRow.gamemodes)}, published includes ${mode} (${bigArenaRow.publishedListPage})`);
+    }
+  }
+  if (!bigArenaRow.publishedListPage?.startsWith('https://robloxrivals.fandom.com/wiki/Maps')) {
+    fails.push(`big-arena.listPage: shipped ${JSON.stringify(bigArenaRow.publishedListPage)}, expected the wiki Maps list source`);
+  }
+  if (!bigArenaRow.publishedAreas?.includes('two-door central gate') || !bigArenaRow.publishedAreas?.includes('ramps')) {
+    fails.push(`big-arena.areas: shipped ${JSON.stringify(bigArenaRow.publishedAreas)}, must name the two-door gate and the published ramps (${bigArenaRow.page})`);
+  }
+  if (!bigArenaRow.divergence?.includes('72 x 84 m') || !bigArenaRow.divergence?.includes('model')) {
+    fails.push(`big-arena.divergence: shipped ${JSON.stringify(bigArenaRow.divergence)}, must name the 72 x 84 m model and its measured basis`);
+  }
+  if (!bigArenaRow.unpublished?.includes('top-down') || !bigArenaRow.unpublished?.includes('spawn coordinates')) {
+    fails.push(`big-arena.unpublished: shipped ${JSON.stringify(bigArenaRow.unpublished)}, must name the missing top-down and spawn coordinates`);
+  }
+
+  const bm = bigArenaRow.bigArenaMeasured;
+  if (!bm) {
+    fails.push('big-arena.measured: no raw pixel readings from the published front view');
+  } else {
+    if (bm.image !== 'evidence/big-arena-page.webp' || bm.imageSize[0] !== 625 || bm.imageSize[1] !== 387) {
+      fails.push(`big-arena.measured.image: shipped ${JSON.stringify([bm.image, bm.imageSize])}, expected the 625 x 387 published front view`);
+    }
+    if (bm.visibleArenaWidthPx !== 590 || bm.widthTolerancePx !== 15 || bm.pixelTolerancePx !== 8) {
+      fails.push(`big-arena.measured.width: shipped ${bm.visibleArenaWidthPx} px +/- ${bm.widthTolerancePx}, expected 590 px +/- 15 with +/-8 px structure tolerance`);
+    }
+    const measuredFraction = (px) => px / bm.visibleArenaWidthPx;
+    const measuredTol = bm.pixelTolerancePx / bm.visibleArenaWidthPx;
+    const checkBigMeasured = (label, built, measuredPx) => {
+      const measured = measuredFraction(measuredPx);
+      if (!near(built, measured, measuredTol + 0.002)) {
+        fails.push(`big-arena.measured.${label}: built ${built}, measured ${measured} from ${measuredPx} px / ${bm.visibleArenaWidthPx} px (+/- ${bm.pixelTolerancePx} px)`);
+      }
+    };
+    const bp = bigArenaRow.bigArenaModelProportions;
+    checkBigMeasured('centralGateWidth', bp?.centralGateWidth ?? 0, bm.centralGateWidthPx);
+    checkBigMeasured('sideBlockWidth', bp?.sideBlockWidth ?? 0, bm.sideBlockWidthPx);
+    checkBigMeasured('frontWallWidth', bp?.frontWallWidth ?? 0, bm.frontWallWidthPx);
+    checkBigMeasured('backBlockWidth', bp?.backBlockWidth ?? 0, bm.backBlockWidthPx);
+    checkBigMeasured('centralGateHeight', bp?.centralGateHeight ?? 0, bm.centralGateHeightPx);
+    if (!bigArenaRow.bigArenaModelBasis?.includes('measured pixels') || !bigArenaRow.bigArenaModelBasis?.includes('590 px visible arena width')) {
+      fails.push(`big-arena.modelBasis: shipped ${JSON.stringify(bigArenaRow.bigArenaModelBasis)}, expected the measured-pixel basis with the 590 px visible width`);
+    }
+  }
+
+  const bigArea = bigArena.BIGARENA_AREAS;
+  const bigLayout = bigArena.bigArenaLayout();
+  const bigPieces = bigArenaBuilt.layout;
+  const bigPieceAt = (landmark, part) => bigPieces.find((b) => b.tag === `big-arena:${landmark}:${part}`);
+  if (!sameNested(bigArenaBuilt.layout, bigLayout)) {
+    fails.push('big-arena.layout: buildDuelMaps layout diverged from bigArenaLayout(), so the scene is not consuming the constants module');
+  }
+  if (!sameVec(bigArenaBuilt.spawn, [bigArea.spawns.player.x, bigArea.spawns.player.y, bigArea.spawns.player.z])) {
+    fails.push(`big-arena.spawn: shipped ${JSON.stringify(bigArenaBuilt.spawn)}, expected BIGARENA_AREAS model ${JSON.stringify([bigArea.spawns.player.x, bigArea.spawns.player.y, bigArea.spawns.player.z])}`);
+  }
+  if (!sameVec(bigArenaBuilt.opponentSpawn, [bigArea.spawns.opponent.x, bigArea.spawns.opponent.y, bigArea.spawns.opponent.z])) {
+    fails.push(`big-arena.opponentSpawn: shipped ${JSON.stringify(bigArenaBuilt.opponentSpawn)}, expected BIGARENA_AREAS model ${JSON.stringify([bigArea.spawns.opponent.x, bigArea.spawns.opponent.y, bigArea.spawns.opponent.z])}`);
+  }
+  if (bigArenaBuilt.spawn[2] >= 0 || bigArenaBuilt.opponentSpawn[2] <= 0) {
+    fails.push(`big-arena.spawnSides: shipped ${bigArenaBuilt.spawn[2]}/${bigArenaBuilt.opponentSpawn[2]}, expected negative/positive z team ends`);
+  }
+  for (const def of bigArea.cover) {
+    const built = bigPieceAt(def.landmark, def.part);
+    if (!built) {
+      fails.push(`big-arena.cover.${def.landmark}.${def.part}: missing from buildDuelMaps`);
+      continue;
+    }
+    if (!sameVec(built.pos, def.pos) || !sameVec(built.size, def.size)) {
+      fails.push(`big-arena.cover.${def.landmark}.${def.part}: shipped ${JSON.stringify([built.pos, built.size])}, expected BIGARENA_AREAS ${JSON.stringify([def.pos, def.size])}`);
+    }
+    if (!sameNested(built.rot ?? null, def.rot ?? null)) {
+      fails.push(`big-arena.cover.${def.landmark}.${def.part}.rotation: shipped ${JSON.stringify(built.rot ?? null)}, expected BIGARENA_AREAS ${JSON.stringify(def.rot ?? null)}`);
+    }
+  }
+  for (const tag of ['big-arena:shell:floor', 'big-arena:shell:northWall', 'big-arena:shell:southWall', 'big-arena:shell:westWall', 'big-arena:shell:eastWall']) {
+    if (!bigPieces.some((b) => b.tag === tag)) fails.push(`big-arena.shell: missing ${tag}`);
+  }
+  if (!bigArenaBuilt.map.group.getObjectByName('Big Arena Floor')) {
+    fails.push('big-arena.floorMesh: no visible Big Arena Floor mesh in the built map');
+  }
+  const bpr = bigArenaRow.bigArenaModelProportions;
+  const fw = bigArea.floor.width;
+  const bigPiece = (landmark, part) => bigPieceAt(landmark, part);
+  const checkProp = (label, value, expected) => {
+    if (!near(value, expected)) fails.push(`big-arena.model.${label}: shipped ${value}, expected BIGARENA_AREAS model ${expected}`);
+  };
+  const expectedBigParts = [
+    'centralGate.westPier', 'centralGate.centrePier', 'centralGate.eastPier',
+    'centralGate.cap', 'centralGate.westLintel', 'centralGate.eastLintel',
+    'sideBlockW.body', 'sideBlockE.body', 'sideBlockW.deck', 'sideBlockE.deck',
+    'backBlockW.body', 'backBlockE.body', 'backBlockW.deck', 'backBlockE.deck',
+    'frontWall.body', 'sideBlockW.ramp', 'sideBlockE.ramp', 'backBlockW.ramp',
+    'backBlockE.ramp', 'barNE.bar', 'barSW.bar', 'crateW.body', 'crateE.body',
+  ];
+  const missingTags = expectedBigParts.filter(
+    (part) => !bigPieces.some((b) => b.tag === `big-arena:${part.replace('.', ':')}`),
+  );
+  if (missingTags.length) {
+    fails.push(`big-arena.cover.missing: ${missingTags.join(', ')} missing from the built layout`);
+  }
+  const gate = bigPiece('centralGate', 'cap');
+  const sideW = bigPiece('sideBlockW', 'body');
+  const sideE = bigPiece('sideBlockE', 'body');
+  const front = bigPiece('frontWall', 'body');
+  const backW = bigPiece('backBlockW', 'body');
+  const backE = bigPiece('backBlockE', 'body');
+  const barNE = bigPiece('barNE', 'bar');
+  const barSW = bigPiece('barSW', 'bar');
+  if (!gate || !sideW || !sideE || !front || !backW || !backE || !barNE || !barSW) {
+    const missing = bigArea.cover
+      .filter((def) => !bigPieceAt(def.landmark, def.part))
+      .map((def) => `${def.landmark}.${def.part}`);
+    fails.push(`big-arena.model.missing: ${missing.join(', ') || 'a measured or rotated piece'} is missing from the built layout`);
+  } else {
+    checkProp('floorAspect', fw / bigArea.floor.depth, bpr?.floorAspect ?? 0);
+    checkProp('centralGateWidth', gate.size[0] / fw, bpr?.centralGateWidth ?? 0);
+    checkProp('sideBlockWidth', sideW.size[0] / fw, bpr?.sideBlockWidth ?? 0);
+    checkProp('frontWallWidth', front.size[0] / fw, bpr?.frontWallWidth ?? 0);
+    checkProp('backBlockWidth', backW.size[0] / fw, bpr?.backBlockWidth ?? 0);
+    checkProp('centralGateHeight', (gate.pos[1] + gate.size[1] / 2) / fw, bpr?.centralGateHeight ?? 0);
+    checkProp('wallHeight', bigArea.wall.height / fw, bpr?.wallHeight ?? 0);
+    checkProp('spawnOffset', Math.abs(bigArea.spawns.opponent.z) / fw, bpr?.spawnOffset ?? 0);
+    checkProp('platformLevel', bigPiece('sideBlockW', 'deck').pos[1] / fw, bpr?.platformLevel ?? 0);
+    checkProp('barLength', barNE.size[0] / fw, bpr?.barLength ?? 0);
+    checkProp('barRotation', barNE.rot?.[1] ?? 0, bpr?.barRotation ?? 0);
+    if (!near(barSW.rot?.[1] ?? 0, (bpr?.barRotation ?? 0) + Math.PI)) {
+      fails.push(`big-arena.model.barSW.rotation: shipped ${barSW.rot?.[1]}, expected ${(bpr?.barRotation ?? 0) + Math.PI} for the mirrored bar`);
+    }
+  }
+}
+
 if (fails.length) {
   console.error(`MAP ROSTER FAIL (${fails.length})`);
   for (const f of fails) console.error(' - ' + f);
@@ -951,4 +1108,4 @@ console.log(
   `MAP ROSTER OK: ${shipped.length} shipped maps joined by id to MAP_REFERENCE; ` +
     `${rivalsRows} RIVALS rows joined to their own wiki pages, with source, hazards, divergences and unpublished fields`,
 );
-console.log('NEXT: All shipped maps complete; next published map is Big Arena (not shipped, not started).');
+console.log('NEXT: Next published map is Big Backrooms (not shipped, not started).');
