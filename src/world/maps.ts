@@ -361,6 +361,54 @@ function addSign(
   group.add(mesh);
 }
 
+/** A fence-mounted side sign with the published bottom-left / bottom-right labels. */
+function addSideSign(
+  group: THREE.Group,
+  title: string,
+  left: string,
+  right: string,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  w: number,
+  h: number,
+  bg: string,
+  fg: string,
+): void {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+  if (!g) return;
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 256);
+  g.strokeStyle = fg;
+  g.lineWidth = 10;
+  g.strokeRect(14, 14, 484, 228);
+  g.fillStyle = fg;
+  g.font = 'bold 74px "Trebuchet MS", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(title, 256, 96);
+  g.font = 'bold 28px "Trebuchet MS", Arial, sans-serif';
+  g.textAlign = 'left';
+  g.fillText(left, 26, 212);
+  g.textAlign = 'right';
+  g.fillText(right, 486, 212);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false }),
+  );
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  mesh.name = `sign-${title}`;
+  group.add(mesh);
+}
+
 /** Two posts and a frame for a landscape billboard. The panel is a decor sign. */
 function billboardFrame(out: BoxDef[], x: number, z: number, w: number): void {
   for (const s of [-1, 1]) {
@@ -973,6 +1021,16 @@ export const BRIDGE_BUS = { x: 0, z: 0, width: 2.6, length: 8.4, height: 2.1 };
 export const BRIDGE_SPAWN_PROPS = { pillarX: 2.6, barrierX: -2.6 };
 
 /** The two published team sides. */
+export const BRIDGE_TEXT = {
+  bus: '안녕하세요',
+  setting: 'SEOUL · HANGANG',
+  training: 'TRAINING GROUNDS',
+  allySide: 'ALLY SIDE',
+  enemySide: 'ENEMY SIDE',
+  guide: 'SENSEI & CO',
+  barrier: 'PROPERTY OF SENSEI & CO',
+  highway: 'SEOUL',
+};
 export const BRIDGE_SIDES = { ally: 'SENSEI & CO', enemy: 'ENEMY' };
 
 export function bridgeLayout(): BoxDef[] {
@@ -1131,8 +1189,20 @@ export function bridgeLayout(): BoxDef[] {
     block(out, BRIDGE_SPAWN_PROPS.barrierX, sz * 21.6, 3.0, 0.7, 0.85, 'stone');
     // Warning stripe at the published out-of-bounds line.
     decal(out, 0, sz * 24.4, 12, 0.4, 'pad', 0.04);
-    for (const sx of [-1, 1]) {
-      block(out, sx * 3.4, sz * 24.2, 0.22, 0.22, 3.6, 'metal');
+    // Fence behind each side sign, so the panel reads as fence-mounted. It is
+    // decor only: the seal wall is the hard boundary, and the published OOB
+    // line at z ±24 must stay reachable on foot.
+    for (let i = -2; i <= 2; i++) {
+      block(out, i * 2.55, sz * 24.35, 0.14, 0.14, 2.5, 'metal', 0, { collide: false });
+    }
+    for (const y of [0.9, 1.9]) {
+      block(out, 0, sz * 24.35, 10.2, 0.12, 0.12, 'metal', y, { collide: false });
+    }
+    if (sz < 0) {
+      // The published guide sign on Sensei's side of the south land.
+      for (const sx of [-1, 1]) {
+        block(out, -6.6 + sx * 1.3, -20.0, 0.12, 0.12, 2.2, 'metal');
+      }
     }
   }
 
@@ -1362,12 +1432,22 @@ export const BRIDGE_SPEC: MapSpec = {
         { pos: [46, 8, 30], size: [12, 22, 12], color: 0x505b6a },
       ]);
       addSign(group, 'BRIDGE', 'RIVER CROSSING · 01', 0, 7.55, -0.62, Math.PI, 5.6, 1.6, '#121a22', '#ff8a5c');
-      // The two published team sides, with the page's exact labels.
-      addSign(group, BRIDGE_SIDES.ally, 'TRAINING GROUNDS · ALLY SIDE', 0, 3.6, -24.2, 0, 6.8, 2.6, '#1c1a0c', '#ffd23a');
-      addSign(group, BRIDGE_SIDES.enemy, 'TRAINING GROUNDS · ENEMY SIDE', 0, 3.6, 24.2, Math.PI, 6.8, 2.6, '#1c0c1c', '#c47bff');
+      // The two published team sides: fence-mounted, with "Training Grounds"
+      // bottom-left and the side label bottom-right.
+      addSideSign(group, BRIDGE_SIDES.ally, BRIDGE_TEXT.training, BRIDGE_TEXT.allySide, 0, 1.65, -24.2, 0, 6.8, 2.3, '#1c1a0c', '#ffd23a');
+      addSideSign(group, BRIDGE_SIDES.enemy, BRIDGE_TEXT.training, BRIDGE_TEXT.enemySide, 0, 1.65, 24.2, Math.PI, 6.8, 2.3, '#1c0c1c', '#c47bff');
       // The yellow centre bus carries the published Korean greeting.
-      addSign(group, '안녕하세요', 'SEOUL · HANGANG', 1.34, 1.62, 0, Math.PI / 2, 3.8, 1.1, '#f2c400', '#14120a');
-      addSign(group, '안녕하세요', 'SEOUL · HANGANG', -1.34, 1.62, 0, -Math.PI / 2, 3.8, 1.1, '#f2c400', '#14120a');
+      addSign(group, BRIDGE_TEXT.bus, BRIDGE_TEXT.setting, 1.34, 1.62, 0, Math.PI / 2, 3.8, 1.1, '#f2c400', '#14120a');
+      addSign(group, BRIDGE_TEXT.bus, BRIDGE_TEXT.setting, -1.34, 1.62, 0, -Math.PI / 2, 3.8, 1.1, '#f2c400', '#14120a');
+      // Branded roadside barriers at both spawns (panel faces the deck).
+      for (const sz of [-1, 1]) {
+        addSign(group, 'PROPERTY OF', 'SENSEI & CO', -2.6, 0.55, sz * 21.24, sz > 0 ? Math.PI : 0, 2.6, 0.7, '#171a12', '#ffd23a');
+      }
+      // The published Sensei-side guide sign and a highway sign to Seoul on each
+      // portal, each facing its own spawn so the text is never mirrored.
+      addSign(group, BRIDGE_TEXT.guide, 'ALLY SIDE · TRAINING GROUNDS', -6.6, 1.55, -20.0, 0, 3.0, 1.2, '#1c1a0c', '#ffd23a');
+      addSign(group, BRIDGE_TEXT.highway, 'HANGANG · 2 km', 0, 6.55, -11.02, Math.PI, 4.2, 1.2, '#101820', '#e8f2ff');
+      addSign(group, BRIDGE_TEXT.highway, 'HANGANG · 2 km', 0, 6.55, 11.02, 0, 4.2, 1.2, '#101820', '#e8f2ff');
       addThemeLights(group, 0xcadcf0, 0x3e4b58, [
         [-7.2, 7.4, 11, 24, 0xffb47a],
         [7.2, 7.4, -11, 24, 0xffb47a],

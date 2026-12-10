@@ -165,20 +165,42 @@ if (bridgeRow.publishedOobBeeps !== undefined && bridgeRow.publishedOobBeeps !==
   fails.push(`bridge.oobBeeps: shipped ${bridgeOob.beeps}, published ${bridgeRow.publishedOobBeeps} (${bridgeRow.page})`);
 }
 const bridgeBoxes = maps.bridgeLayout();
-const busInLayout = bridgeBoxes.some(
+const busBox = bridgeBoxes.find(
   (b) =>
     b.pos[0] === maps.BRIDGE_BUS.x &&
     b.pos[2] === maps.BRIDGE_BUS.z &&
     Math.abs(b.size[0] - maps.BRIDGE_BUS.width) < 1e-6 &&
     Math.abs(b.size[2] - maps.BRIDGE_BUS.length) < 1e-6,
 );
+const busInLayout = !!busBox;
 if (bridgeRow.publishedBus !== undefined && bridgeRow.publishedBus !== busInLayout) {
   fails.push(`bridge.bus: shipped ${busInLayout} (centre box ${maps.BRIDGE_BUS.width} x ${maps.BRIDGE_BUS.length}), published ${bridgeRow.publishedBus} (${bridgeRow.page})`);
+}
+if (busBox && busBox.mat !== 'accent') {
+  fails.push(`bridge.busColour: shipped ${busBox.mat}, published yellow (accent) (${bridgeRow.page})`);
+}
+if (maps.BRIDGE_SPEC.oob !== maps.BRIDGE_OOB) {
+  fails.push(`bridge.oobWired: shipped ${!!maps.BRIDGE_SPEC.oob}, expected BRIDGE_OOB (${bridgeRow.page})`);
+}
+if (maps.BRIDGE_OOB.invert !== true) {
+  fails.push(`bridge.oobInvert: shipped ${maps.BRIDGE_OOB.invert}, expected the playable deck as the safe area (${bridgeRow.page})`);
+}
+for (const [name, x] of [['pillar', maps.BRIDGE_SPAWN_PROPS.pillarX], ['barrier', maps.BRIDGE_SPAWN_PROPS.barrierX]]) {
+  for (const z of [-21.6, 21.6]) {
+    const prop = bridgeBoxes.find(
+      (b) => b.pos[0] === x && b.pos[2] === z && b.collide !== false && b.size[1] > 0.5,
+    );
+    if (!prop) fails.push(`bridge.spawnProp: shipped no ${name} collider at ${x},${z} (${bridgeRow.page})`);
+  }
+}
+if (bridgeRow.publishedBusText !== undefined && bridgeRow.publishedBusText !== maps.BRIDGE_TEXT.bus) {
+  fails.push(`bridge.busText: shipped ${maps.BRIDGE_TEXT.bus}, published ${bridgeRow.publishedBusText} (${bridgeRow.page})`);
 }
 const sidesShipped =
   !!bridgeRow.publishedSides &&
   bridgeRow.publishedSides.includes(maps.BRIDGE_SIDES.ally) &&
-  bridgeRow.publishedSides.includes(maps.BRIDGE_SIDES.enemy);
+  bridgeRow.publishedSides.includes(maps.BRIDGE_SIDES.enemy) &&
+  bridgeRow.publishedSides.includes(maps.BRIDGE_TEXT.training);
 if (bridgeRow.publishedSides !== undefined && !sidesShipped) {
   fails.push(`bridge.sides: shipped ${JSON.stringify(maps.BRIDGE_SIDES)}, published ${bridgeRow.publishedSides} (${bridgeRow.page})`);
 }

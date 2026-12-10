@@ -2637,6 +2637,7 @@ function frame(now: number): void {
       audio.meleeSwing();
     }
 
+    const oobOutside = oobTracker?.isOutside(player.pos) ?? false;
     const modeMods = {
       moveMult: weapons.weapon.moveMult,
       doubleJump: weapons.weapon.doubleJump,
@@ -2645,7 +2646,7 @@ function frame(now: number): void {
       easySlide: settings.easySlide,
       // If the player fell off while the OOB warning runs, keep falling so the
       // 4 s kill lands instead of the generic y-respawn rescuing them.
-      noRescue: oobTracker?.isOutside(player.pos) ?? false,
+      noRescue: oobOutside,
     };
 
     accumulator += dt;
@@ -2710,7 +2711,7 @@ function frame(now: number): void {
     }
     if (menus.scoreboardOpen) menus.setScoreboard(buildScoreboard());
 
-    if (player.pos.y < -20 && !(oobTracker?.isOutside(player.pos) ?? false)) {
+    if (player.pos.y < -20 && !oobOutside) {
       // Out of bounds: put the player back on the deck WITHOUT restoring
       // health. The arena shell is tall enough that this should only fire as a
       // safety net, and a safety net must never be a free heal.

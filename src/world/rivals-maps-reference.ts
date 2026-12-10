@@ -34,6 +34,10 @@ export interface RivalsMapRow {
   creator?: string;
   /** Published landmark or spawn-layout claim, when it is checkable. */
   publishedBus?: boolean;
+  publishedBusText?: string;
+  publishedSetting?: string;
+  publishedSigns?: string;
+  publishedNotes?: string;
   publishedSpawnBetween?: boolean;
   publishedSides?: string;
   /** How this repo's map differs from the page, and why. Never empty. */
@@ -89,12 +93,19 @@ export const RIVALS_MAPS: Record<string, RivalsMapRow> = {
     publishedOobSeconds: 4,
     publishedOobBeeps: 7,
     publishedBus: true,
+    publishedBusText: '안녕하세요',
+    publishedSetting: 'Seoul, over the Hangang river',
+    publishedSigns:
+      'guide sign on the Sensei side; Property of Sensei & Co roadside barriers; highway sign to Seoul; fence-mounted side signs with Training Grounds (bottom-left) and Ally Side / Enemy Side (bottom-right)',
+    publishedNotes:
+      'the most open map; a close-up weapon is recommended; similar to Arena; popular with the Korean community',
     publishedSpawnBetween: true,
-    publishedSides: 'SENSEI & CO (Ally Side) and ENEMY (Enemy Side)',
+    publishedSides: 'TRAINING GROUNDS; SENSEI & CO (Ally Side) and ENEMY (Enemy Side)',
     creator: '@GreatGuyBoom',
     divergence:
-      'This repo is a 1v1 duel sim, not the published multi-team rotation. The mirrored deck, the centre yellow bus with its Korean greeting, the pillar-and-barrier spawns, the Sensei & Co / Enemy side signs and the 4 s / 7 beeps out-of-bounds kill are modelled. The exact out-of-bounds footprint and the bus dimensions are this repo\u2019s model; the page publishes neither.',
-    unpublished: 'map size, spawn coordinates, exact out-of-bounds geometry, bus dimensions',
+      'This repo models Bridge as a 1v1 duel; the page publishes no gamemodes, objective, capture or round rules, so the standard duel applies. Shipped from the page: the mirrored deck, the centre yellow bus with 안녕하세요, the pillar-and-barrier spawns, the Sensei & Co / Enemy side signs, the guide and Seoul highway signs, the branded barriers, and the 4 s / 7 beeps out-of-bounds kill. The exact out-of-bounds footprint and the bus dimensions are this repo\u2019s model; the page publishes neither.',
+    unpublished:
+      'map size, spawn coordinates, bus and sign dimensions, exact out-of-bounds geometry, objective/capture, round rules',
     note: 'The page has no Update sections and publishes no capture objective, so the standard 1v1 duel applies; it calls Bridge the 14th map and credits @GreatGuyBoom.',
   },
   arena: {
