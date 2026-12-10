@@ -91,6 +91,8 @@ export interface WeaponStats {
   /** Flashbang blind duration in seconds and effect radius in metres. */
   flashTime?: number;
   flashRadius?: number;
+  /** Flashbang detonation delay in seconds (page update list). */
+  flashFuse?: number;
   slowFactor?: number;
   /** Health restored per heal use. */
   healAmount?: number;

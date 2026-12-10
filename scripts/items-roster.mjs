@@ -31,6 +31,12 @@ for (const w of shipped) {
   }
   if (!row.divergence) fails.push(`${w.id}.divergence: empty (${row.page})`);
   const STUDS_TO_METRES = 0.28;
+  if (row.publishedFlashFuse !== null && row.publishedFlashFuse !== w.flashFuse) {
+    fails.push(`${w.id}.flashFuse: shipped ${w.flashFuse} s, published ${row.publishedFlashFuse} s (${row.page})`);
+  }
+  if (row.publishedFlashTime !== null && !/blind/i.test(row.fieldNote)) {
+    fails.push(`${w.id}.flashTime: shipped ${w.flashTime} s, published ${row.publishedFlashTime} s, source text missing from the row (${row.page})`);
+  }
   if (row.publishedFlashTime !== null && row.publishedFlashTime !== w.flashTime) {
     fails.push(`${w.id}.flashTime: shipped ${w.flashTime} s, published ${row.publishedFlashTime} s (${row.page})`);
   }

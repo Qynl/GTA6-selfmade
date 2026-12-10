@@ -801,6 +801,7 @@ WEAPONS.warpstone.warpDelay = 30;
 WEAPONS.warpstone.warpHitbox = 0.07;
 WEAPONS.flashbang.flashTime = 3;
 WEAPONS.flashbang.flashRadius = 6;
+WEAPONS.flashbang.flashFuse = 1.5;
 WEAPONS.freezeRay.slowFactor = 0.45;
 WEAPONS.medkit.healAmount = 25;
 WEAPONS.medkit.healLong = 70;
