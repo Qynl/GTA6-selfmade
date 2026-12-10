@@ -7,6 +7,18 @@ execFileSync(
   ['esbuild', 'src/weapons/data.ts', '--bundle', '--format=esm', '--platform=node', '--outfile=/tmp/weapons.mjs'],
   { stdio: 'inherit' },
 );
+execFileSync(
+  'npx',
+  [
+    'esbuild',
+    'src/weapons/rivals-reference.ts',
+    '--bundle',
+    '--format=esm',
+    '--platform=node',
+    '--outfile=/tmp/rivals-ref.mjs',
+  ],
+  { stdio: 'inherit' },
+);
 
 const m = await import(`/tmp/weapons.mjs?${Date.now()}`);
 const W = m.WEAPONS;
@@ -17,13 +29,15 @@ const lists = {
   melee: m.MELEE_IDS,
   utility: m.UTILITY_IDS,
 };
-const expected = {
-  grenadeLauncher: { damage: 88, slot: 'primary' },
-  flamethrower: { damage: 16, slot: 'primary' },
-  gunblade: { damage: 40, slot: 'primary' },
-  riotShield: { damage: 40, slot: 'melee' },
-  freezeRay: { damage: 7, slot: 'utility' },
-};
+// Weapons whose design has no reload (the wiki lists only one ammo pool).
+const NO_RELOAD = new Set([
+  'minigun',
+  'flamethrower',
+  'energyRifle',
+  'energy',
+  'distortion',
+  'slingshot',
+]);
 
 const fails = [];
 const seen = new Set();
@@ -43,7 +57,10 @@ for (const id of ids) {
   if (w.ranged) {
     if (!(w.magSize > 0)) bad(`magSize ${w.magSize}`);
     if (!(w.reserve >= 0)) bad(`reserve ${w.reserve}`);
-    if (!(w.reloadTime > 0)) bad(`reloadTime ${w.reloadTime}`);
+    if (w.reloadTime === 0 && w.magSize !== Infinity && !NO_RELOAD.has(id)) {
+      bad('a reloadable weapon has reloadTime 0');
+    }
+    if (!(w.reloadTime >= 0)) bad(`reloadTime ${w.reloadTime}`);
     if (w.projectile && !(w.projectileSpeed > 0)) bad('projectile without speed');
     const flat = w.falloffStart === w.falloffEnd && w.damageFar === w.damage;
     if (!w.projectile && !flat && !(w.falloffEnd > w.falloffStart)) bad('bad falloff range');
@@ -55,10 +72,43 @@ for (const id of ids) {
   for (const f of ['burn', 'slow', 'freeze', 'heal', 'throw']) {
     if (typeof w[f] !== 'boolean') bad(`${f} is not an explicit boolean`);
   }
-  const e = expected[id];
-  if (e) {
-    if (w.damage !== e.damage) bad(`damage ${w.damage} != RIVALS ${e.damage}`);
-    if (w.slot !== e.slot) bad(`slot ${w.slot} != RIVALS ${e.slot}`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* RIVALS reference join: every value the wiki states must match the table.   */
+/* -------------------------------------------------------------------------- */
+
+const { RIVALS_WEAPONS } = await import('/tmp/rivals-ref.mjs');
+let compared = 0;
+let unpublished = 0;
+for (const [id, row] of Object.entries(RIVALS_WEAPONS)) {
+  const w = W[id];
+  if (!w) {
+    fails.push(`RIVALS reference names ${id}, which is not shipped`);
+    continue;
+  }
+  if (row.name !== w.name) fails.push(`${id}.name: shipped "${w.name}", RIVALS "${row.name}"`);
+  else compared++;
+  for (const field of ['slot', 'tier', 'damage', 'damageFar', 'fireDelay', 'magSize', 'reloadTime', 'pellets']) {
+    if (row[field] === undefined) {
+      unpublished++;
+      continue;
+    }
+    const got = w[field];
+    if (got !== row[field]) {
+      fails.push(`${id}.${field}: shipped ${got}, RIVALS ${row[field]} (${row.source})`);
+    } else {
+      compared++;
+    }
+  }
+  if (row.crit !== undefined) {
+    const got = w.damage * w.critMult;
+    // The wiki rounds crit damage, so allow 2% on the derived product.
+    if (Math.abs(got - row.crit) / row.crit > 0.02) {
+      fails.push(`${id}.crit: shipped ${got}, RIVALS ${row.crit} (${row.source})`);
+    } else {
+      compared++;
+    }
   }
 }
 for (const slot of Object.keys(lists)) {
@@ -76,5 +126,6 @@ if (fails.length) {
 }
 console.log(
   `WEAPON ROSTER OK: ${ids.length} weapons, all slots and stats valid; ` +
-    `${Object.keys(expected).length} sampled RIVALS damage/slot values match (wiki values, not full parity)`,
+    `${compared} values joined to the sourced RIVALS reference ` +
+    `(${Object.keys(RIVALS_WEAPONS).length} weapons, ${unpublished} fields the wiki does not publish)`,
 );
