@@ -27,8 +27,14 @@ const stamp = Date.now();
 const { TUNING } = await import(`/tmp/cr-tune.mjs?v=${stamp}`);
 const { WEAPONS } = await import(`/tmp/cr-data.mjs?v=${stamp}`);
 const combat = await import(`/tmp/cr-combat.mjs?v=${stamp}`);
-const { createCombatRig, measureKill, measureThrowKill, rigDistanceFor, throwAndDetonate } =
-  await import(`/tmp/cr-rig.mjs?v=${stamp}`);
+const {
+  createCombatRig,
+  measureKill,
+  measureThrowHit,
+  measureThrowKill,
+  rigDistanceFor,
+  throwAndDetonate,
+} = await import(`/tmp/cr-rig.mjs?v=${stamp}`);
 const { COMBAT_REFERENCE, COMBAT_CAP } = await import(`/tmp/cr-ref.mjs?v=${stamp}`);
 
 const dt = TUNING.fixedStep;
@@ -126,23 +132,17 @@ ok('damage cap', `every unclamped single hit is at or below ${COMBAT_CAP}`);
 
 for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   if (ref.kind === 'throwable' && ref.perTriggerBody > 0) {
-    // Throw the real item, then detonate it over the target and read the
-    // damage the real blast code applied.
-    const rig = createCombatRig(id, {
-      distance: ref.rigDistance,
-      hp: 5000,
-      playerHealth: 50,
-    });
-    const placed = throwAndDetonate(rig, rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z);
-    for (let i = 0; i < 4; i++) rig.step(dt, { fire: false, firePressed: false });
-    const dealt = 5000 - rig.bot.hp;
-    if (!placed) bad(`${id}: throw`, 'the throw spent no charge or no live item');
-    // The item falls for one frame before the fuse fires, so the blast reads a
-    // hair under the core value (at most 0.02 here). 0.05 keeps it tight.
-    else if (!near(dealt, ref.perTriggerBody, 0.05)) {
-      bad(`${id}: blast damage`, `real code dealt ${r4(dealt)}, reference ${ref.perTriggerBody}`);
+    // Throw the real item, detonate it over the target, and compare the
+    // damage the blast applied to the frozen measured value.
+    const dealt = measureThrowHit(id);
+    if (dealt === null) {
+      bad(`${id}: blast damage`, 'the throw spent no charge or the detonation dealt no damage');
+    } else if (!near(dealt, ref.blastHit, 1e-3)) {
+      bad(`${id}: blast damage`, `real code dealt ${dealt}, reference ${ref.blastHit}`);
+    } else if (dealt > ref.perTriggerBody || dealt < ref.perTriggerBody * 0.99) {
+      bad(`${id}: blast vs model`, `${dealt} is outside the ${ref.perTriggerBody} core value`);
     } else {
-      ok(`${id}: blast`, `${r4(dealt)} at the target`);
+      ok(`${id}: blast`, `${dealt} at the target`);
     }
     continue;
   }
@@ -347,6 +347,13 @@ for (const [id, ref] of Object.entries(COMBAT_REFERENCE)) {
   }
   if (!damaging && ref.ttkBodyMs !== null) {
     bad(`${id}: TTK`, 'a TTK is frozen for a weapon with no damaging trigger');
+  }
+  if (ref.kind === 'throwable' && ref.perTriggerBody > 0) {
+    if (typeof ref.blastHit !== 'number') {
+      bad(`${id}: blast hit`, 'a damaging throwable has no measured single hit');
+    }
+  } else if (ref.blastHit !== null) {
+    bad(`${id}: blast hit`, 'a detonation hit is frozen for a non-throwable');
   }
 }
 ok('TTK coverage', 'every damaging weapon is measured; every empty row names its reason');

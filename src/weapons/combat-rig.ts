@@ -135,6 +135,18 @@ export function throwAndDetonate(
 }
 
 /**
+ * The damage one controlled detonation applies, read from the target's health.
+ * This is a measured number, not the damage model's core value.
+ */
+export function measureThrowHit(id: WeaponId): number | null {
+  const rig = createCombatRig(id, { distance: rigDistanceFor(id), hp: 5000, playerHealth: 50 });
+  if (!throwAndDetonate(rig, rig.bot.pos.x, rig.bot.pos.y + 1.0, rig.bot.pos.z)) return null;
+  for (let i = 0; i < 4; i++) rig.step(TUNING.fixedStep, { fire: false, firePressed: false });
+  const dealt = 5000 - rig.bot.hp;
+  return dealt > 0 ? Number(dealt.toFixed(4)) : null;
+}
+
+/**
  * Time a thrown item's real detonation to a kill. The stone is placed at the
  * target's chest so the blast distance, not the throw arc, decides the number.
  */
