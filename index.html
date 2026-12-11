@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07090d" />
-    <title>QYNL Games — browser games, no installs</title>
+    <title>QYNL Games — three browser games, no installs</title>
     <meta
       name="description"
-      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, and PARADISE VICE, an original open-world crime sandbox. No downloads, no accounts."
+      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, PARADISE VICE, an open-world crime sandbox, and PORTOVELA, a 5v5 tactical surge-core game. No downloads, no accounts."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -252,7 +252,7 @@
       }
       .grid {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: clamp(16px, 2vw, 24px);
       }
       .game {
@@ -482,11 +482,19 @@
       .game:nth-child(2) {
         animation-delay: 0.18s;
       }
-      .next {
+      .game:nth-child(3) {
         animation-delay: 0.24s;
       }
-      .foot {
+      .next {
         animation-delay: 0.3s;
+      }
+      .foot {
+        animation-delay: 0.36s;
+      }
+      @media (max-width: 1180px) {
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
       }
       @media (max-width: 960px) {
         .intro {
@@ -558,7 +566,7 @@
     </style>
   </head>
   <body>
-    <!-- QYNL Games hub. RIVALS lives at /rivals/, Paradise Vice at /paradise-vice/. -->
+    <!-- QYNL Games hub. RIVALS lives at /rivals/, Paradise Vice at /paradise-vice/, PORTOVELA at /portovela/. -->
     <div class="bg" aria-hidden="true">
       <img src="./rivals/art/home-bg.jpg" alt="" />
       <i></i>
@@ -577,7 +585,7 @@
         <section class="intro" aria-labelledby="hub-title">
           <div class="copy">
             <span class="kicker"><i></i>QYNL GAMES · THE LIBRARY</span>
-            <h1 id="hub-title">Two worlds.<br /><em>One tab.</em></h1>
+            <h1 id="hub-title">Three worlds.<br /><em>One tab.</em></h1>
             <p class="lede">
               Hand-built browser games. No downloads, no accounts. Pick a world and it runs in the tab.
             </p>
@@ -588,7 +596,7 @@
             </div>
           </div>
           <div class="stats" aria-label="Library facts">
-            <div><b>02</b><span>GAMES</span></div>
+            <div><b>03</b><span>GAMES</span></div>
             <div><b>0</b><span>INSTALLS</span></div>
             <div><b>100%</b><span>IN BROWSER</span></div>
           </div>
@@ -597,7 +605,7 @@
         <section class="library" id="library" aria-labelledby="library-title">
           <div class="library-head">
             <h2 id="library-title">The library</h2>
-            <span>2 PLAYABLE · MORE SOON</span>
+            <span>3 PLAYABLE · MORE SOON</span>
           </div>
 
           <div class="grid">
@@ -651,6 +659,32 @@
                   <li>FREE ROAM</li>
                 </ul>
                 <span class="play">PLAY PARADISE VICE <i>→</i></span>
+              </div>
+            </a>
+
+            <a class="game" href="./portovela/" aria-label="Play PORTOVELA">
+              <div class="game-art">
+                <img
+                  src="./portovela/card.jpg"
+                  alt="PORTOVELA harbour lane with parasols and the tactical HUD"
+                />
+                <span class="live"><i></i>LIVE</span>
+                <span class="season">MEDITERRANEAN FREE PORT</span>
+              </div>
+              <div class="game-body">
+                <span class="game-kicker">TACTICAL 5V5 · SURGE CORE</span>
+                <h3>PORTOVELA</h3>
+                <p>
+                  Pick a crew, buy your kit and hold the harbour. One life per round, first to 13, with a
+                  plant-and-defuse surge core.
+                </p>
+                <ul class="tags">
+                  <li>TACTICAL</li>
+                  <li>5V5</li>
+                  <li>ARMORY</li>
+                  <li>PRACTICE + BOTS</li>
+                </ul>
+                <span class="play">PLAY PORTOVELA <i>→</i></span>
               </div>
             </a>
           </div>
